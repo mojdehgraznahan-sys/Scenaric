@@ -16,6 +16,11 @@
 // MatrixV2 got one small addition on top of the verbatim port: an `initialSelected` prop, so
 // the `/matrix?focus=<id>` deep link (Signals page's "+ Add to Matrix") still pre-selects that
 // force — see MatrixV2.tsx's own comment on that prop.
+//
+// Matrix v3 (design/matrix_v3_handoff/CLAUDE_CODE_MATRIX_V3_PROMPTS.md, Prompts 3/5) adds the
+// strategic-choice half: `choices` from store.strategicChoices, api.setChoices, placements
+// carrying choiceIds/bet, setPlacement routed to place_force_v3, and the first-open call to
+// draftStrategicChoices for a project that has none yet.
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { useStore } from "@/lib/store";
@@ -23,7 +28,8 @@ import type { Navigate } from "@/lib/use-navigate";
 import { checkAxisIndependence, type IndependenceResult } from "@/lib/actions/ai-matrix";
 import { AXES_LOCKED } from "@/lib/matrix-mapping";
 import { eventCategory } from "@/components/signals/pole";
-import { MatrixV2, type MxForce, type MxEvent, type MxPlacement, type MxApi } from "./MatrixV2";
+import { draftStrategicChoices } from "@/lib/actions/ai-choices";
+import { MatrixV2, type MxForce, type MxEvent, type MxPlacement, type MxApi, type MxChoice } from "./MatrixV2";
 import { BuildScenariosModal, ReAxisModal } from "./modals";
 import { ScenarioContextHeader } from "../storyline/scenario-context-header";
 
@@ -61,18 +67,61 @@ export function PageMatrix({ navigate }: { navigate: Navigate }) {
   // backfill (confirmed=false, at the old matrix_dots position) — matrix_placements_v is the
   // single source of truth now, nothing to merge in from store.matrixDots here.
   const placements: MxPlacement[] = React.useMemo(
-    () => store.matrixPlacements.map((p) => ({ sigId: p.signalId, x: p.x, y: p.y, impactAns: p.impactAnswer, plausible: p.plausible, confirmed: p.confirmed })),
+    () => store.matrixPlacements.map((p) => ({ sigId: p.signalId, x: p.x, y: p.y, impactAns: p.impactAnswer, plausible: p.plausible, confirmed: p.confirmed, choiceIds: p.choiceIds, bet: p.bet })),
     [store.matrixPlacements]
   );
+  // Archived choices are included deliberately: MXStakes still lists them (greyed, "(removed)")
+  // for any force whose placement references one, while MXAssess filters them out of the chips.
+  const choices: MxChoice[] = React.useMemo(
+    () => store.strategicChoices.map((c) => ({ id: c.id, title: c.title, detail: c.detail, archived: c.archived })),
+    [store.strategicChoices]
+  );
+
+  // Matrix v3 (Prompt 3): the first time this page opens for a project with no choices, draft
+  // them. draftStrategicChoices is itself a no-op when the project already has active rows, and
+  // 0054's partial unique index makes a concurrent second draft fail rather than duplicate — so
+  // this is safe to fire on every mount, and the guard here is only to avoid the round-trip.
+  const [draftingChoices, setDraftingChoices] = React.useState(false);
+  const choicesLoaded = !store.matrixPlacementsLoading;
+  React.useEffect(() => {
+    if (!store.activeProjectId || !choicesLoaded || store.strategicChoices.length > 0 || draftingChoices) return;
+    const projectId = store.activeProjectId;
+    setDraftingChoices(true);
+    draftStrategicChoices(projectId)
+      .then((drafted) => {
+        if (drafted.length > 0) store.refreshStrategicChoices(projectId).catch(() => {});
+      })
+      .catch((err) => console.error("[matrix] failed to draft strategic choices", err))
+      .finally(() => setDraftingChoices(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store.activeProjectId, choicesLoaded, store.strategicChoices.length]);
 
   const [reaxisOpen, setReaxisOpen] = React.useState(false);
   const [buildOpen, setBuildOpen] = React.useState(false);
 
   const api: MxApi = React.useMemo(
     () => ({
+      // Matrix v3's MXAssess always sends both new answers; the v2 fields it also sends are
+      // derived, and the server recomputes them from choiceIds/bet rather than trusting them.
       setPlacement: async (sigId, p, assessedEventIds) => {
-        if (!store.activeProjectId || !p.impactAns || !p.plausible) return;
+        if (!store.activeProjectId) return;
+        if (Array.isArray(p.choiceIds) && p.bet) {
+          await store.setMatrixPlacementV3(store.activeProjectId, sigId, p.choiceIds, p.bet, assessedEventIds ?? []);
+          return;
+        }
+        // Kept for any caller still on the v2 question set — the ported UI no longer takes
+        // this path.
+        if (!p.impactAns || !p.plausible) return;
         await store.setMatrixPlacement(store.activeProjectId, sigId, p.impactAns, p.plausible, assessedEventIds ?? []);
+      },
+      setChoices: async (list) => {
+        if (!store.activeProjectId) return;
+        await store.setStrategicChoices(
+          store.activeProjectId,
+          // A choice the user just added carries a client-invented id; dropping it here is what
+          // tells setStrategicChoices to insert rather than update (see its own diff logic).
+          list.map((c) => ({ id: store.strategicChoices.some((sc) => sc.id === c.id) ? c.id : undefined, title: c.title, detail: c.detail ?? null }))
+        );
       },
       setAxes: async (ids) => {
         if (!store.activeProjectId) return;
@@ -95,7 +144,7 @@ export function PageMatrix({ navigate }: { navigate: Navigate }) {
       },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `store` itself isn't reference-stable across renders; the specific fields used are already listed
-    [store.activeProjectId, store.setMatrixPlacement, store.setMatrixAxes, store.setMatrixHeadline, store.updateSignal]
+    [store.activeProjectId, store.setMatrixPlacement, store.setMatrixPlacementV3, store.setStrategicChoices, store.strategicChoices, store.setMatrixAxes, store.setMatrixHeadline, store.updateSignal]
   );
 
   // Keep the legacy field in sync so the existing Build/Re-axis modals (which read
@@ -155,6 +204,8 @@ export function PageMatrix({ navigate }: { navigate: Navigate }) {
           signals={signals}
           events={events}
           placements={placements}
+          choices={choices}
+          choicesLoading={draftingChoices}
           axes={displayedAxes}
           headlines={store.axisHeadlines}
           focal={effectiveFocal}

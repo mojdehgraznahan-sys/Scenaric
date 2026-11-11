@@ -8,6 +8,8 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { AXES_LOCKED } from "@/lib/matrix-mapping";
+import { listStrategicChoices, type StrategicChoice } from "./choices";
+import type { Database } from "@/lib/supabase/types";
 
 export type ImpactAnswer = "no" | "somewhat" | "completely";
 export type Plausible = "both" | "a" | "b";
@@ -19,10 +21,17 @@ export interface MatrixPlacementRow {
   impactAnswer: ImpactAnswer | null;
   plausible: Plausible | null;
   confirmed: boolean;
+  // Matrix v3 (0054): null = never answered with the choices question, so the UI shows the
+  // star-rating or legacy-v2 note and asks again. [] = answered "None of these".
+  choiceIds: string[] | null;
+  bet: number | null;
 }
 
 export interface MatrixV2Data {
   placements: MatrixPlacementRow[];
+  /** Matrix v3 — the project's strategic choices, archived ones included: a placement that
+   *  references a removed choice still has to render it (greyed, "(removed)") in MXStakes. */
+  choices: StrategicChoice[];
   // [x_signal_id, y_signal_id] from the project's active `axes` row, nulls filtered out — so
   // a single picked axis comes back as a 1-element array, matching MatrixV2's `axes` prop shape.
   axisIds: string[];
@@ -34,10 +43,11 @@ export interface MatrixV2Data {
 export async function getMatrixV2Data(projectId: string): Promise<MatrixV2Data> {
   const supabase = createClient();
 
-  const [placementsRes, axesRes, headlinesRes] = await Promise.all([
-    supabase.from("matrix_placements_v").select("signal_id, x, y, impact_answer, plausible, confirmed").eq("project_id", projectId),
+  const [placementsRes, axesRes, headlinesRes, choices] = await Promise.all([
+    supabase.from("matrix_placements_v").select("signal_id, x, y, impact_answer, plausible, confirmed, choice_ids, bet").eq("project_id", projectId),
     supabase.from("axes").select("x_signal_id, y_signal_id").eq("project_id", projectId).eq("is_active", true).maybeSingle(),
     supabase.from("axis_headlines").select("signal_id, side, event_id").eq("project_id", projectId),
+    listStrategicChoices(projectId, { includeArchived: true }),
   ]);
   if (placementsRes.error) throw placementsRes.error;
   if (axesRes.error) throw axesRes.error;
@@ -51,9 +61,25 @@ export async function getMatrixV2Data(projectId: string): Promise<MatrixV2Data> 
       impactAnswer: p.impact_answer,
       plausible: p.plausible,
       confirmed: p.confirmed,
+      choiceIds: p.choice_ids,
+      bet: p.bet,
     })),
+    choices,
     axisIds: axesRes.data ? [axesRes.data.x_signal_id, axesRes.data.y_signal_id].filter((id): id is string => !!id) : [],
     headlines: Object.fromEntries(headlinesRes.data.map((h) => [`${h.signal_id}:${h.side}`, h.event_id])),
+  };
+}
+
+function toPlacementRow(row: Database["public"]["Tables"]["matrix_placements"]["Row"]): MatrixPlacementRow {
+  return {
+    signalId: row.signal_id,
+    x: row.x,
+    y: row.y,
+    impactAnswer: row.impact_answer,
+    plausible: row.plausible,
+    confirmed: row.confirmed,
+    choiceIds: row.choice_ids,
+    bet: row.bet,
   };
 }
 
@@ -70,7 +96,31 @@ export async function placeForce(projectId: string, signalId: string, impactAnsw
   });
   if (error) throw error;
   revalidatePath("/matrix");
-  return { signalId: data.signal_id, x: data.x, y: data.y, impactAnswer: data.impact_answer, plausible: data.plausible, confirmed: data.confirmed };
+  return toPlacementRow(data);
+}
+
+// api.setPlacement for Matrix v3 — rpc place_force_v3, which derives y from the number of
+// ticked choices, x from the bet, and the legacy impact_answer/plausible from both
+// (0054_matrix_v3_strategic_choices.sql). The client sends answers, never coordinates: the
+// returned row is what the dot reconciles to.
+export async function placeForceV3(
+  projectId: string,
+  signalId: string,
+  choiceIds: string[],
+  bet: number,
+  eventIds: string[]
+): Promise<MatrixPlacementRow> {
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc("place_force_v3", {
+    p_project: projectId,
+    p_signal: signalId,
+    p_choice_ids: choiceIds,
+    p_bet: bet,
+    p_event_ids: eventIds,
+  });
+  if (error) throw error;
+  revalidatePath("/matrix");
+  return toPlacementRow(data);
 }
 
 // api.setAxes — rpc set_axes, which validates both ids are critical-quadrant forces and stages

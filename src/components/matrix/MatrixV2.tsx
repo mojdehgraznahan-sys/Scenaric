@@ -1,8 +1,23 @@
 "use client";
 
-// Matrix v2 — ported VERBATIM from design/handoff/2026-10-01/Matrix Standalone (offline).html
-// (Prompt 4, CLAUDE_CODE_MATRIX_V2_PROMPTS.md). Forces are placed by answering two event-based
-// questions; axes and worlds are labelled with real headlines. Store-agnostic: every prop is
+// Matrix v2/v3 — ported VERBATIM from design/handoff/2026-10-01/Matrix Standalone (offline).html
+// (Prompt 4, CLAUDE_CODE_MATRIX_V2_PROMPTS.md), then updated in place from
+// design/matrix_v3_handoff/Matrix Standalone v3.html (Prompt 4 of CLAUDE_CODE_MATRIX_V3_PROMPTS
+// .md). Forces are placed by answering two questions; axes and worlds are labelled with real
+// headlines.
+//
+// What v3 changed here, and nothing else: MXAssess (rewritten — the impact question is now
+// "which of your strategic choices would this change?" and uncertainty a 5-step bet), the
+// helpers mxPlace2/mxImpactY/MX_BET_X/mxBetFrom/mxPlausibleFromBet/mxImpactAnsFrom/mxCnt, the
+// new MXStakes panel, MXPlot's axis labels, and MatrixV2's `choices` prop/header copy/"YOUR
+// QUESTION" banner. mxPlace and the impactAns/plausible fields stay — legacy placements still
+// render from them, and other pages import mxPlace.
+//
+// Two deliberate departures from the v3 standalone, both pre-existing decisions of this port:
+// the plot box keeps overflow:hidden (the standalone relaxed it to visible; this codebase needs
+// the clip for the rounded quadrant backgrounds — see matrix-mapping.ts's DOT_MARGIN comment),
+// and in-app links use this app's real routes ("/signals", "/strategy?tab=decisions") rather
+// than the standalone's "/app/*" paths, which resolve to nothing here. Store-agnostic: every prop is
 // passed in, every mutation goes through `api`. Inline styles, "mx-*" class names and JSX
 // structure are copied as-is — do not restyle, rename classes, or restructure markup here; this
 // is the final, already-approved UI. The only changes from the standalone source are what the
@@ -60,6 +75,21 @@ export interface MxPlacement {
   impactAns?: "no" | "somewhat" | "completely" | null;
   plausible?: "both" | "a" | "b" | null;
   confirmed: boolean;
+  // Matrix v3: the strategic choices this force would change. undefined/null = never answered
+  // with the v3 question (a star-rating or legacy-v2 placement — both show their own note in
+  // MXAssess); [] = answered "None of these". `bet` is the 1-5 step of Question 2.
+  choiceIds?: string[] | null;
+  bet?: number | null;
+}
+
+// Matrix v3 — one of the project's strategic choices, the list Question 1 is ticked against.
+// `archived` ones are still rendered (greyed, "(removed)") wherever a placement references
+// them, and can never be ticked again.
+export interface MxChoice {
+  id: string;
+  title: string;
+  detail?: string | null;
+  archived?: boolean;
 }
 
 export interface MxApi {
@@ -75,6 +105,9 @@ export interface MxApi {
   // force's poles are too generic/duplicate/title-equal to compare (lib/poles.ts's
   // arePolesWeak).
   setPoles: (sigId: string, poles: [string, string]) => void | Promise<void>;
+  // Matrix v3 — the whole choice list, diffed server-side (insert new as 'user', update edited,
+  // archive removed). Optional: MXAssess hides "+ Add a choice" when the host doesn't supply it.
+  setChoices?: (choices: MxChoice[]) => void | Promise<void>;
 }
 
 export interface MatrixV2Props {
@@ -83,6 +116,10 @@ export interface MatrixV2Props {
   placements: MxPlacement[];
   axes: string[];
   headlines: Record<string, string>;
+  choices?: MxChoice[];
+  // Added post-port: Prompt 3 asks Question 1 to show six skeleton chips while draft-choices
+  // is still running, which the standalone (whose choices are seed data) has no state for.
+  choicesLoading?: boolean;
   focal?: string;
   horizon?: string;
   api: MxApi;
@@ -124,6 +161,9 @@ const MX_CSS = `
 .mx-tabs button[aria-pressed="true"]{background:#1E1B2E;color:#fff}.mx-tabs button:hover:not([aria-pressed="true"]){background:#F3F4F6}
 .mx-dot{transition:left .45s cubic-bezier(.2,.7,.2,1),top .45s cubic-bezier(.2,.7,.2,1)}
 @media (prefers-reduced-motion: reduce){.mx-dot{transition:none}}
+.mx-skel{border-radius:9px;border:1px solid #E5E7EB;background:linear-gradient(90deg,#F3F4F6,#FAFAFA,#F3F4F6);background-size:200% 100%;animation:mx-skel-pulse 1.4s ease-in-out infinite}
+@keyframes mx-skel-pulse{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@media (prefers-reduced-motion: reduce){.mx-skel{animation:none}}
 `;
 
 function mxUseCss() {
@@ -205,7 +245,7 @@ function MXMeta({ ev }: { ev: MxEvent }) {
     </span>
   );
 }
-function MXSeg<V extends string>({ value, options, onChange }: { value: V | null; options: [V, string][]; onChange: (v: V) => void }) {
+function MXSeg<V extends string | number>({ value, options, onChange }: { value: V | null; options: [V, string][]; onChange: (v: V) => void }) {
   return (
     <div className="mx-seg">
       {options.map(([v, l]) => (
@@ -358,7 +398,7 @@ function MXPlot({ signals, placements, axes, selected, onSelect, horizon }: { si
   return (
     <div style={{ display: "grid", gridTemplateColumns: "22px minmax(0,1fr)", gridTemplateRows: "minmax(0,1fr) auto", gap: 6 }}>
       <div style={{ writingMode: "vertical-rl", transform: "rotate(180deg)", textAlign: "center", fontSize: 10.5, color: "#6B7280" }} className="mx-mono">
-        IMPACT ON YOUR DECISION →
+        CHOICES IT WOULD CHANGE →
       </div>
       <div style={{ position: "relative", aspectRatio: "1 / 0.82", borderRadius: 12, overflow: "hidden", border: "1px solid #E5E7EB", display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "1fr 1fr", gap: 1, background: "#E5E7EB" }}>
         {quadCell("predetermined")}
@@ -418,15 +458,33 @@ function MXPlot({ signals, placements, axes, selected, onSelect, horizon }: { si
       </div>
       <div></div>
       <div className="mx-mono" style={{ fontSize: 10.5, color: "#6B7280", display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <span>ONLY ONE OUTCOME PLAUSIBLE</span>
-        <span>UNCERTAINTY BY {String(horizon || "").toUpperCase()} →</span>
-        <span>BOTH PLAUSIBLE</span>
+        <span>YOU&apos;D BET ON ONE OUTCOME</span>
+        <span>UNCERTAINTY OVER {String(horizon || "").toUpperCase()} →</span>
+        <span>COIN TOSS</span>
       </div>
     </div>
   );
 }
 
 // The two event questions that place a force.
+// Matrix v3 (design/matrix_v3_handoff/CLAUDE_CODE_MATRIX_V3_PROMPTS.md) — impact is now "which
+// of your strategic choices would this change?" and uncertainty a five-step bet between the two
+// poles' front pages. These helpers are the standalone's, verbatim, and are the client half of
+// the mapping place_force_v3 (0054_matrix_v3_strategic_choices.sql) computes server-side; the
+// two must agree exactly. mxPlace above stays for v2 rows and for other pages that import it.
+const MX_BET_X: Record<number, number> = { 1: 16, 2: 60, 3: 86, 4: 60, 5: 16 };
+const mxImpactY = (n: number | null): number | null => (n == null ? null : n === 0 ? 76 : n === 1 ? 40 : n === 2 ? 30 : n === 3 ? 20 : 12);
+function mxPlace2(n: number, bet: number): { x: number; y: number } {
+  return { y: mxImpactY(n)!, x: MX_BET_X[bet] };
+}
+// A legacy v2 placement has no bet of its own — its `plausible` answer says the same thing at
+// lower resolution, so Question 2 opens pre-filled from it rather than blank.
+const mxBetFrom = (p?: MxPlacement | null): number | null =>
+  p ? p.bet || (p.plausible === "a" ? 1 : p.plausible === "b" ? 5 : p.plausible === "both" ? 3 : null) : null;
+const mxPlausibleFromBet = (b: number): "a" | "b" | "both" => (b === 1 ? "a" : b === 5 ? "b" : "both");
+const mxImpactAnsFrom = (n: number): "no" | "somewhat" | "completely" => (n === 0 ? "no" : n <= 2 ? "somewhat" : "completely");
+const mxCnt = (n: number): string => (n === 1 ? "1 of your choices" : n + " of your choices");
+
 function MXAssess({
   sig,
   events,
@@ -438,6 +496,8 @@ function MXAssess({
   onReaxis,
   onNavigate,
   signals,
+  choices = [],
+  choicesLoading,
   pos,
   total,
   onPrev,
@@ -453,6 +513,8 @@ function MXAssess({
   onReaxis?: () => void;
   onNavigate?: (path: string) => void;
   signals: MxForce[];
+  choices?: MxChoice[];
+  choicesLoading?: boolean;
   pos: number;
   total: number;
   onPrev: () => void;
@@ -461,54 +523,81 @@ function MXAssess({
   const all = mxEvents(sig, events);
   const A = mxEvents(sig, events, "a"),
     B = mxEvents(sig, events, "b");
+  const conf = placement && placement.confirmed;
+  // Confirmed, but answered with the old "would your decision change?" question — Question 1
+  // has never been answered for this force, so it opens blank with the amber note below.
+  const legacy = conf && !Array.isArray(placement.choiceIds);
   const [i0, setI0] = React.useState(0),
     [ia, setIa] = React.useState(0),
     [ib, setIb] = React.useState(0);
-  // If only one pole has an observed (already-happened) event, that side is as settled as the
-  // record shows — default Step 2 to it rather than making the user re-derive what already
-  // happened. Still a plain default: the force can reverse before the horizon, so it stays
-  // editable, and if both poles have observed events there's nothing to suggest.
-  const suggestPlausible = (): "a" | "b" | null => {
-    const aObs = A.some((e) => e.status === "observed");
-    const bObs = B.some((e) => e.status === "observed");
-    return aObs && !bObs ? "a" : bObs && !aObs ? "b" : null;
-  };
-  const [impactAns, setImpactAns] = React.useState<"no" | "somewhat" | "completely" | null>(placement && placement.confirmed ? placement.impactAns ?? null : null);
-  const [plausible, setPlausible] = React.useState<"both" | "a" | "b" | null>(placement && placement.confirmed ? placement.plausible ?? null : suggestPlausible());
-  React.useEffect(() => {
-    setI0(0);
-    setIa(0);
-    setIb(0);
-    setImpactAns(placement && placement.confirmed ? placement.impactAns ?? null : null);
-    setPlausible(placement && placement.confirmed ? placement.plausible ?? null : suggestPlausible());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig.id]);
+  // No reset effect on sig.id: the call site keys this component by it, so switching force
+  // remounts and every piece of state below starts from the new placement.
+  // An archived choice can't be ticked (the server rejects it too), so a placement that
+  // references one opens with it already dropped: what's on screen is then exactly what a
+  // re-save would store, and the count under Question 1 never claims a choice the user can no
+  // longer see. The stored row keeps its old value until they actually re-save.
+  const active = choices.filter((c) => !c.archived);
+  const activeIds = new Set(active.map((c) => c.id));
+  const [picked, setPicked] = React.useState<string[] | null>(
+    conf && !legacy ? (placement!.choiceIds ?? []).filter((id) => activeIds.has(id)) : null
+  );
+  const [bet, setBet] = React.useState<number | null>(conf ? mxBetFrom(placement) : null);
+  const [adding, setAdding] = React.useState(false),
+    [draft, setDraft] = React.useState("");
   const lead = all[i0 % Math.max(1, all.length)];
   const evA = A[ia % Math.max(1, A.length)],
     evB = B[ib % Math.max(1, B.length)];
-  const ready = !!impactAns && !!plausible;
-  const q = ready ? mxQuad(mxPlace(impactAns!, plausible!)) : mxQuad(placement ?? null);
-  const saved = !!placement && placement.confirmed && placement.impactAns === impactAns && placement.plausible === plausible;
+  const n = picked ? picked.length : null;
+  const ready = picked !== null && !!bet;
+  const q = ready ? mxQuad(mxPlace2(n!, bet!)) : mxQuad(placement ?? null);
+  const same = (x?: string[] | null, y?: string[] | null) => (x || []).slice().sort().join() === (y || []).slice().sort().join();
+  const saved = !!conf && !legacy && placement!.bet === bet && same(placement!.choiceIds, picked);
   const place = (advance?: boolean) => {
     api.setPlacement(
       sig.id,
-      { ...(placement || {}), sigId: sig.id, impactAns, plausible, confirmed: true, ...mxPlace(impactAns!, plausible!) },
+      {
+        ...(placement || {}),
+        sigId: sig.id,
+        choiceIds: picked,
+        bet,
+        impactAns: mxImpactAnsFrom(n!),
+        plausible: mxPlausibleFromBet(bet!),
+        confirmed: true,
+        ...mxPlace2(n!, bet!),
+      },
       [lead?.id, evA?.id, evB?.id].filter((id): id is string => !!id)
     );
     if (advance) setTimeout(onNext, 350);
   };
+  const toggle = (id: string) =>
+    setPicked((p) => {
+      const s = p || [];
+      return s.includes(id) ? s.filter((x) => x !== id) : [...s, id];
+    });
+  // The new choice is ticked on this force immediately and saved with source 'user'; the host
+  // reconciles the optimistic id against the row the server actually created.
+  const addChoice = () => {
+    const t = draft.trim();
+    if (t.length < 3 || !api.setChoices) return;
+    const id = "ch" + Date.now().toString(36);
+    api.setChoices([...active, { id, title: t, detail: "" }]);
+    setPicked((p) => [...(p || []), id]);
+    setDraft("");
+    setAdding(false);
+  };
   const isAxis = axes.includes(sig.id);
-  const settled = plausible && plausible !== "both" ? mxPole(sig, plausible) : null;
-  const verdict = q
-    ? {
-        critical: `It matters, and both directions are plausible. It's a candidate scenario axis.`,
-        predetermined: `"${settled || "One outcome"}" holds in every scenario. Build it into all four worlds rather than using it as an axis.`,
-        monitor: `Both directions are plausible, but neither would change your decision. Keep watching it.`,
-        background: `Settled and low impact. Background context for your scenarios.`,
-      }[q]
-    : "";
+  const settled = bet === 1 || bet === 5 ? mxPole(sig, bet === 1 ? "a" : "b") : null;
+  const verdict =
+    ready && q
+      ? {
+          critical: `It changes ${mxCnt(n!)} and you can't call which way it goes. A candidate scenario axis.`,
+          predetermined: `You'd bet on "${settled}", and it changes ${mxCnt(n!)}. Build it into all four worlds rather than using it as an axis.`,
+          monitor: `You can't call it, but it doesn't change any of your choices. Keep watching it.`,
+          background: `You'd bet on "${settled}", and it changes none of your choices. Background context for your scenarios.`,
+        }[q]
+      : "";
   const addLink = onNavigate ? (
-    <button className="mx-link" onClick={() => onNavigate("/app/signals")}>
+    <button className="mx-link" onClick={() => onNavigate("/signals")}>
       Add events in Signals Library →
     </button>
   ) : null;
@@ -521,17 +610,32 @@ function MXAssess({
     else if (replaceId) api.setAxes(axes.map((x) => (x === replaceId ? sig.id : x)));
     else api.setAxes([...axes, sig.id].slice(0, 2));
   };
-  const stepLab = (n: string, t: string) => (
+  const stepLab = (k: string, t: string) => (
     <span style={{ display: "flex", gap: 8, alignItems: "baseline" }}>
       <span className="mx-mono" style={{ fontSize: 10, color: "#F97316" }}>
-        {n}
+        {k}
       </span>
       <span style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.35, textWrap: "pretty" }}>{t}</span>
     </span>
   );
+  const chip = (on: boolean): React.CSSProperties => ({
+    fontFamily: "inherit",
+    textAlign: "left",
+    cursor: "pointer",
+    borderRadius: 9,
+    padding: "7px 10px",
+    display: "flex",
+    flexDirection: "column",
+    gap: 2,
+    lineHeight: 1.3,
+    border: "1px solid " + (on ? "#1E1B2E" : "#E5E7EB"),
+    background: on ? "#1E1B2E" : "#fff",
+    color: on ? "#fff" : "#1E1B2E",
+  });
+  const hint = n == null ? "Tick every choice it would change. None is a fine answer." : n === 0 ? "Changes none of your choices: low impact." : `${n} ticked: ${n <= 2 ? "medium" : "high"} impact.`;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      {pos > 0 && (
+      {total > 0 && pos > 0 && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "space-between", borderBottom: "1px solid #F3F4F6", paddingBottom: 10 }}>
           <span className="mx-mono" style={{ fontSize: 10, color: "#6B7280" }}>
             TO REVIEW · {pos} OF {total}
@@ -558,7 +662,7 @@ function MXAssess({
         </span>
         <span style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.3, letterSpacing: "-0.01em" }}>{sig.title}</span>
         {arePolesWeak(sig.title, sig.poles) ? (
-          <MXPoleEditor sig={sig} onSave={(poles) => api.setPoles(sig.id, poles)} />
+          <MXPoleEditor key={sig.id + ":" + (sig.poles || []).join("|")} sig={sig} onSave={(poles) => api.setPoles(sig.id, poles)} />
         ) : (
           <span style={{ fontSize: 12, color: "#6B7280" }}>
             Can go two ways: <b style={{ color: "#1E1B2E", fontWeight: 600 }}>{mxPole(sig, "a")}</b> or <b style={{ color: "#1E1B2E", fontWeight: 600 }}>{mxPole(sig, "b")}</b>
@@ -566,43 +670,102 @@ function MXAssess({
         )}
         {placement && !placement.confirmed && (
           <span style={{ fontSize: 12, color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "7px 9px", lineHeight: 1.45 }}>
-            This was placed with a star rating. Answer the two questions below to place it by real events.
+            This was placed with a star rating. Answer the two questions below to place it properly.
+          </span>
+        )}
+        {legacy && (
+          <span style={{ fontSize: 12, color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "7px 9px", lineHeight: 1.45 }}>
+            Placed earlier with the old &ldquo;would your decision change?&rdquo; question. Tick the choices it changes to update it.
           </span>
         )}
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {stepLab("1", lead ? (lead.status === "observed" ? "Now that this happened, did it change your decision?" : "If this happened tomorrow, would your decision change?") : `If this moved sharply toward "${mxPole(sig, "b")}", would your decision change?`)}
+        {stepLab("1", "If this swung hard either way, which of these choices would you make differently?")}
         {lead ? (
-          <MXHeadline ev={lead} pole={mxPole(sig, mxSide(sig, lead.links.find((l) => l.sigId === sig.id)!))} dir={mxSide(sig, lead.links.find((l) => l.sigId === sig.id)!)} count={all.length} onCycle={() => setI0((i) => i + 1)}></MXHeadline>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <span style={{ fontSize: 11.5, color: "#6B7280" }}>For example, picture this headline:</span>
+            <MXHeadline
+              ev={lead}
+              pole={mxPole(sig, mxSide(sig, lead.links.find((l) => l.sigId === sig.id)!))}
+              dir={mxSide(sig, lead.links.find((l) => l.sigId === sig.id)!)}
+              count={all.length}
+              onCycle={() => setI0((i) => i + 1)}
+            ></MXHeadline>
+          </div>
         ) : (
           <span style={{ fontSize: 12, color: "#6B7280", display: "flex", gap: 8, flexWrap: "wrap" }}>No events on this force yet. {addLink}</span>
         )}
-        <MXSeg
-          value={impactAns}
-          onChange={setImpactAns}
-          options={[
-            ["no", "No"],
-            ["somewhat", "Somewhat"],
-            ["completely", "Completely"],
-          ]}
-        ></MXSeg>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          {choicesLoading && !active.length
+            ? Array.from({ length: 6 }, (_, i) => <span key={i} className="mx-skel" style={{ height: 32, width: [132, 108, 150, 120, 96, 140][i] }} />)
+            : null}
+          {active.map((c) => {
+            const on = !!picked && picked.includes(c.id);
+            return (
+              <button key={c.id} type="button" aria-pressed={on} onClick={() => toggle(c.id)} style={chip(on)}>
+                <span style={{ fontSize: 12.5, fontWeight: 500 }}>
+                  {on ? "✓ " : ""}
+                  {c.title}
+                </span>
+                {c.detail && <span style={{ fontSize: 11, color: on ? "#D1D5DB" : "#6B7280" }}>{c.detail}</span>}
+              </button>
+            );
+          })}
+          {!(choicesLoading && !active.length) && (
+            <button type="button" aria-pressed={!!picked && picked.length === 0} onClick={() => setPicked([])} style={{ ...chip(!!picked && picked.length === 0), justifyContent: "center" }}>
+              <span style={{ fontSize: 12.5, fontWeight: 500 }}>None of these</span>
+            </button>
+          )}
+        </div>
+        {api.setChoices &&
+          !(choicesLoading && !active.length) &&
+          (adding ? (
+            <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <input
+                autoFocus
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") addChoice();
+                  if (e.key === "Escape") setAdding(false);
+                }}
+                placeholder="e.g. Whether to bid on state tenders"
+                style={{ flex: "1 1 220px", minWidth: 0, border: "1px solid #E5E7EB", borderRadius: 8, padding: "7px 9px", fontFamily: "inherit", fontSize: 12.5 }}
+              ></input>
+              <button className="mx-btn mx-btn-primary mx-btn-sm" disabled={draft.trim().length < 3} onClick={addChoice}>
+                Add choice
+              </button>
+              <button className="mx-btn mx-btn-ghost mx-btn-sm" onClick={() => setAdding(false)}>
+                Cancel
+              </button>
+            </span>
+          ) : (
+            <span style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
+              <span style={{ fontSize: 11.5, color: n == null ? "#6B7280" : "#1E1B2E" }}>{hint}</span>
+              <button className="mx-link" onClick={() => setAdding(true)}>
+                + Add a choice
+              </button>
+            </span>
+          ))}
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {stepLab("2", `By ${horizon}, could you honestly picture either of these happening?`)}
+        {stepLab("2", `If you had to bet today, which front page is more likely over the next ${horizon}?`)}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <MXHeadline ev={evA} pole={mxPole(sig, "a")} dir="a" count={A.length} onCycle={() => setIa((i) => i + 1)} emptyText="No event pulling this way yet. Picture the force moving here."></MXHeadline>
           <MXHeadline ev={evB} pole={mxPole(sig, "b")} dir="b" count={B.length} onCycle={() => setIb((i) => i + 1)} emptyText="No event pulling this way yet. Picture the force moving here."></MXHeadline>
         </div>
         {(!A.length || !B.length) && addLink && <span style={{ fontSize: 11.5, color: "#6B7280" }}>One side has no events. {addLink}</span>}
         <MXSeg
-          value={plausible}
-          onChange={setPlausible}
+          value={bet}
+          onChange={setBet}
           options={[
-            ["both", "Yes, both plausible"],
-            ["a", "Only ← " + mxPole(sig, "a")],
-            ["b", "Only " + mxPole(sig, "b") + " →"],
+            [1, "← Sure"],
+            [2, "← Lean"],
+            [3, "Coin toss"],
+            [4, "Lean →"],
+            [5, "Sure →"],
           ]}
         ></MXSeg>
       </div>
@@ -644,6 +807,86 @@ function MXAssess({
             </span>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+// Choices at stake: each strategic choice with the forces that would change it. These become
+// the decision list the user prepares responses for.
+function MXStakes({
+  choices = [],
+  signals,
+  pBy,
+  selected,
+  onSelect,
+  onNavigate,
+}: {
+  choices?: MxChoice[];
+  signals: MxForce[];
+  pBy: Record<string, MxPlacement>;
+  selected: string | null;
+  onSelect: (id: string) => void;
+  onNavigate?: (path: string) => void;
+}) {
+  if (!choices.length) return null;
+  const rows = choices
+    .map((c) => ({ c, f: signals.filter((s) => pBy[s.id] && pBy[s.id].confirmed && (pBy[s.id].choiceIds || []).includes(c.id)) }))
+    .sort((x, y) => y.f.length - x.f.length);
+  const any = rows.some((r) => r.f.length);
+  return (
+    <div className="mx-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+        <span style={{ fontSize: 13, fontWeight: 600 }}>Choices at stake</span>
+        <span style={{ fontSize: 11.5, color: "#6B7280", lineHeight: 1.45 }}>
+          {any ? "The forces that would change each choice. These become the decisions you prepare in Strategy." : "As you place forces, this shows which of your choices are most exposed."}
+        </span>
+      </div>
+      {rows.map(({ c, f }) => (
+        <div key={c.id} style={{ borderTop: "1px solid #F3F4F6", paddingTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
+          <span style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
+            <span style={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.35, color: c.archived ? "#9CA3AF" : undefined }}>
+              {c.title}
+              {c.archived && " (removed)"}
+            </span>
+            <span className="mx-mono" style={{ fontSize: 9.5, color: f.length >= 3 ? "#C2410C" : "#9CA3AF", whiteSpace: "nowrap" }}>
+              {f.length ? f.length + (f.length === 1 ? " FORCE" : " FORCES") : "NONE YET"}
+            </span>
+          </span>
+          {f.length > 0 && (
+            <span style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+              {f.map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => onSelect(s.id)}
+                  title={s.title}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    maxWidth: "100%",
+                    border: "1px solid " + (selected === s.id ? "#F97316" : "#E5E7EB"),
+                    background: "#fff",
+                    borderRadius: 999,
+                    padding: "2px 8px",
+                    fontFamily: "inherit",
+                    fontSize: 11.5,
+                    color: "#374151",
+                    cursor: "pointer",
+                  }}
+                >
+                  <span style={{ width: 7, height: 7, borderRadius: 99, flexShrink: 0, background: (MX_CAT[s.category] || ["", "#9CA3AF"])[1] }}></span>
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.title}</span>
+                </button>
+              ))}
+            </span>
+          )}
+        </div>
+      ))}
+      {any && onNavigate && (
+        <button className="mx-link" style={{ alignSelf: "flex-start" }} onClick={() => onNavigate("/strategy?tab=decisions")}>
+          Prepare responses →
+        </button>
       )}
     </div>
   );
@@ -837,7 +1080,7 @@ function MXQueue({
   );
 }
 
-export function MatrixV2({ signals, events, placements, axes, headlines, focal, horizon, api, lockAxes, onBuildScenarios, buildLabel, onReaxis, onNavigate, initialSelected }: MatrixV2Props) {
+export function MatrixV2({ signals, events, placements, axes, headlines, choices = [], choicesLoading, focal, horizon, api, lockAxes, onBuildScenarios, buildLabel, onReaxis, onNavigate, initialSelected }: MatrixV2Props) {
   mxUseCss();
   const pBy = Object.fromEntries(placements.map((p) => [p.sigId, p]));
   const firstOpen = (placements.find((p) => !p.confirmed) || {}).sigId || (signals.find((s) => !pBy[s.id]) || {}).id;
@@ -865,7 +1108,7 @@ export function MatrixV2({ signals, events, placements, axes, headlines, focal, 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0, maxWidth: 680 }}>
           <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Impact × Uncertainty Matrix</h2>
-          <div style={{ fontSize: 13, color: "#6B7280", marginTop: 3, textWrap: "pretty" }}>Place each force by judging real events against your decision. The two critical uncertainties become the axes of your scenarios.</div>
+          <div style={{ fontSize: 13, color: "#6B7280", marginTop: 3, textWrap: "pretty" }}>For each force, tick the choices ahead of you it would change, then bet on which way it goes. Forces that change a lot and that you can&apos;t call become the axes of your scenarios.</div>
         </div>
         {lockAxes && onReaxis && (
           <button className="mx-btn mx-btn-ghost mx-btn-sm" onClick={onReaxis}>
@@ -876,7 +1119,7 @@ export function MatrixV2({ signals, events, placements, axes, headlines, focal, 
       {focal && (
         <div style={{ fontSize: 12.5, color: "#7C2D12", background: "#FFF7ED", border: "1px solid #FED7AA", borderRadius: 10, padding: "9px 12px", lineHeight: 1.5 }}>
           <span className="mx-mono" style={{ fontSize: 10, color: "#C2410C" }}>
-            YOUR DECISION{" "}
+            YOUR QUESTION{" "}
           </span>
           {focal}
         </div>
@@ -912,6 +1155,8 @@ export function MatrixV2({ signals, events, placements, axes, headlines, focal, 
                 onReaxis={onReaxis}
                 onNavigate={onNavigate}
                 signals={signals}
+                choices={choices}
+                choicesLoading={choicesLoading}
                 pos={qi + 1}
                 total={qOrder.length}
                 onPrev={() => goQ(-1)}
@@ -922,6 +1167,7 @@ export function MatrixV2({ signals, events, placements, axes, headlines, focal, 
             )}
           </div>
           <MXQueue signals={signals} pBy={pBy} selected={selected} onSelect={setSelected} tab={qTab} setTab={setQTab}></MXQueue>
+          <MXStakes choices={choices} signals={signals} pBy={pBy} selected={selected ?? null} onSelect={setSelected} onNavigate={onNavigate}></MXStakes>
         </div>
       </div>
 
@@ -990,4 +1236,4 @@ export function MatrixV2({ signals, events, placements, axes, headlines, focal, 
   );
 }
 
-export { mxPlace, mxQuad };
+export { mxPlace, mxPlace2, mxQuad };

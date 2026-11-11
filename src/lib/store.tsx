@@ -44,12 +44,14 @@ import { classifyMatrixBuckets, reclassifySignal } from "./actions/ai-matrix";
 import {
   getMatrixV2Data,
   placeForce,
+  placeForceV3,
   setScenarioAxes,
   setAxisHeadline as setAxisHeadlineAction,
   type MatrixPlacementRow,
   type ImpactAnswer,
   type Plausible,
 } from "./actions/matrix-v2";
+import { listStrategicChoices, setStrategicChoices as setStrategicChoicesAction, type StrategicChoice } from "./actions/choices";
 import type { MatrixBucket } from "./matrix-mapping";
 import { buildScenarios as buildScenariosAction, type AxisInput } from "./actions/ai-scenarios";
 import { getScenarios, setScenarioArchived, type ScenarioWithAxes } from "./actions/scenarios";
@@ -425,7 +427,20 @@ export interface Store {
   // instead of a separate scenario_axes table.
   scenarioAxisIds: string[];
   axisHeadlines: Record<string, string>;
+  // Matrix v3 (design/matrix_v3_handoff) — the project's strategic choices, archived ones
+  // included so a placement referencing a removed choice can still render it.
+  strategicChoices: StrategicChoice[];
   setMatrixPlacement: (projectId: string, signalId: string, impactAns: ImpactAnswer, plausible: Plausible, assessedEventIds: string[]) => Promise<void>;
+  // Matrix v3's placement call: answers in, server-derived row out. setMatrixPlacement above
+  // stays for the v2 question set, which other callers may still use.
+  setMatrixPlacementV3: (projectId: string, signalId: string, choiceIds: string[], bet: number, assessedEventIds: string[]) => Promise<void>;
+  // Optimistic: the submitted list is shown immediately, then reconciled against the rows the
+  // server actually wrote (which carry the real ids for anything just added). Rolls back on
+  // error so a failed save can't leave a phantom choice ticked on a force.
+  setStrategicChoices: (projectId: string, choices: { id?: string; title: string; detail?: string | null }[]) => Promise<void>;
+  // Re-reads the list after the AI drafter has written it (page-matrix.tsx's first-open draft),
+  // so the chips appear without waiting on the realtime tick.
+  refreshStrategicChoices: (projectId: string) => Promise<void>;
   // Throws an Error with message AXES_LOCKED ("axes_locked") when the project already has
   // scenarios — callers should catch that specific message and route to the re-axis flow.
   setMatrixAxes: (projectId: string, ids: string[]) => Promise<void>;
@@ -766,12 +781,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [matrixPlacementsLoading, setMatrixPlacementsLoading] = useState(true);
   const [scenarioAxisIds, setScenarioAxisIdsState] = useState<string[]>([]);
   const [axisHeadlines, setAxisHeadlinesState] = useState<Record<string, string>>({});
+  const [strategicChoices, setStrategicChoicesState] = useState<StrategicChoice[]>([]);
 
   useEffect(() => {
     if (!activeProjectId) {
       setMatrixPlacements([]);
       setScenarioAxisIdsState([]);
       setAxisHeadlinesState({});
+      setStrategicChoicesState([]);
       setMatrixPlacementsLoading(false);
       return;
     }
@@ -783,6 +800,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setMatrixPlacements(result.placements);
         setScenarioAxisIdsState(result.axisIds);
         setAxisHeadlinesState(result.headlines);
+        setStrategicChoicesState(result.choices);
       })
       .catch((err) => console.error("[store] failed to load matrix v2 data", err))
       .finally(() => {
@@ -798,6 +816,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const setMatrixPlacement = useCallback(async (projectId: string, signalId: string, impactAns: ImpactAnswer, plausible: Plausible, assessedEventIds: string[]) => {
     const row = await placeForce(projectId, signalId, impactAns, plausible, assessedEventIds);
     setMatrixPlacements((prev) => (prev.some((p) => p.signalId === signalId) ? prev.map((p) => (p.signalId === signalId ? row : p)) : [...prev, row]));
+  }, []);
+
+  const setMatrixPlacementV3 = useCallback(async (projectId: string, signalId: string, choiceIds: string[], bet: number, assessedEventIds: string[]) => {
+    const row = await placeForceV3(projectId, signalId, choiceIds, bet, assessedEventIds);
+    setMatrixPlacements((prev) => (prev.some((p) => p.signalId === signalId) ? prev.map((p) => (p.signalId === signalId ? row : p)) : [...prev, row]));
+  }, []);
+
+  const setStrategicChoices = useCallback(async (projectId: string, choices: { id?: string; title: string; detail?: string | null }[]) => {
+    // The optimistic rows carry whatever id the caller invented for a brand-new choice (MXAssess
+    // ticks it immediately), so they're marked unarchived and replaced wholesale by the server's
+    // real rows on return.
+    const optimistic: StrategicChoice[] = choices.map((c, i) => ({
+      id: c.id ?? `pending-${i}`,
+      title: c.title,
+      detail: c.detail ?? null,
+      position: i,
+      source: "user",
+      archived: false,
+    }));
+    const previous = strategicChoices;
+    setStrategicChoicesState(optimistic);
+    try {
+      setStrategicChoicesState(await setStrategicChoicesAction(projectId, choices));
+    } catch (err) {
+      setStrategicChoicesState(previous);
+      throw err;
+    }
+  }, [strategicChoices]);
+
+  const refreshStrategicChoices = useCallback(async (projectId: string) => {
+    setStrategicChoicesState(await listStrategicChoices(projectId, { includeArchived: true }));
   }, []);
 
   const setMatrixAxes = useCallback(async (projectId: string, ids: string[]) => {
@@ -957,6 +1006,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           setMatrixPlacements(result.placements);
           setScenarioAxisIdsState(result.axisIds);
           setAxisHeadlinesState(result.headlines);
+          setStrategicChoicesState(result.choices);
         })
         .catch((err) => console.error("[store] realtime refresh (matrix v2) failed", err));
 
@@ -965,6 +1015,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "matrix_placements", filter }, refreshMatrixV2)
       .on("postgres_changes", { event: "*", schema: "public", table: "axes", filter }, refreshMatrixV2)
       .on("postgres_changes", { event: "*", schema: "public", table: "axis_headlines", filter }, refreshMatrixV2)
+      .on("postgres_changes", { event: "*", schema: "public", table: "strategic_choices", filter }, refreshMatrixV2)
       .on("postgres_changes", { event: "*", schema: "public", table: "events", filter }, () => {
         refreshEvents(projectId).catch((err) => console.error("[store] realtime refresh (events) failed", err));
       })
@@ -1218,7 +1269,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     matrixPlacementsLoading,
     scenarioAxisIds,
     axisHeadlines,
+    strategicChoices,
     setMatrixPlacement,
+    setMatrixPlacementV3,
+    setStrategicChoices,
+    refreshStrategicChoices,
     setMatrixAxes,
     setMatrixHeadline,
     selectedDot,

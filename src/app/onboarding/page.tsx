@@ -17,6 +17,7 @@ import { useNavigate } from "@/lib/use-navigate";
 import { suggestFocalHorizon, draftProjectSummary } from "@/lib/actions/ai-focal-question";
 import FocalInterview, { type FocalInterviewCompleteResult } from "./focal-interview";
 import { EYEBROW, INDUSTRIES } from "./focal-interview-blocks";
+import { draftStrategicChoices } from "@/lib/actions/ai-choices";
 
 const TOTAL_STEPS = 3;
 
@@ -141,6 +142,11 @@ export default function OnboardingPage() {
         },
       });
       store.setActiveProjectId(proj.id);
+      // Matrix v3 (design/matrix_v3_handoff, Prompt 3): draft the project's strategic choices as
+      // soon as it exists, so the Matrix already has its six chips the first time it's opened.
+      // Deliberately not awaited — the user goes to Home now, and the Matrix's own first-open
+      // call (page-matrix.tsx) covers the case where this one failed or hadn't finished.
+      draftStrategicChoices(proj.id).catch((err) => console.error("[onboarding] failed to draft strategic choices", err));
       navigate("/home");
     } catch (err) {
       console.error("[onboarding] failed to create project", err);
