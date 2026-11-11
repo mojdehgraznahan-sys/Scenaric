@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Futures & Storyline — Standalone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Scenaric.ai design tokens */
+:root {
+  /* Brand */
+  --ink: #1E1B2E;
+  --ink-2: #29243D;
+  --orange: #F97316;
+  --orange-hover: #EA6B0B;
+  --orange-50: #FFF7ED;
+  --orange-100: #FED7AA;
+  --orange-200: #FBC589;
+  --orange-700: #C2410C;
+  --green-50: #ECFDF5;
+  --green-500: #10B981;
+  --green-700: #065F46;
+  --red-50: #FEF2F2;
+  --red-500: #EF4444;
+  --amber-300: #F59E0B;
+  --amber-50: #FFFBEB;
+  --amber-bell: #F59E0B;
+  --blue-50: #EFF6FF;
+  --blue-500: #3B82F6;
+  --blue-700: #1D4ED8;
+  --purple-50: #F5F3FF;
+  --purple-500: #8B5CF6;
+  --teal-50: #F0FDFA;
+  --teal-500: #14B8A6;
+
+  /* Surface */
+  --bg: #F5F5F5;
+  --card: #FFFFFF;
+  --border: #E5E7EB;
+  --border-strong: #D1D5DB;
+
+  /* Text */
+  --text: #0F172A;
+  --text-2: #6B7280;
+  --text-3: #9CA3AF;
+
+  /* Effects */
+  --shadow-card: 0 1px 2px rgba(15,23,42,.04), 0 1px 3px rgba(15,23,42,.04);
+  --shadow-elev: 0 8px 24px rgba(15,23,42,.08), 0 2px 6px rgba(15,23,42,.04);
+
+  /* Radius */
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 10px;
+  --r-xl: 14px;
+  --r-2xl: 20px;
+
+  /* Type */
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--font-sans);
+  color: var(--text);
+  background: var(--bg);
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  line-height: 1.5;
+}
+button { font-family: inherit; cursor: pointer; }
+input, textarea, select { font-family: inherit; }
+a { color: inherit; text-decoration: none; }
+
+/* Reusable */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 8px;
+  font-weight: 500;
+  border-radius: var(--r-md);
+  padding: 10px 16px;
+  font-size: 14px;
+  line-height: 1;
+  border: 1px solid transparent;
+  transition: background .15s ease, border-color .15s ease, color .15s ease, transform .05s ease;
+  white-space: nowrap;
+}
+.btn:active { transform: translateY(0.5px); }
+.btn-primary { background: var(--orange); color: #fff; border-color: var(--orange); }
+.btn-primary:hover { background: var(--orange-hover); border-color: var(--orange-hover); }
+.btn-primary:disabled { opacity: .4; cursor: not-allowed; }
+.btn-ghost { background: transparent; color: var(--text); border-color: var(--border); }
+.btn-ghost:hover { background: #F9FAFB; border-color: var(--border-strong); }
+.btn-soft { background: var(--orange-50); color: var(--orange-700); border-color: var(--orange-100); }
+.btn-soft:hover { background: #FEEBD2; }
+.btn-dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+.btn-dark:hover { background: #2c2742; }
+.btn-on-ink { background: rgba(255,255,255,.08); color: #fff; border-color: rgba(255,255,255,.2); }
+.btn-on-ink:hover { background: rgba(255,255,255,.15); }
+.btn-lg { padding: 14px 22px; font-size: 15px; }
+.btn-sm { padding: 7px 11px; font-size: 13px; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-card);
+}
+.input {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: #fff;
+  outline: none;
+  transition: border .15s ease, box-shadow .15s ease;
+}
+.input:focus { border-color: var(--orange); box-shadow: 0 0 0 3px rgba(249,115,22,.2); }
+.textarea { resize: none; line-height: 1.55; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  border: 1px solid transparent;
+}
+.chip-social    { background: #F5F3FF; color: #8B5CF6; border-color: rgba(139,92,246,.25); }
+.chip-technology{ background: #EFF6FF; color: #3B82F6; border-color: rgba(59,130,246,.25); }
+.chip-economic  { background: #ECFDF5; color: #10B981; border-color: rgba(16,185,129,.25); }
+.chip-ecological{ background: #F0FDFA; color: #14B8A6; border-color: rgba(20,184,166,.25); }
+.chip-political { background: #FEF2F2; color: #EF4444; border-color: rgba(239,68,68,.25); }
+
+.badge-high   { background: #FFF7ED; color: #C2410C; }
+.badge-mid    { background: #FFFBEB; color: #B45309; }
+.badge-low    { background: #ECFDF5; color: #065F46; }
+.badge {
+  display: inline-flex; align-items: center;
+  font-size: 10px; font-weight: 600;
+  padding: 2px 7px; border-radius: 4px;
+  letter-spacing: .04em; text-transform: uppercase;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  font-size: 11px;
+  color: var(--orange);
+  font-weight: 500;
+}
+.mono { font-family: var(--font-mono); }
+
+.divider { height: 1px; background: var(--border); }
+.scroll-y { overflow-y: auto; }
+.scroll-y::-webkit-scrollbar { width: 8px; height: 8px; }
+.scroll-y::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 4px; }
+.scroll-y::-webkit-scrollbar-track { background: transparent; }
+
+/* Stars */
+.stars { display: inline-flex; gap: 1px; }
+.star { width: 12px; height: 12px; }
+.star-fill { color: var(--orange); }
+.star-empty { color: var(--border); }
+
+/* Sidenav */
+.fm-mark {
+  width: 28px; height: 28px;
+  background: var(--ink);
+  color: #fff;
+  border-radius: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: -0.02em;
+  font-family: var(--font-mono);
+}
+.sec-label {
+  font-size: 10px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  padding: 0 11px;
+  margin: 14px 0 6px;
+  font-weight: 500;
+}
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  height: 34px;
+  margin: 2px 7px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #6B7280;
+  cursor: pointer;
+  border: none; background: transparent; text-align: left;
+  width: calc(100% - 14px);
+  transition: background .12s ease, color .12s ease;
+}
+.nav-item:hover { color: var(--text); background: #F3F4F6; }
+.nav-item.active { background: var(--orange); color: #fff; }
+.nav-item.active:hover { background: var(--orange); }
+.nav-icon { width: 14px; height: 14px; flex-shrink: 0; }
+.nav-dot {
+  margin-left: auto;
+  width: 6px; height: 6px;
+  border-radius: 999px;
+  background: var(--amber-bell);
+}
+
+/* Pill horizon grid (onboarding) */
+.horizon-card {
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  padding: 14px 16px;
+  text-align: left;
+  background: #fff;
+  cursor: pointer;
+  transition: border .15s ease, background .15s ease;
+}
+.horizon-card.selected {
+  border: 2px solid var(--orange);
+  background: var(--orange-50);
+  padding: 13px 15px;
+}
+.horizon-card:hover:not(.selected) { border-color: var(--border-strong); }
+
+
+.bc-wrap{max-width:1180px;margin:0 auto;padding:22px 24px 60px;display:flex;flex-direction:column;gap:16px;container-type:inline-size}
+.bc-node .bc-node-act{display:none!important}.bc-node:hover .bc-node-act{display:flex!important}
+.bc2-quad-wrap{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px}
+.bc2-quad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.bc2-axis-y{writing-mode:vertical-rl;transform:rotate(180deg);display:flex;justify-content:space-between;align-items:center}
+.bc2-axis-x{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bc2-chain-grid{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:14px;align-items:start}
+@container (max-width:900px){.bc2-chain-grid{grid-template-columns:1fr!important}.bc2-chain-grid>div:last-child{position:static!important}}
+@container (max-width:640px){.bc2-quad{grid-template-columns:1fr}.bc2-quad-wrap{grid-template-columns:1fr}.bc2-axis-y,.bc2-axis-x{display:none}}
+a{color:#C2410C}a:hover{color:#9A3412}code{font-family:var(--font-mono);font-size:.92em}
+</style>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#1E1B2E"></rect><rect x="28" y="28" width="18" height="18" rx="4" fill="#fff"></rect><rect x="54" y="28" width="18" height="18" rx="4" fill="#F97316"></rect><rect x="28" y="54" width="18" height="18" rx="4" fill="#fff"></rect><rect x="54" y="54" width="18" height="18" rx="4" fill="#fff"></rect></svg></template>
+<div id="root"></div>
+<script>
+// ─── SEED — demo project in the exact shapes the UI expects (window.BC). Server returns the same shapes.
+// Backcast flow — seed data. No calendar years in copy: every year is derived from the onboarding horizon.
+// {Y} = destination year, {S} = start year. Event timing is stored as t (0 = now, 1 = destination).
+(function () {
+  const HORIZONS = ["1-2 years", "3-5 years", "5-10 years", "10+ years"];
+  function horizonRange(h) {
+    const n = String(h || "").match(/\d+/g);
+    if (!n) return [5, 10];
+    const lo = +n[0];
+    const hi = /\+/.test(h) ? lo + 5 : +n[n.length - 1];
+    return [lo, Math.max(lo, hi)];
+  }
+  function yearOptions(h, start) { const [lo, hi] = horizonRange(h); const o = []; for (let i = lo; i <= hi; i++) o.push(start + i); return o; }
+  function fmt(s, Y, S) { return String(s || "").replace(/\{Y\}/g, Y).replace(/\{S\}/g, S); }
+  function yearOf(t, S, Y) { return S + Math.max(1, Math.min(Y - S, Math.round(t * (Y - S)))); }
+
+  const PROJECT = { name: "APAC Expansion", company: "Helios Grid", focal: "How should we approach SEA market entry given geopolitical uncertainty over the next {H}?" };
+
+  const SCENARIOS = [
+    { id: "sc1", name: "Pacific Connector", color: "#10B981", tagline: "Open markets, aligned geopolitics", summary: "ASEAN works as one trade bloc, multilateral rules hold, and AI productivity is broadly shared." },
+    { id: "sc2", name: "Fragmented Frontier", color: "#F97316", tagline: "Open markets, misaligned politics", summary: "Markets stay open but rules splinter. Several AI stacks, several compliance regimes. Speed beats scale." },
+    { id: "sc3", name: "Walled Gardens", color: "#3B82F6", tagline: "Closed markets, aligned geopolitics", summary: "Détente abroad, protectionism at home. Local-for-local becomes the price of entry." },
+    { id: "sc4", name: "Bamboo Curtain", color: "#EF4444", tagline: "Closed markets, fragmented politics", summary: "Blocs harden and decoupling accelerates. Capital committed early is stranded." },
+  ];
+  const DESIRABILITY = { sc1: "want", sc2: "live", sc3: "live", sc4: "avoid" };
+
+  const POSTCARDS = {
+    sc1: { headline: "ASEAN trades like one market", story: "It is {Y}. A grid-storage contract signed in Jakarta clears customs in Manila the same week. Data moves under one regional framework, and utilities tender across borders. The US–China truce that looked fragile when we started has held long enough for capital to stop hedging.", day: "A utility buyer in Hanoi compares three bids from three countries in one portal and picks on lifetime cost, not origin.", us: "We are the default storage partner for two national utilities, running one regional platform with light local edges." },
+    sc2: { headline: "Open doors, different locks", story: "It is {Y}. Every market is open, but no two speak the same compliance language. Vietnam and Indonesia went separate ways on data, and three AI rulebooks now apply in the region. Local challengers win because they ship faster than regional giants can certify.", day: "A project manager keeps four compliance checklists open for one cross-border install.", us: "We win where we built modular, country-certified products early. Our single-platform bets underperform." },
+    sc3: { headline: "Build here or don't sell here", story: "It is {Y}. Relations between the blocs have thawed, but every government wants factories and data at home. Local-content rules for grid equipment reached sixty percent. Partnerships, not exports, decide who competes.", day: "A procurement officer rejects the cheapest bid because it fails the local-content audit.", us: "Our Indonesian JV carries the business. Margins are thinner, but the position is protected." },
+    sc4: { headline: "The curtain came down", story: "It is {Y}. Sanctions now reach every hyperscale cloud region in Southeast Asia, and export controls cover grid power-electronics. Indonesia tightened its ownership cap after the last review. Firms that committed plants early sold them at a loss.", day: "A plant manager waits nine months for inverters that used to arrive in six weeks.", us: "We stayed asset-light, so we're bruised but solvent. Rivals with fixed plants are exiting." },
+  };
+
+  // influence: can we move this event? high | some | none
+  const EVENTS = [
+    { id: "e11", sc: "sc1", t: 0.85, title: "ASEAN single digital market goes live", forces: ["ASEAN integration", "Data rules"], why: "Cross-border tenders need one data framework first.", indicator: "DEFA ratifications", threshold: "8 of 10 members ratified", influence: "some", move: "Join the industry working group drafting energy-data annexes" },
+    { id: "e12", sc: "sc1", t: 0.6, title: "Indonesia lifts the foreign-ownership cap for energy tech", forces: ["Ownership rules"], why: "Regional scale is impossible while the largest market caps foreign stakes.", indicator: "Investment negative-list revisions", threshold: "Cap raised to 67% or more", influence: "some", move: "Fund a joint position paper with two utility partners for the ownership review" },
+    { id: "e13", sc: "sc1", t: 0.4, title: "US–China tariff truce becomes a multi-year deal", forces: ["Geopolitical alignment"], why: "Capital won't commit regionally while tariffs swing every quarter.", indicator: "Tariff schedule changes", threshold: "No escalation for 4 quarters", influence: "none", move: "Keep supplier contracts dual-sourced until the deal is signed" },
+    { id: "e14", sc: "sc1", t: 0.2, title: "ASEAN customs harmonisation milestone met on time", forces: ["ASEAN integration"], why: "The first visible proof that integration is real.", indicator: "Customs milestone status", threshold: "Signed on schedule", influence: "none", move: "" },
+    { id: "e21", sc: "sc2", t: 0.8, title: "Three incompatible AI compliance regimes settle in the region", forces: ["AI regulation", "Geopolitical alignment"], why: "Splintered rules lock in once each bloc certifies its own stack.", indicator: "National AI acts passed", threshold: "3 regimes with no mutual recognition", influence: "none", move: "Build a compliance layer that can switch per country" },
+    { id: "e22", sc: "sc2", t: 0.55, title: "Vietnam and Indonesia adopt diverging data-residency laws", forces: ["Data rules"], why: "The two biggest growth markets set the pattern others follow.", indicator: "Data-residency rulings", threshold: "Final rules differ on storage location", influence: "some", move: "Brief both ministries on a shared residency standard via the chamber of commerce" },
+    { id: "e23", sc: "sc2", t: 0.35, title: "Local challengers win 40% of utility tenders", forces: ["Local competition"], why: "Fragmentation rewards whoever certifies fastest.", indicator: "Tender award share", threshold: "Local share ≥ 40%", influence: "high", move: "Partner with one local challenger per market instead of competing head-on" },
+    { id: "e24", sc: "sc2", t: 0.15, title: "Dong volatility breaches its band two years running", forces: ["Currency volatility"], why: "Sustained volatility makes buyers favour local suppliers.", indicator: "VND trading band", threshold: "Band breached 2 years in a row", influence: "none", move: "" },
+    { id: "e31", sc: "sc3", t: 0.8, title: "Local-content rules reach 60% for grid equipment", forces: ["Protectionism"], why: "Once content rules bite, only in-country production can bid.", indicator: "Local-content regulation", threshold: "60% threshold enacted", influence: "none", move: "Pre-qualify a local assembly partner in Indonesia" },
+    { id: "e32", sc: "sc3", t: 0.5, title: "Indonesia mandates in-country data processing", forces: ["Data rules", "Protectionism"], why: "Data localisation is the first step towards production localisation.", indicator: "Data-processing regulation", threshold: "Mandate published", influence: "some", move: "" },
+    { id: "e33", sc: "sc3", t: 0.3, title: "ASEAN–China détente reduces security screening", forces: ["Geopolitical alignment"], why: "Without détente, protectionism tips into the Bamboo Curtain instead.", indicator: "Security screening cases", threshold: "Screenings down 30% year on year", influence: "none", move: "" },
+    { id: "e34", sc: "sc3", t: 0.12, title: "Indonesian data-residency ruling upheld on appeal", forces: ["Data rules"], why: "The court result sets the precedent for later mandates.", indicator: "Court ruling", threshold: "Ruling upheld", influence: "none", move: "" },
+    { id: "e41", sc: "sc4", t: 0.85, title: "Cloud sanctions cover every SEA hyperscale region", forces: ["Decoupling"], why: "Stranding happens when the digital layer splits, not just trade.", indicator: "Cross-border cloud sanctions", threshold: "All major regions covered", influence: "none", move: "Keep a second cloud stack certified and ready to switch" },
+    { id: "e42", sc: "sc4", t: 0.6, title: "Indonesia tightens the ownership cap to 49% after its review", forces: ["Ownership rules"], why: "This is what turns early plants into forced sales.", indicator: "Investment negative-list revisions", threshold: "Cap cut to 49%", influence: "some", move: "Lobby through the JV partner to grandfather existing stakes" },
+    { id: "e43", sc: "sc4", t: 0.4, title: "US export controls extend to grid power-electronics", forces: ["Decoupling", "Supply chain"], why: "Controls on inverters cut the supply chain before the market closes.", indicator: "Export-control lists", threshold: "Power-electronics listed", influence: "some", move: "Qualify a non-Chinese inverter supplier this year" },
+    { id: "e44", sc: "sc4", t: 0.2, title: "Third tariff escalation in twelve months", forces: ["Geopolitical alignment"], why: "Repeated escalation is the first sign the truce is over.", indicator: "Tariff schedule changes", threshold: "3 escalations in 12 months", influence: "none", move: "" },
+  ];
+  const STATUS = { e14: "approaching", e24: "fired", e44: "fired", e22: "approaching", e34: "approaching", e43: "approaching" };
+
+  function defaultStance(ev, desir) {
+    const d = desir[ev.sc];
+    if (ev.influence === "none") return d === "avoid" ? "prepare" : "watch";
+    if (d === "want") return "promote";
+    if (d === "avoid") return "prevent";
+    return ev.move ? "prepare" : "watch";
+  }
+
+  window.BC = { HORIZONS, horizonRange, yearOptions, fmt, yearOf, PROJECT, SCENARIOS, DESIRABILITY, POSTCARDS, EVENTS, STATUS, defaultStance };
+})();
+
+// Backcast v2 — AI-first futures. Extends window.BC (bc-data.js must load first).
+(function () {
+  const BC = window.BC;
+  const KB = { signals: 42, sources: 11, docs: 6 };
+  const AXES = { x: { name: "Market openness", lo: "Closed markets", hi: "Open markets" }, y: { name: "Geopolitical alignment", lo: "Fragmented", hi: "Aligned" } };
+  const QUAD = { sc1: { x: "hi", y: "hi" }, sc2: { x: "hi", y: "lo" }, sc3: { x: "lo", y: "hi" }, sc4: { x: "lo", y: "lo" } };
+  const GRID_ORDER = ["sc3", "sc1", "sc4", "sc2"];
+  const SIGNALS = {
+    sc1: ["ASEAN DEFA negotiations close two chapters ahead of schedule", "Three utilities pilot a shared cross-border tender portal", "US–China trade talks resume with a standing working group"],
+    sc2: ["Vietnam drafts data-residency rules stricter than the regional baseline", "Local battery integrators win two large tenders in the Philippines", "Singapore and Indonesia publish AI governance frameworks that don't align"],
+    sc3: ["Indonesia floats raising local-content thresholds for grid equipment", "Thailand offers tax holidays for in-country storage assembly", "ASEAN–China dialogue lowers tone on security screening"],
+    sc4: ["US expands export-control consultations to power electronics", "Indonesia schedules a foreign-ownership review for energy tech", "Two hyperscalers pause SEA region expansion citing sanctions risk"],
+  };
+  const DESIR = [[1, "Must avoid", "#B91C1C"], [2, "Undesirable", "#C2410C"], [3, "Could live with", "#4B5563"], [4, "Desirable", "#047857"], [5, "Ideal", "#047857"]];
+  function desirClass(v) { return v >= 4 ? "want" : v === 3 ? "live" : v ? "avoid" : "live"; }
+
+  const EXTRA = [
+    { id: "e15", sc: "sc1", t: 0.95, title: "Regional grid-interconnect tenders open to all ASEAN bidders", forces: ["ASEAN integration"], why: "Open tenders are the moment one market becomes real for utilities.", indicator: "Interconnect tender rules", threshold: "First open regional tender awarded", influence: "some", move: "Pre-qualify in the three largest grids" },
+    { id: "e16", sc: "sc1", t: 0.72, title: "Regional green-finance taxonomy adopted", forces: ["Capital flows"], why: "One taxonomy lets lenders fund cross-border storage at scale.", indicator: "Taxonomy adoption", threshold: "Adopted by 6 members", influence: "some", move: "Certify our storage line under the draft taxonomy" },
+    { id: "e17", sc: "sc1", t: 0.3, title: "Vietnam fast-tracks cross-border power purchase pilots", forces: ["ASEAN integration", "Energy demand"], why: "Pilots show governments that shared grids work.", indicator: "PPA pilot approvals", threshold: "2 pilots approved", influence: "high", move: "Offer storage for one pilot at cost" },
+    { id: "e18", sc: "sc1", t: 0.08, title: "ASEAN agrees a timetable for the digital economy framework", forces: ["Data rules"], why: "A dated timetable is what lets the rest follow.", indicator: "DEFA timetable", threshold: "Signed timetable", influence: "none", move: "" },
+    { id: "e25", sc: "sc2", t: 0.93, title: "Regional players split into country-certified product lines", forces: ["Local competition", "AI regulation"], why: "Once products are certified per country, fragmentation is permanent.", indicator: "Product certifications", threshold: "Top 5 rivals run 3+ variants", influence: "some", move: "Design the platform for per-country modules" },
+    { id: "e26", sc: "sc2", t: 0.68, title: "Mutual-recognition talks on AI rules collapse", forces: ["AI regulation", "Geopolitical alignment"], why: "Without recognition, each regime hardens on its own.", indicator: "ASEAN AI working group", threshold: "Talks suspended", influence: "none", move: "" },
+    { id: "e27", sc: "sc2", t: 0.45, title: "Singapore and Malaysia launch rival data sandboxes", forces: ["Data rules"], why: "Competing sandboxes pull vendors in two directions.", indicator: "Sandbox launches", threshold: "Both live with no interoperability", influence: "some", move: "Join both sandboxes with one team" },
+    { id: "e28", sc: "sc2", t: 0.05, title: "First national AI act passes in the region", forces: ["AI regulation"], why: "The first act sets a template others copy or reject.", indicator: "National AI legislation", threshold: "Act passed", influence: "none", move: "" },
+    { id: "e35", sc: "sc3", t: 0.93, title: "Joint ventures become the only route to utility contracts", forces: ["Protectionism", "Ownership rules"], why: "When JVs are required, partnership quality decides who competes.", indicator: "Utility award structure", threshold: "90% of awards to JVs", influence: "some", move: "Lock in our preferred JV partner" },
+    { id: "e36", sc: "sc3", t: 0.65, title: "Indonesia and Thailand subsidise domestic storage champions", forces: ["Protectionism", "Industrial policy"], why: "Subsidies make local production cheaper than imports.", indicator: "Subsidy schemes", threshold: "Two national schemes live", influence: "some", move: "Position the JV to qualify for the subsidy" },
+    { id: "e37", sc: "sc3", t: 0.4, title: "Tariffs rise on finished grid equipment, components stay free", forces: ["Protectionism", "Supply chain"], why: "Tiered tariffs push assembly in-country.", indicator: "Tariff schedules", threshold: "Finished-goods tariff ≥ 15%", influence: "none", move: "" },
+    { id: "e38", sc: "sc3", t: 0.05, title: "Indonesia announces a review of energy local-content rules", forces: ["Protectionism"], why: "The review opens the door to higher thresholds.", indicator: "Ministry announcements", threshold: "Review formally opened", influence: "some", move: "Submit evidence to the review" },
+    { id: "e45", sc: "sc4", t: 0.95, title: "Foreign-owned plants sold at a loss as blocs harden", forces: ["Decoupling", "Ownership rules"], why: "Stranded assets are the end state of the curtain.", indicator: "Asset disposals", threshold: "3 foreign plants sold below book", influence: "none", move: "Keep capacity contracted, not owned" },
+    { id: "e46", sc: "sc4", t: 0.72, title: "ASEAN members forced to pick a tech bloc for grid control", forces: ["Decoupling", "Geopolitical alignment"], why: "Bloc choice splits the market into two incompatible halves.", indicator: "Grid-control procurement rules", threshold: "4 members exclude one bloc", influence: "none", move: "Certify controls for both blocs" },
+    { id: "e47", sc: "sc4", t: 0.3, title: "Strait incident triggers emergency export controls", forces: ["Geopolitical alignment", "Supply chain"], why: "A shock turns slow decoupling into a sudden one.", indicator: "Emergency control notices", threshold: "Controls issued within 30 days of incident", influence: "none", move: "Hold 6 months of critical inventory" },
+    { id: "e48", sc: "sc4", t: 0.08, title: "US advances outbound-investment screening for energy tech", forces: ["Decoupling", "Capital flows"], why: "Screening is the first brake on capital flowing into the region.", indicator: "Congressional bills", threshold: "Bill passes committee", influence: "none", move: "" },
+  ];
+  const POOL = BC.EVENTS.concat(EXTRA);
+
+  function chainSize(yrs) { return Math.min(3 * yrs, yrs + 2); }
+  function spread(evs, S, Y) {
+    const yrs = Math.max(1, Y - S), m = evs.length;
+    return evs.slice().sort((a, b) => a.t - b.t).map((e, i) => { const year = S + Math.max(1, Math.ceil((i + 1) * yrs / m)); return { ...e, t: (year - S) / yrs }; });
+  }
+  function buildChain(sc, S, Y) {
+    const n = chainSize(Math.max(1, Y - S));
+    const pool = POOL.filter(e => e.sc === sc).sort((a, b) => a.t - b.t);
+    let pick = pool;
+    if (pool.length > n) { pick = []; for (let i = 0; i < n; i++) pick.push(pool[Math.round(i * (pool.length - 1) / (n - 1))]); }
+    return spread(pick.map(e => ({ ...e, L: undefined, I: undefined })), S, Y);
+  }
+  function yearCounts(evs, S, Y) { const c = {}; evs.forEach(e => { const y = BC.yearOf(e.t, S, Y); c[y] = (c[y] || 0) + 1; }); return c; }
+
+  Object.assign(BC, { KB, AXES, QUAD, GRID_ORDER, SIGNALS, DESIR, desirClass, EXTRA, POOL, chainSize, spread, buildChain, yearCounts });
+})();
+
+BC.NARRATIVES = {
+  sc1: {
+    story: [
+      "It is {Y}. The region that once looked like ten markets now behaves like one. The digital economy framework that ASEAN signed in the late 2020s did what few expected: it held. Data crosses borders under a single set of rules, and grid equipment certified in one member state is accepted in the others.",
+      "The turning point was quiet. A handful of utilities ran a shared tender portal as a pilot, and it worked. Within two years, regional grid-interconnect tenders opened to any ASEAN bidder, and green-finance lenders adopted one taxonomy. Capital that had been hedging between blocs finally committed.",
+      "The US–China truce never became friendship, but it lasted long enough for supply chains to stop bracing. Prices for storage fell as volume rose. Winning now depends on lifetime cost and delivery, not on who you know in each capital."
+    ],
+    life: [["Customers", "Utilities buy regionally and compare bids side by side. Procurement cycles are shorter and more price-driven."], ["Competitors", "Regional giants with scale win most tenders. Local players survive as installers and service partners."], ["Regulators", "Rules converge. National agencies compete on speed of approval, not on protection."]],
+    us: { up: ["One platform can serve the whole region with light local edges", "Cross-border interconnect projects create large, repeatable orders"], down: ["Price competition compresses margins", "Scale rivals can outspend us on bids"] }
+  },
+  sc2: {
+    story: [
+      "It is {Y}. Every market in Southeast Asia is open for business, yet no two speak the same compliance language. Vietnam wrote data-residency rules stricter than its neighbours. Singapore and Indonesia published AI governance frameworks that never lined up. Mutual-recognition talks stalled and were quietly dropped.",
+      "The result is a region of open doors and different locks. Products are certified country by country. A single cross-border install can require four separate checklists, and the large regional players, built for one platform, move slowly through each.",
+      "Local challengers thrive. They ship faster, know the regulators, and win tenders their bigger rivals can't certify for in time. Speed has become more valuable than scale."
+    ],
+    life: [["Customers", "Utilities favour vendors already certified in their country. Switching costs rise."], ["Competitors", "Fast local integrators take share. Regional players split into country-specific product lines."], ["Regulators", "Each regime hardens on its own. Sandboxes multiply but don't interoperate."]],
+    us: { up: ["Modular, per-country products become a moat", "Joining multiple sandboxes early pays off"], down: ["Single-platform investments underperform", "Compliance cost grows with every new market"] }
+  },
+  sc3: {
+    story: [
+      "It is {Y}. Relations between the major powers have thawed, and the fear of a sudden rupture has faded. But at home, every government wants the factories, the jobs, and the data inside its own borders. Détente abroad came with protectionism at home.",
+      "Indonesia opened a review of its local-content rules in {S} and raised thresholds for grid equipment step by step until they reached sixty percent. Thailand offered tax holidays for in-country storage assembly. Tariffs rose on finished equipment while components stayed free, pushing assembly onshore.",
+      "Today, joint ventures are effectively the only route to utility contracts. The cheapest bid often loses because it fails the local-content audit. Partnerships, not exports, decide who competes."
+    ],
+    life: [["Customers", "Utilities score bids on local content first, price second. Long-term relationships matter."], ["Competitors", "Subsidised national champions emerge. Foreign players compete through JVs."], ["Regulators", "Industrial policy drives procurement. Audits of local content are routine."]],
+    us: { up: ["A strong Indonesian JV gives a protected position", "Subsidy schemes reward in-country assembly"], down: ["Thinner margins shared with partners", "Dependence on one partner's quality and politics"] }
+  },
+  sc4: {
+    story: [
+      "It is {Y}. The blocs hardened. What began as export-control consultations on power electronics became a full regime, and sanctions now reach every hyperscale cloud region in Southeast Asia. Governments were pushed to pick a technology bloc for grid control systems.",
+      "A strait incident turned slow decoupling into a sudden one. Emergency export controls came within weeks. Indonesia tightened its foreign-ownership cap after its review. Capital stopped flowing into the region, and lead times for critical components tripled.",
+      "Firms that built plants early were forced to sell them below book value. The market split into two incompatible halves. Survival now depends on flexibility: contracted capacity, deep inventory, and products certified for both sides."
+    ],
+    life: [["Customers", "Utilities delay projects and stockpile. Reliability of supply beats price."], ["Competitors", "Asset-heavy rivals exit. A few bloc-aligned players dominate each half."], ["Regulators", "Security screening governs everything. Procurement excludes one bloc or the other."]],
+    us: { up: ["Asset-light model keeps us solvent while rivals exit", "Dual-bloc certification opens both halves"], down: ["Supply shocks stall delivery", "Growth in the region stalls for years"] }
+  }
+};
+</script>
+<script>
+// ─── SEED (Storyline) — curated event pool + chain rules. Overrides BC.chainSize / spread / buildChain.
+// Storyline × Event chain — curated event pool. Each future has 10 candidates in causal order (t: 0 = now, 1 = target year).
+// Every event carries a precedent from another industry or region ("analog") so the chain reads as plausible, not invented.
+// [t, title, why it leads on, forces, indicator, threshold, influence, move, analog]
+(function () {
+  const BC = window.BC;
+  const RAW = {
+    sc1: [
+      [0.05, "Singapore buys renewable power from Laos at commercial scale", "Proves electrons can cross three borders on one contract, which is the precondition for a regional market.", ["Energy demand", "ASEAN integration"], "Cross-border import licences", "Second commercial import licence granted", "none", "", "The Laos–Thailand–Malaysia–Singapore pilot (2022) was the first four-country power trade in the region."],
+      [0.15, "ASEAN signs the digital economy framework (DEFA)", "Cross-border grid services need one set of data rules before anyone will tender across borders.", ["Data rules", "ASEAN integration"], "DEFA ratifications", "Signed by all 10 members", "none", "", "The EU's Digital Single Market strategy (2015) came two years before mobile roaming charges were abolished."],
+      [0.25, "Regional QR payment links extend to B2B utility settlements", "Cheap, instant settlement removes the currency friction that kills cross-border bids.", ["Capital flows", "ASEAN integration"], "Central-bank payment links", "B2B settlement live in 4 markets", "none", "", "SEPA made euro transfers behave like domestic ones; ASEAN retail QR links already connect several countries."],
+      [0.35, "US–China tariff truce becomes a multi-year deal", "Capital stops hedging between blocs only when tariffs stop moving every quarter.", ["Geopolitical alignment"], "Tariff schedule changes", "No escalation for 4 quarters", "none", "Keep suppliers dual-sourced until the deal is signed", "The 1986 US–Japan semiconductor accord ended a decade of trade disputes over chips."],
+      [0.45, "Six members mutually recognise grid-equipment certification", "One certificate unlocking six markets is what makes a regional product line pay back.", ["ASEAN integration", "Standards"], "Mutual recognition agreements", "6 members signed", "some", "Offer our test data as the template for the joint standard", "EU CE marking let one conformity check open the whole single market."],
+      [0.55, "Indonesia lifts the foreign-ownership cap for energy storage", "Regional scale is impossible while the largest market caps foreign stakes.", ["Ownership rules"], "Investment negative-list revisions", "Cap raised to 67% or more", "some", "Fund a joint position paper with two utility partners", "India raised its insurance FDI cap from 26% to 74% in stages once domestic capital couldn't meet demand."],
+      [0.65, "Banks price storage loans under one ASEAN green taxonomy", "Cheaper, comparable finance turns pilots into a pipeline of bankable projects.", ["Capital flows"], "Taxonomy adoption by lenders", "5 regional banks offer taxonomy-linked rates", "some", "Certify our storage line under the draft taxonomy", "After the EU taxonomy (2020), green-bond issuance referencing it grew within three years."],
+      [0.75, "Day-ahead power market couples three national grids", "A shared price signal is what makes storage arbitrage across borders profitable.", ["ASEAN integration", "Energy demand"], "Market-coupling go-live", "3 grids clear on one auction", "none", "", "Nord Pool grew from Norway alone to four Nordic countries in seven years; EU-wide coupling followed."],
+      [0.85, "Interconnect tenders open to any ASEAN bidder", "Open tenders are the moment one market becomes real for utilities.", ["ASEAN integration"], "Interconnect tender rules", "First open regional tender awarded", "some", "Pre-qualify in the three largest grids", "EU utilities procurement rules opened energy tenders to bidders from any member state."],
+      [0.95, "Storage prices fall a further 40% as regional volume doubles", "Volume and price feed each other: the market now rewards lifetime cost, not origin.", ["Technology cost", "Energy demand"], "Installed-cost benchmark", "Benchmark down 40% from today", "high", "Commit to volume pricing in two national framework deals", "Solar module prices fell about 90% in a decade once demand went global."],
+    ],
+    sc2: [
+      [0.05, "The region's first national AI act passes", "The first act becomes a template that neighbours either copy or reject — the start of divergence.", ["AI regulation"], "National AI legislation", "Act passed", "none", "", "GDPR (2018) was copied by some countries and pointedly rejected by others."],
+      [0.15, "Vietnam requires grid-operating data to stay onshore", "The fastest-growing market sets a stricter residency bar than its neighbours.", ["Data rules"], "Data-residency decrees", "Decree in force for energy data", "some", "Brief the ministry on a shared residency standard via the chamber", "Russia's 2015 data-localisation law forced foreign firms to build local data centres or leave."],
+      [0.25, "Singapore and Indonesia publish AI rulebooks that don't line up", "Two anchor markets on different rulebooks force vendors to pick or double up.", ["AI regulation", "Geopolitical alignment"], "Framework comparison", "No mutual recognition clause", "none", "", "Mobile networks split into GSM and CDMA in the 1990s; vendors ran two product lines for a decade."],
+      [0.35, "Currency swings push utilities to price contracts in local currency", "Local-currency pricing quietly favours suppliers with local cost bases.", ["Currency volatility"], "Share of tenders priced in local currency", "Over 50% of awards", "none", "", "After the 1997 Asian financial crisis, dollar-denominated contracts drove widespread defaults."],
+      [0.45, "Local integrators win 40% of utility tenders", "Fragmentation rewards whoever certifies fastest, and locals know the regulators.", ["Local competition"], "Tender award share", "Local share at or above 40%", "high", "Partner with one local challenger per market", "In ride-hailing, Grab and Gojek out-localised Uber, which sold its Southeast Asia business in 2018."],
+      [0.55, "Talks on mutual recognition of AI rules collapse", "Without recognition, each regime hardens on its own and divergence becomes permanent.", ["AI regulation", "Geopolitical alignment"], "ASEAN AI working group", "Talks suspended", "none", "", "When the EU–US Privacy Shield was struck down (2020), firms rebuilt data transfers deal by deal."],
+      [0.65, "Grid operators demand country-specific cyber certification", "Security reviews per country multiply the cost of every new market entry.", ["Cybersecurity", "Data rules"], "National grid-security schemes", "3 separate schemes live", "some", "Build one evidence pack that maps to every scheme", "Telecom vendors had to fund separate national security evaluation labs to keep selling network gear."],
+      [0.75, "Singapore and Malaysia launch rival energy-data sandboxes", "Competing sandboxes pull vendors in two directions with no passporting.", ["Data rules"], "Sandbox launches", "Both live, no interoperability", "some", "Join both sandboxes with one shared team", "Fintech sandboxes multiplied after 2016, but a licence in one rarely carried over to another."],
+      [0.85, "Top regional rivals split into country-certified product lines", "Once products are certified per country, fragmentation is locked into cost structures.", ["Local competition", "AI regulation"], "Product certifications", "Top 5 rivals run 3+ variants", "some", "Design the platform as per-country modules", "Carmakers build separate variants for China, EU and US emissions rules."],
+      [0.95, "Time-to-certify becomes the deciding bid criterion", "Speed has overtaken scale: open doors, different locks.", ["Local competition"], "Tender scoring criteria", "Certification time weighted above price", "high", "Set a 90-day certification target per market", "In generic drugs, the first company to file with each regulator takes most of the launch share."],
+    ],
+    sc3: [
+      [0.05, "Indonesia opens a review of energy local-content rules", "The review is the door through which every later threshold walks.", ["Protectionism"], "Ministry announcements", "Review formally opened", "some", "Submit evidence to the review", "Indonesia's 2020 nickel-ore export ban pulled billions in smelter investment onshore."],
+      [0.15, "ASEAN–China détente lowers security screening", "Détente is what keeps protectionism economic, not a security split.", ["Geopolitical alignment"], "Security screening cases", "Screenings down 30% year on year", "none", "", "Japan–China ties after 1978 let trade flourish while Japan kept strict industrial policy at home."],
+      [0.25, "Indonesia mandates in-country processing of grid data", "Data localisation is the first step towards production localisation.", ["Data rules", "Protectionism"], "Data-processing regulation", "Mandate published", "some", "Host our analytics stack with a local cloud partner", "India's 2018 payments data-localisation rule pushed card networks to build local data centres."],
+      [0.35, "Tariffs rise on finished storage systems, cells stay duty-free", "Tiered tariffs make in-country assembly cheaper than import.", ["Protectionism", "Supply chain"], "Tariff schedules", "Finished-goods tariff at or above 15%", "none", "", "Indonesia's 4G smartphone local-content rule led Apple to fund local developer academies to qualify."],
+      [0.45, "Thailand offers eight-year tax holidays for storage assembly", "A neighbour competing for plants accelerates the race to localise.", ["Industrial policy"], "BOI incentive notices", "Scheme open to storage", "some", "Model a Thai assembly line against the Indonesian JV", "Thailand's 2022 EV incentives drew Chinese carmakers to build local plants within two years."],
+      [0.55, "Utilities score bids on local content before price", "Procurement rules, not law, turn localisation into the price of entry.", ["Protectionism"], "Utility tender scoring", "Local content weighted first in 3 utilities", "some", "", "India's approved-module list (ALMM, 2021) restricted government solar projects to listed domestic suppliers."],
+      [0.65, "Local-content threshold reaches 60% for grid equipment", "Once content rules bite, only in-country production can bid.", ["Protectionism"], "Local-content regulation", "60% threshold enacted", "none", "Pre-qualify a local assembly partner", "Brazil's oil-and-gas local-content rules reached 65% for some project phases in the 2000s."],
+      [0.75, "National storage champions emerge with state support", "Subsidised champions set the price floor foreign firms must partner around.", ["Industrial policy"], "Subsidy schemes", "Two national schemes live", "some", "Position the JV to qualify for subsidy", "China's battery whitelist (2015–2019) helped CATL become a national champion before opening the market."],
+      [0.85, "Joint ventures become the only route to utility contracts", "When JVs are required, partnership quality decides who competes.", ["Protectionism", "Ownership rules"], "Utility award structure", "90% of awards to JVs", "high", "Lock in our preferred JV partner on long-term terms", "China required 50:50 local partners for foreign carmakers from 1994 until 2022."],
+      [0.95, "The cheapest bid loses a flagship tender on a local-content audit", "The end state made visible: build here or don't sell here.", ["Protectionism"], "Flagship tender outcomes", "Lowest bid disqualified on content", "none", "", "US Buy America rules have repeatedly ruled out the lowest bids on transit projects."],
+    ],
+    sc4: [
+      [0.05, "US advances outbound-investment screening for energy tech", "Screening is the first brake on capital flowing into the region.", ["Decoupling", "Capital flows"], "Outbound-investment rules", "Energy tech added to scope", "none", "", "US outbound rules for chips and AI (2023–24) were drafted within a year of the policy being announced."],
+      [0.15, "Third tariff escalation in twelve months", "Repeated escalation is the first sign the truce is over.", ["Geopolitical alignment"], "Tariff schedule changes", "3 escalations in 12 months", "none", "", "US–China tariffs rose in four rounds within 15 months in 2018–19."],
+      [0.25, "China licenses exports of graphite and battery minerals", "Supply of storage inputs becomes a lever, not a market.", ["Supply chain", "Decoupling"], "Export licence regime", "Licences required for anode graphite", "none", "Qualify a second anode source outside China", "China cut rare-earth shipments to Japan in 2010 and put graphite exports under licence in 2023."],
+      [0.35, "US export controls extend to grid power-electronics", "Controls on inverters cut the supply chain before the market closes.", ["Decoupling", "Supply chain"], "Export-control lists", "Power-electronics listed", "some", "Qualify a non-Chinese inverter supplier this year", "Dutch lithography export curbs followed US chip controls within months in 2023."],
+      [0.45, "Strait incident triggers emergency export controls", "A shock turns slow decoupling into a sudden one.", ["Geopolitical alignment", "Supply chain"], "Emergency control notices", "Controls issued within 30 days", "none", "Hold six months of critical inventory", "Sanctions on Russia in 2022 were drafted and enforced within days of the invasion."],
+      [0.55, "Hyperscalers freeze new cloud regions in Southeast Asia", "Without the digital layer, grid software and monitoring split too.", ["Decoupling"], "Cloud region announcements", "2 hyperscalers pause expansion", "none", "Keep a second cloud stack certified", "Western cloud and software providers suspended service in Russia within weeks in 2022."],
+      [0.65, "Members are pushed to pick a tech bloc for grid control", "Bloc choice splits the market into two incompatible halves.", ["Decoupling", "Geopolitical alignment"], "Grid-control procurement rules", "4 members exclude one bloc", "none", "Certify controls for both blocs", "The UK ordered Huawei kit removed from 5G networks by 2027, reversing its earlier decision."],
+      [0.75, "Indonesia cuts the foreign-ownership cap to 49%", "This is what turns early plants into forced sales.", ["Ownership rules"], "Investment negative-list revisions", "Cap cut to 49%", "some", "Lobby through the JV partner to grandfather existing stakes", "Resource nationalism in mining forced majority divestments in Indonesia's large copper mine."],
+      [0.85, "Inverter lead times triple and utilities stockpile", "Scarcity shifts buyers from price to security of supply.", ["Supply chain"], "Component lead times", "Lead time above 30 weeks", "some", "Offer contracted capacity with guaranteed delivery", "In the 2021 chip shortage, auto-chip lead times stretched from weeks to most of a year."],
+      [0.95, "Foreign-owned plants are sold below book as blocs harden", "Stranded assets are the end state of the curtain.", ["Decoupling", "Ownership rules"], "Asset disposals", "3 foreign plants sold below book", "none", "Keep capacity contracted, not owned", "Western firms leaving Russia in 2022 sold assets at deep discounts — one carmaker for a symbolic sum."],
+    ],
+  };
+  const POOL = [];
+  Object.keys(RAW).forEach(sc => RAW[sc].forEach((r, k) => POOL.push({ id: sc + "-" + String.fromCharCode(97 + k), sc, t: r[0], title: r[1], why: r[2], forces: r[3], indicator: r[4], threshold: r[5], influence: r[6], move: r[7], analog: r[8], links: [] })));
+  const MAX_PER_YEAR = 2;
+  function chainSize(yrs) { return Math.min(MAX_PER_YEAR * yrs, yrs + 3); }
+  function spread(evs, S, Y) {
+    const yrs = Math.max(1, Y - S), m = evs.length;
+    return evs.map((e, i) => { const year = S + Math.max(1, Math.min(yrs, Math.ceil((i + 1) * yrs / m))); return { ...e, t: (year - S) / yrs }; });
+  }
+  function buildChain(sc, S, Y) {
+    const yrs = Math.max(1, Y - S), pool = POOL.filter(e => e.sc === sc).sort((a, b) => a.t - b.t);
+    const n = Math.min(pool.length, chainSize(yrs));
+    const pick = [];
+    for (let i = 0; i < n; i++) pick.push(pool[n === 1 ? pool.length - 1 : Math.round(i * (pool.length - 1) / (n - 1))]);
+    return spread(pick.map(e => ({ ...e, links: [] })), S, Y);
+  }
+  Object.assign(BC, { STORY_POOL: POOL, MAX_PER_YEAR, chainSize, spread, buildChain });
+})();
+</script>
+<script type="text/babel">
+// ─── UI (Storyline) — final. Port as-is.
+// Storyline × Event chain — one future at a time, laid out year by year (max 2 events per year).
+// Drag cards between years to re-sequence, hover an arrow to insert, link to add an extra "also leads to" arrow.
+const scUi = {
+  mono: { fontFamily: "var(--font-mono)", fontSize: 10.5, letterSpacing: ".07em", textTransform: "uppercase" },
+  muted: { fontSize: 12.5, color: "#6B7280", lineHeight: 1.5 },
+  chip: { fontSize: 10.5, padding: "1px 7px", borderRadius: 999, background: "#F3F4F6", color: "#374151", whiteSpace: "nowrap" },
+  lbl: { fontSize: 11.5, color: "#6B7280", fontWeight: 500 },
+};
+const SC_COL = 208, SC_GAP = 44, SC_NOW = 132, SC_END = 220;
+const SC_L = ["Very unlikely", "Unlikely", "Even odds", "Likely", "Very likely"];
+const SC_I = ["Minor", "Some", "Moderate", "Major", "Decisive"];
+const SC_INF = { high: "You can shape this", some: "You can nudge this", none: "Outside your control" };
+const scScore = e => (e.L && e.I ? e.L * e.I : 0);
+const scTier = v => (v >= 15 ? ["High", "#B91C1C", "#FEF2F2"] : v >= 8 ? ["Medium", "#92400E", "#FFFBEB"] : v ? ["Low", "#374151", "#F3F4F6"] : null);
+function scSort(evs, S, Y) { return evs.map((e, k) => ({ e, k })).sort((a, b) => BC.yearOf(a.e.t, S, Y) - BC.yearOf(b.e.t, S, Y) || a.k - b.k).map(x => x.e); }
+
+function ScRate({ label, value, names, onChange }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <span style={{ fontSize: 11.5, color: "#6B7280", width: 66 }}>{label}</span>
+      <div style={{ display: "flex", gap: 3 }}>{[1, 2, 3, 4, 5].map(v => <button key={v} title={names[v - 1]} onClick={() => onChange(v)} style={{ width: 26, height: 24, border: "1px solid " + (value === v ? "#1E1B2E" : "#E5E7EB"), borderRadius: 6, background: value === v ? "#1E1B2E" : value && v < value ? "#E5E7EB" : "#fff", color: value === v ? "#fff" : "#6B7280", fontSize: 11.5, fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}>{v}</button>)}</div>
+      <span style={{ fontSize: 11.5, color: value ? "#374151" : "#C4C4C4" }}>{value ? names[value - 1] : "—"}</span>
+    </div>
+  );
+}
+
+function ScPlot({ evs, color }) {
+  const cells = {};
+  evs.forEach((e, i) => { if (e.L && e.I) (cells[e.L + "-" + e.I] = cells[e.L + "-" + e.I] || []).push(i + 1); });
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "16px minmax(0,1fr)", gap: 6, width: "100%", maxWidth: 300, margin: "0 auto" }}>
+      <div style={{ writingMode: "vertical-rl", transform: "rotate(180deg)", fontSize: 10.5, color: "#9CA3AF", textAlign: "center" }}>Impact →</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 2, aspectRatio: "1" }}>
+          {[5, 4, 3, 2, 1].map(I => [1, 2, 3, 4, 5].map(L => { const v = L * I, n = cells[L + "-" + I] || []; return <div key={L + "-" + I} style={{ borderRadius: 4, background: v >= 15 ? "#FEF2F2" : v >= 8 ? "#FFFBEB" : "#F7F7F5", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 2, padding: 2 }}>{n.map(k => <span key={k} style={{ width: 18, height: 18, borderRadius: 99, background: color, color: "#fff", fontSize: 10, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{k}</span>)}</div>; }))}
+        </div>
+        <div style={{ fontSize: 10.5, color: "#9CA3AF", textAlign: "center" }}>Likelihood →</div>
+      </div>
+    </div>
+  );
+}
+
+function ScForm({ init, years, S, Y, suggestions, onSave, onCancel, isNew }) {
+  const [f, setF] = React.useState(init);
+  const yrs = Math.max(1, Y - S), yr = BC.yearOf(f.t, S, Y);
+  const set = p => setF({ ...f, ...p });
+  const field = (k, ph, rows) => rows ? <textarea className="input textarea" rows={rows} value={f[k] || ""} placeholder={ph} onChange={e => set({ [k]: e.target.value })}></textarea> : <input className="input" value={f[k] || ""} placeholder={ph} onChange={e => set({ [k]: e.target.value })}></input>;
+  const L = t => <span style={{ ...scUi.lbl, marginBottom: -2 }}>{t}</span>;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {isNew && suggestions.length > 0 && <div style={{ display: "flex", flexDirection: "column", gap: 6, paddingBottom: 6 }}>
+        <span style={{ ...scUi.mono, color: "#9CA3AF" }}>Suggested for this future</span>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{suggestions.map(x => <button key={x.id} onClick={() => setF({ ...x, id: "u" + Date.now(), t: f.t, links: [], L: undefined, I: undefined })} style={{ fontSize: 12, padding: "5px 10px", borderRadius: 8, border: "1px solid " + (f.title === x.title ? "#1E1B2E" : "#E5E7EB"), background: f.title === x.title ? "#F3F4F6" : "#fff", cursor: "pointer", fontFamily: "inherit", textAlign: "left", color: "#1E1B2E" }}>{x.title}</button>)}</div>
+      </div>}
+      <div style={{ display: "grid", gridTemplateColumns: "96px minmax(0,1fr)", gap: 8 }}>
+        <select className="input" value={yr} onChange={e => set({ t: (+e.target.value - S) / yrs })}>{years.map(y => <option key={y} value={y}>{y}</option>)}</select>
+        {field("title", "What happens? Short, concrete, observable")}
+      </div>
+      {L("Leads to the next event because…")}{field("why", "Why this has to happen before the next step", 2)}
+      {L("Seen before in")}{field("analog", "A precedent from another industry or region")}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 8 }}>
+        <input className="input" value={(f.forces || []).join(", ")} placeholder="Forces, comma separated" onChange={e => set({ forces: e.target.value.split(",").map(x => x.trim()).filter(Boolean) })}></input>
+        {field("indicator", "Early indicator to watch")}
+        {field("threshold", "Counts as happened when…")}
+      </div>
+      <div style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
+        <span style={{ ...scUi.lbl, marginRight: 4 }}>Can you influence it?</span>
+        {["high", "some", "none"].map(k => <button key={k} onClick={() => set({ influence: k })} style={{ fontSize: 12, padding: "4px 10px", borderRadius: 7, border: "1px solid " + (f.influence === k ? "#1E1B2E" : "#E5E7EB"), background: f.influence === k ? "#1E1B2E" : "#fff", color: f.influence === k ? "#fff" : "#374151", cursor: "pointer", fontFamily: "inherit" }}>{SC_INF[k]}</button>)}
+      </div>
+      <div style={{ display: "flex", gap: 6, paddingTop: 2 }}>
+        <button className="btn btn-primary btn-sm" disabled={(f.title || "").trim().length < 4} onClick={() => onSave(f)}>{isNew ? "Add to chain" : "Save event"}</button>
+        <button className="btn btn-ghost btn-sm" onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+async function scAiChain(complete, s, pc, n, S, Y, focal) {
+  const prompt = `You are a scenario planner using backcasting. Focal question: "${focal}". End state in ${Y} — scenario "${s.name}" (${s.tagline}): ${BC.fmt(pc.story, Y, S)}
+Walk back from ${Y} to ${S}. Produce exactly ${n} events that form ONE causal chain: each event makes the next one possible, and the last one produces the end state. Before writing, look for precedents in other industries and regions (telecoms, autos, pharma, payments, cloud, mining, solar) where a similar shift happened, and use them to make each step plausible and concrete. Years between ${S + 1} and ${Y}, earliest first, at most ${BC.MAX_PER_YEAR} events in any one year.
+Return ONLY a JSON array of objects: {"year": number, "title": "short, concrete, observable event", "why": "one sentence: why it leads to the next event", "analog": "one sentence: the real precedent from another industry or region", "forces": ["1-2 driving forces"], "indicator": "what to watch", "threshold": "counts as happened when…", "influence": "high|some|none (can a mid-size company move it?)"}`;
+  const txt = String(await complete("chain", prompt)), m = txt.match(/\[[\s\S]*\]/);
+  if (!m) throw new Error("No JSON");
+  const yrs = Math.max(1, Y - S);
+  let evs = JSON.parse(m[0]).slice(0, n).map((e, i) => ({ id: "ai" + Date.now() + i, sc: s.id, t: (Math.max(S + 1, Math.min(Y, +e.year || S + 1)) - S) / yrs, title: String(e.title || ""), why: String(e.why || ""), analog: String(e.analog || ""), forces: Array.isArray(e.forces) ? e.forces.slice(0, 2) : [], indicator: e.indicator || "", threshold: e.threshold || "", influence: ["high", "some", "none"].includes(e.influence) ? e.influence : "some", move: "", links: [] }));
+  evs = scSort(evs, S, Y);
+  const c = {}; evs.forEach(e => { const y = BC.yearOf(e.t, S, Y); c[y] = (c[y] || 0) + 1; });
+  if (Object.values(c).some(v => v > BC.MAX_PER_YEAR)) evs = BC.spread(evs, S, Y);
+  return evs;
+}
+
+function StoryChain({ st, Y, S, scs, chains, setChain, sc, setSc, focal, complete }) {
+  const MAX = BC.MAX_PER_YEAR;
+  const s = scs.find(x => x.id === sc), pc = st.postcards[sc];
+  const yrs = Math.max(1, Y - S);
+  const evs = scSort(chains[sc] || [], S, Y);
+  const years = []; for (let y = S + 1; y <= Y; y++) years.push(y);
+  const yOf = e => BC.yearOf(e.t, S, Y);
+  const byYear = {}; years.forEach(y => (byYear[y] = [])); evs.forEach(e => byYear[yOf(e)] && byYear[yOf(e)].push(e));
+  const idx = Object.fromEntries(evs.map((e, i) => [e.id, i]));
+  const [sel, setSel] = React.useState(null);
+  const [form, setForm] = React.useState(null);
+  const [drag, setDrag] = React.useState(null);
+  const [over, setOver] = React.useState(null);
+  const [linking, setLinking] = React.useState(null);
+  const [hoverEdge, setHoverEdge] = React.useState(null);
+  const [busy, setBusy] = React.useState(false);
+  const [note, setNote] = React.useState(null);
+  const wrapRef = React.useRef(null), refs = React.useRef({}), geoJ = React.useRef("");
+  const [geo, setGeo] = React.useState({});
+  const [, tick] = React.useState(0);
+
+  React.useEffect(() => { setSel(null); setForm(null); setLinking(null); }, [sc, Y]);
+  React.useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(null), 3200); return () => clearTimeout(t); }, [note]);
+  React.useEffect(() => { const k = e => { if (e.key === "Escape") { setLinking(null); setForm(null); } }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []);
+  React.useEffect(() => { if (!wrapRef.current) return; const ro = new ResizeObserver(() => tick(x => x + 1)); ro.observe(wrapRef.current); return () => ro.disconnect(); }, []);
+  React.useLayoutEffect(() => {
+    const w = wrapRef.current; if (!w) return;
+    const R = w.getBoundingClientRect(), g = {};
+    Object.entries(refs.current).forEach(([k, el]) => { if (!el || !el.isConnected) return; const r = el.getBoundingClientRect(); g[k] = { l: r.left - R.left, r: r.right - R.left, t: r.top - R.top, b: r.bottom - R.top }; g[k].mx = (g[k].l + g[k].r) / 2; g[k].my = g[k].t + Math.min(34, (g[k].b - g[k].t) / 2); });
+    const j = JSON.stringify(g); if (j !== geoJ.current) { geoJ.current = j; setGeo(g); }
+  });
+
+  const save = list => setChain(sc, scSort(list, S, Y));
+  const patch = (id, p) => save(evs.map(e => (e.id === id ? { ...e, ...p } : e)));
+  const count = (y, except) => (byYear[y] || []).filter(e => e.id !== except).length;
+  const full = y => { setNote(y + " already has " + MAX + " events. Move one out first."); };
+  const moveTo = (id, year, beforeId) => {
+    if (count(year, id) >= MAX) return full(year);
+    const ev = evs.find(e => e.id === id), rest = evs.filter(e => e.id !== id);
+    const moved = { ...ev, t: (year - S) / yrs };
+    let at = beforeId ? rest.findIndex(e => e.id === beforeId) : -1;
+    if (at < 0) { at = 0; rest.forEach((e, k) => { if (yOf(e) <= year) at = k + 1; }); }
+    rest.splice(at, 0, moved);
+    const later = new Set(rest.slice(rest.indexOf(moved) + 1).map(e => e.id));
+    save(rest.map(e => (e.id === id ? { ...e, links: (e.links || []).filter(l => later.has(l)) } : later.has(id) ? e : { ...e, links: (e.links || []).filter(l => l !== id) })));
+  };
+  const step = (id, dir) => {
+    const i = idx[id], n = evs[i + dir]; if (!n) return;
+    const a = evs[i], list = evs.slice();
+    list[i] = { ...n, t: a.t }; list[i + dir] = { ...a, t: n.t };
+    save(list);
+  };
+  const del = id => { save(evs.filter(e => e.id !== id).map(e => ({ ...e, links: (e.links || []).filter(l => l !== id) }))); setSel(null); setForm(null); };
+  const insertAt = (afterId, ev) => { const list = evs.slice(); const at = afterId ? idx[afterId] + 1 : 0; list.splice(at, 0, ev); save(list); setSel(ev.id); setForm(null); };
+  const openYears = own => years.filter(y => count(y) < MAX || y === own);
+  const blank = (year, afterId, atEnd) => ({ mode: "add", afterId, atEnd, init: { id: "u" + Date.now(), sc, t: (year - S) / yrs, title: "", why: "", analog: "", forces: [], indicator: "", threshold: "", influence: "some", move: "", links: [] } });
+  const addIn = year => { if (count(year) >= MAX) return full(year); setSel(null); setLinking(null); setForm(blank(year, null, true)); };
+  const insertBetween = (a, b) => {
+    const ya = a === "now" ? S + 1 : yOf(evs[idx[a]]), yb = b === "end" ? Y : yOf(evs[idx[b]]);
+    const cand = years.filter(y => y >= ya && y <= yb && count(y) < MAX);
+    if (!cand.length) return setNote("No room between these two — every year in that stretch has " + MAX + " events.");
+    const mid = (ya + yb) / 2, y = cand.slice().sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid))[0];
+    setSel(null); setLinking(null); setForm(blank(y, a === "now" ? null : a));
+  };
+  const toggleLink = (fromId, toId) => { const e = evs[idx[fromId]], L = e.links || []; patch(fromId, { links: L.includes(toId) ? L.filter(x => x !== toId) : [...L, toId] }); };
+  const gen = async () => {
+    setBusy(true);
+    try { save(await scAiChain(complete, s, pc, BC.chainSize(yrs), S, Y, focal)); setSel(null); setForm(null); } catch (e) { setNote("The AI couldn't rebuild this chain. Try again."); }
+    setBusy(false);
+  };
+  const reset = () => { save(BC.buildChain(sc, S, Y)); setSel(null); setForm(null); };
+
+  const seq = ["now", ...evs.map(e => e.id), "end"];
+  const edges = seq.slice(1).map((b, k) => ({ a: seq[k], b, kind: "seq" }));
+  const links = []; evs.forEach(e => (e.links || []).forEach(l => idx[l] != null && links.push({ a: e.id, b: l, kind: "link" })));
+  const path = ed => {
+    const A = geo[ed.a], B = geo[ed.b]; if (!A || !B) return null;
+    if (Math.abs(A.l - B.l) < 4) { const x = A.mx; return { d: `M ${x} ${A.b + 2} L ${x} ${B.t - 7}`, mx: x, my: (A.b + B.t) / 2 }; }
+    const x1 = A.r + 2, y1 = A.my, x2 = B.l - 7, y2 = B.my;
+    if (ed.kind === "link") { const lift = Math.min(A.t, B.t) - 18; return { d: `M ${A.mx} ${A.t} C ${A.mx} ${lift}, ${B.mx} ${lift}, ${B.mx} ${B.t - 7}` }; }
+    const cx = (x1 + x2) / 2; return { d: `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`, mx: cx, my: (y1 + y2) / 2 };
+  };
+
+  const selEv = sel && evs[idx[sel]];
+  const editing = form && form.mode === "edit";
+  const suggestions = BC.STORY_POOL.filter(p => p.sc === sc && !evs.some(e => e.title === p.title));
+  const rankedN = evs.filter(scScore).length;
+  const top = evs.map((e, i) => ({ e, i })).filter(x => scScore(x.e)).sort((a, b) => scScore(b.e) - scScore(a.e)).slice(0, 3);
+  const dLbl = BC.DESIR.find(d => d[0] === st.desir[sc]);
+  const sig = BC.SIGNALS && BC.SIGNALS[sc] && BC.SIGNALS[sc][0];
+
+  const card = (e) => {
+    const i = idx[e.id], tier = scTier(scScore(e)), on = sel === e.id;
+    const linkable = linking && idx[linking] < i, linked = linking && (evs[idx[linking]].links || []).includes(e.id);
+    return (
+      <div key={e.id} ref={el => (refs.current[e.id] = el)} draggable={!linking}
+        onDragStart={ev => { ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", e.id); setDrag(e.id); }}
+        onDragEnd={() => { setDrag(null); setOver(null); }}
+        onDragOver={ev => { if (drag && drag !== e.id) { ev.preventDefault(); ev.stopPropagation(); setOver({ y: yOf(e), before: e.id }); } }}
+        onDrop={ev => { ev.preventDefault(); ev.stopPropagation(); if (drag && drag !== e.id) moveTo(drag, yOf(e), e.id); setDrag(null); setOver(null); }}
+        onClick={() => { if (linking) { if (linkable) toggleLink(linking, e.id); return; } setSel(on ? null : e.id); setForm(null); }}
+        style={{ position: "relative", background: "#fff", borderRadius: 10, padding: "10px 11px 10px", cursor: linking ? (linkable ? "pointer" : "not-allowed") : "grab", display: "flex", flexDirection: "column", gap: 7, userSelect: "none",
+          border: on ? "1.5px solid " + s.color : linkable ? "1.5px dashed " + (linked ? s.color : "#9CA3AF") : "1px solid #E5E7EB",
+          boxShadow: on ? "0 6px 18px rgba(15,23,42,.10)" : "0 1px 2px rgba(15,23,42,.05)", opacity: drag === e.id ? 0.35 : linking && !linkable && linking !== e.id ? 0.45 : 1,
+          outline: over && over.before === e.id ? "2px solid " + s.color : "none", outlineOffset: 3, transition: "box-shadow .15s, opacity .15s" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <span style={{ width: 20, height: 20, borderRadius: 99, background: s.color, color: "#fff", fontSize: 10.5, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{i + 1}</span>
+          {e.forces[0] && <span style={{ ...scUi.chip, overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{e.forces[0]}</span>}
+          <span style={{ marginLeft: "auto", flexShrink: 0 }}>{tier ? <span style={{ fontSize: 10.5, fontWeight: 600, padding: "1px 7px", borderRadius: 99, background: tier[2], color: tier[1] }}>{tier[0]} · {scScore(e)}</span> : <span style={{ fontSize: 10.5, color: "#B45309" }}>Rate</span>}</span>
+        </div>
+        <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.35, color: "#1E1B2E", textWrap: "pretty", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{e.title}</div>
+        {linked && <span style={{ fontSize: 11, color: s.color, fontWeight: 600 }}>✓ Linked</span>}
+      </div>
+    );
+  };
+
+  const tabs = (
+    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+      {scs.map((x, k) => { const c = chains[x.id] || [], r = c.filter(scScore).length, on = x.id === sc; return (
+        <button key={x.id} onClick={() => setSc(x.id)} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 10, border: "1px solid " + (on ? x.color : "#E5E7EB"), background: on ? "#fff" : "#FAFAFA", fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
+          <span style={{ width: 8, height: 8, borderRadius: 99, background: x.color }}></span>
+          <span style={{ display: "flex", flexDirection: "column" }}><span style={{ fontSize: 13, fontWeight: 600, color: "#1E1B2E" }}>{k + 1}. {x.name}</span><span style={{ fontSize: 11, color: r === c.length && r ? "#047857" : "#9CA3AF" }}>{r === c.length && r ? "✓ All rated" : r + " of " + c.length + " rated"}</span></span>
+        </button>); })}
+    </div>
+  );
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={scUi.muted}>One future at a time, from today to {Y}. Each arrow means “made the next one possible”. Drag events to re-sequence them (up to {MAX} a year), hover an arrow to insert a step, and rate each event on likelihood and impact.</div>
+      {tabs}
+      <div className="card" style={{ padding: 0, overflow: "hidden" }}>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", padding: "10px 14px", borderBottom: "1px solid #F3F4F6" }}>
+          {linking ? <>
+            <span style={{ fontSize: 12.5, color: "#1E1B2E" }}><b>Linking from event {idx[linking] + 1}.</b> Click any later event it also leads to. Click again to unlink.</span>
+            <button className="btn btn-dark btn-sm" style={{ marginLeft: "auto" }} onClick={() => setLinking(null)}>Done linking</button>
+          </> : <>
+            <span style={{ fontSize: 12.5, color: "#374151" }}><b>{evs.length}</b> events · {rankedN} rated</span>
+            <span style={{ display: "flex", gap: 12, alignItems: "center", fontSize: 11.5, color: "#6B7280" }}>
+              <span style={{ display: "flex", gap: 5, alignItems: "center" }}><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke={s.color} strokeWidth="2"></line></svg>Leads to</span>
+              <span style={{ display: "flex", gap: 5, alignItems: "center" }}><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#9CA3AF" strokeWidth="1.5" strokeDasharray="4 3"></line></svg>Also leads to</span>
+            </span>
+            {note && <span style={{ fontSize: 12, color: "#B45309" }}>{note}</span>}
+            <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
+              <button className="btn btn-ghost btn-sm" onClick={() => addIn((years.find(y => count(y) < MAX)) || Y)} disabled={evs.length >= MAX * yrs}>+ Add event</button>
+              <button className="btn btn-ghost btn-sm" onClick={reset} title="Restore the suggested chain">Reset</button>
+              <button className="btn btn-ghost btn-sm" onClick={gen} disabled={busy}>{busy ? "Rebuilding…" : "Rebuild with AI"}</button>
+            </span>
+          </>}
+        </div>
+        <div className="scroll-y" style={{ overflowX: "auto", background: "#FAFAF9" }}>
+          <div ref={wrapRef} style={{ position: "relative", display: "grid", gridTemplateColumns: `${SC_NOW}px repeat(${yrs}, ${SC_COL}px) ${SC_END}px`, columnGap: SC_GAP, rowGap: 12, padding: "16px 22px 26px", width: "max-content", opacity: busy ? 0.45 : 1, transition: "opacity .2s" }}>
+            <div style={{ ...scUi.mono, color: "#1E1B2E", fontWeight: 600 }}>Today · {S}</div>
+            {years.map(y => <div key={y} style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ fontSize: 13, fontWeight: 700, color: "#1E1B2E" }}>{y}</span><span style={{ display: "flex", gap: 3 }}>{Array.from({ length: MAX }).map((_, k) => <span key={k} style={{ width: 6, height: 6, borderRadius: 99, background: k < byYear[y].length ? s.color : "#E5E7EB" }}></span>)}</span></div>)}
+            <div style={{ ...scUi.mono, color: s.color, fontWeight: 600 }}>End state · {Y}</div>
+
+            <svg aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none", zIndex: 0 }}>
+              <defs><marker id="sc-ah-l" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9CA3AF"></path></marker></defs>
+              {links.map(ed => { const p = path(ed); return p && <path key={"l" + ed.a + ed.b} d={p.d} fill="none" stroke={linking === ed.a || sel === ed.a ? s.color : "#9CA3AF"} strokeWidth="1.5" strokeDasharray="5 4" markerEnd="url(#sc-ah-l)"></path>; })}
+            </svg>
+
+            <div ref={el => (refs.current.now = el)} style={{ alignSelf: "start", position: "relative", zIndex: 1, background: "#1E1B2E", color: "#fff", borderRadius: 10, padding: "12px 12px", display: "flex", flexDirection: "column", gap: 6 }}>
+              <span style={{ fontSize: 13, fontWeight: 600 }}>Where you are</span>
+              {sig && <span style={{ fontSize: 11.5, lineHeight: 1.45, color: "rgba(255,255,255,.75)" }}>Early sign: {sig}</span>}
+            </div>
+            {years.map(y => {
+              const list = byYear[y], room = list.filter(e => e.id !== drag).length < MAX, hot = over && over.y === y;
+              return (
+                <div key={y} onDragOver={ev => { if (!drag) return; ev.preventDefault(); ev.dataTransfer.dropEffect = room ? "move" : "none"; if (!over || over.y !== y || over.before) setOver({ y }); }}
+                  onDragLeave={ev => { if (!ev.currentTarget.contains(ev.relatedTarget)) setOver(o => (o && o.y === y ? null : o)); }}
+                  onDrop={ev => { ev.preventDefault(); if (drag) moveTo(drag, y, null); setDrag(null); setOver(null); }}
+                  style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", gap: 26, minHeight: 2 * 96 + 26, borderRadius: 12, padding: 0, outline: drag && hot ? "2px dashed " + (room ? s.color : "#EF4444") : "none", outlineOffset: 6, background: drag && hot ? (room ? "rgba(255,255,255,.6)" : "#FEF2F2") : "transparent" }}>
+                  {list.map(card)}
+                  {!drag && !linking && list.length < MAX && <button onClick={() => addIn(y)} style={{ border: "1px dashed #D1D5DB", background: "transparent", borderRadius: 10, minHeight: list.length ? 44 : 96, color: "#9CA3AF", fontSize: 12.5, fontFamily: "inherit", cursor: "pointer" }}>+ Add event</button>}
+                  {drag && hot && !room && <span style={{ fontSize: 11.5, color: "#B91C1C", textAlign: "center" }}>{y} is full</span>}
+                </div>
+              );
+            })}
+            <div ref={el => (refs.current.end = el)} style={{ alignSelf: "start", position: "relative", zIndex: 1, background: "#fff", border: "1.5px solid " + s.color, borderRadius: 10, overflow: "hidden" }}>
+              <div style={{ height: 4, background: s.color }}></div>
+              <div style={{ padding: "10px 12px 12px", display: "flex", flexDirection: "column", gap: 5 }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: s.color }}>{s.name}</span>
+                <span style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.3, textWrap: "balance" }}>{BC.fmt(pc.headline, Y, S)}</span>
+                <span style={{ fontSize: 11.5, color: "#6B7280", lineHeight: 1.45 }}>{s.summary}</span>
+                <span style={{ fontSize: 11.5, color: dLbl ? dLbl[2] : "#B45309", fontWeight: 600 }}>{dLbl ? "You rated it: " + dLbl[1] : "Not rated yet"}</span>
+              </div>
+            </div>
+
+            <svg aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none", zIndex: 2 }}>
+              <defs>
+                <marker id={"sc-ah-" + sc} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill={s.color}></path></marker>
+                <marker id="sc-ah-hot" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#F97316"></path></marker>
+              </defs>
+              {edges.map(ed => { const p = path(ed); if (!p) return null; const k = ed.a + ">" + ed.b, hv = hoverEdge === k; return (
+                <g key={k}>
+                  <path d={p.d} fill="none" stroke="transparent" strokeWidth="18" style={{ pointerEvents: drag || linking ? "none" : "stroke", cursor: "pointer" }} onMouseEnter={() => setHoverEdge(k)} onMouseLeave={() => setHoverEdge(h => (h === k ? null : h))}></path>
+                  <path d={p.d} fill="none" stroke={hv ? "#F97316" : s.color} strokeWidth={hv ? 2.5 : 2} strokeOpacity={hv ? 1 : 0.85} markerEnd={`url(#${hv ? "sc-ah-hot" : "sc-ah-" + sc})`} style={{ transition: "stroke .15s" }}></path>
+                </g>); })}
+            </svg>
+            {!drag && !linking && edges.map(ed => { const k = ed.a + ">" + ed.b; if (hoverEdge !== k) return null; const p = path(ed); if (!p) return null; return (
+              <button key={k + "+"} title="Insert an event here" onMouseEnter={() => setHoverEdge(k)} onMouseLeave={() => setHoverEdge(null)} onClick={() => { setHoverEdge(null); insertBetween(ed.a, ed.b); }}
+                style={{ position: "absolute", left: p.mx - 11, top: p.my - 11, width: 22, height: 22, borderRadius: 99, border: "1.5px solid #F97316", background: "#fff", color: "#F97316", fontSize: 15, fontWeight: 600, lineHeight: 1, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3, cursor: "pointer", boxShadow: "0 2px 8px rgba(249,115,22,.28)" }}>+</button>); })}
+          </div>
+        </div>
+      </div>
+
+      <div className="bc2-chain-grid">
+        <div className="card" style={{ padding: "16px 18px", minWidth: 0 }}>
+          {form ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <span style={{ fontSize: 14, fontWeight: 600 }}>{editing ? "Edit event " + (idx[form.init.id] + 1) : "New event"}</span>
+              <ScForm key={form.init.id} init={form.init} isNew={!editing} years={openYears(editing ? yOf(form.init) : null)} S={S} Y={Y} suggestions={suggestions}
+                onCancel={() => setForm(null)}
+                onSave={f => { if (editing) { const old = evs[idx[f.id]]; if (yOf(old) !== yOf(f)) { if (count(yOf(f), f.id) >= MAX) return full(yOf(f)); const rest = evs.filter(e => e.id !== f.id); let at = 0; rest.forEach((e, k) => { if (yOf(e) <= yOf(f)) at = k + 1; }); rest.splice(at, 0, f); save(rest); } else patch(f.id, f); setForm(null); } else { const y = yOf(f); if (count(y) >= MAX) return full(y); const af = form.afterId && evs[idx[form.afterId]]; let a = null; if (af && yOf(af) === y) a = af.id; else evs.forEach(e => { if (form.atEnd ? yOf(e) <= y : yOf(e) < y) a = e.id; }); insertAt(a, f); } }}></ScForm>
+            </div>
+          ) : selEv ? (() => { const i = idx[selEv.id], next = evs[i + 1]; return (
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <div style={{ display: "flex", gap: 10, alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0, flex: "1 1 300px" }}>
+                  <span style={{ ...scUi.mono, color: s.color, fontWeight: 600 }}>Event {i + 1} of {evs.length} · {yOf(selEv)}</span>
+                  <span style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.3, textWrap: "pretty" }}>{selEv.title}</span>
+                </div>
+                <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                  <button className="btn btn-ghost btn-sm" disabled={i === 0} onClick={() => step(selEv.id, -1)} title="Swap with the previous event">← Earlier</button>
+                  <button className="btn btn-ghost btn-sm" disabled={i === evs.length - 1} onClick={() => step(selEv.id, 1)} title="Swap with the next event">Later →</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => setForm({ mode: "edit", init: selEv })}>Edit</button>
+                  <button className="btn btn-ghost btn-sm" disabled={i === evs.length - 1} onClick={() => setLinking(selEv.id)}>Link</button>
+                  <button className="btn btn-ghost btn-sm" style={{ color: "#B91C1C" }} onClick={() => del(selEv.id)}>Remove</button>
+                </div>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 14 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  {selEv.why && <div style={{ display: "flex", flexDirection: "column", gap: 3 }}><span style={scUi.lbl}>Leads to {next ? "event " + (i + 2) : "the end state"} because</span><span style={{ fontSize: 13, lineHeight: 1.55, color: "#1F2937", textWrap: "pretty" }}>{selEv.why}</span></div>}
+                  {selEv.analog && <div style={{ display: "flex", flexDirection: "column", gap: 3, padding: "9px 11px", background: "#FAFAF9", borderRadius: 8 }}><span style={{ ...scUi.mono, color: "#9CA3AF" }}>Seen before in</span><span style={{ fontSize: 12.5, lineHeight: 1.5, color: "#374151", textWrap: "pretty" }}>{selEv.analog}</span></div>}
+                  {(selEv.links || []).length > 0 && <div style={{ display: "flex", flexDirection: "column", gap: 4 }}><span style={scUi.lbl}>Also leads to</span>{selEv.links.filter(l => idx[l] != null).map(l => <div key={l} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12.5 }}><span style={{ fontWeight: 700, color: s.color }}>{idx[l] + 1}</span><span style={{ flex: 1 }}>{evs[idx[l]].title}</span><button onClick={() => toggleLink(selEv.id, l)} style={{ border: "none", background: "transparent", color: "#9CA3AF", cursor: "pointer", fontSize: 12 }}>Unlink</button></div>)}</div>}
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>{selEv.forces.map(f => <span key={f} style={{ ...scUi.chip, fontSize: 11, padding: "2px 8px" }}>{f}</span>)}<span style={{ ...scUi.chip, fontSize: 11, padding: "2px 8px", background: selEv.influence === "none" ? "#F3F4F6" : "#ECFDF5", color: selEv.influence === "none" ? "#6B7280" : "#047857" }}>{SC_INF[selEv.influence] || ""}</span></div>
+                  {selEv.indicator && <div style={{ fontSize: 12.5, lineHeight: 1.5, color: "#374151" }}><span style={{ color: "#9CA3AF" }}>Watch: </span>{selEv.indicator}{selEv.threshold ? " — counts when " + selEv.threshold.charAt(0).toLowerCase() + selEv.threshold.slice(1) : ""}</div>}
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4, padding: "8px 10px", background: "#FAFAFA", borderRadius: 8 }}>
+                    <ScRate label="Likelihood" value={selEv.L} names={SC_L} onChange={v => patch(selEv.id, { L: v })}></ScRate>
+                    <ScRate label="Impact" value={selEv.I} names={SC_I} onChange={v => patch(selEv.id, { I: v })}></ScRate>
+                  </div>
+                </div>
+              </div>
+            </div>); })() : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "6px 0" }}>
+              <span style={{ fontSize: 14, fontWeight: 600 }}>Select an event</span>
+              <span style={scUi.muted}>Click any card to see why it leads on, the precedent behind it, and to rate, edit, link or remove it. Drag cards between years to change the order; each year holds up to {MAX}.</span>
+            </div>
+          )}
+        </div>
+        <div className="card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10, position: "sticky", top: 64 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span style={{ fontSize: 13, fontWeight: 600 }}>Likelihood × impact</span><span style={{ fontSize: 12, color: "#6B7280" }}>{rankedN} of {evs.length}</span></div>
+          <ScPlot evs={evs} color={s.color}></ScPlot>
+          {top.length > 0 && <div style={{ display: "flex", flexDirection: "column", gap: 6, paddingTop: 4, borderTop: "1px solid #F3F4F6" }}>
+            <span style={{ ...scUi.mono, color: "#9CA3AF" }}>Top priorities</span>
+            {top.map(({ e, i }) => <button key={e.id} onClick={() => { setSel(e.id); setForm(null); }} style={{ display: "flex", gap: 8, fontSize: 12.5, lineHeight: 1.4, border: "none", background: "transparent", padding: 0, textAlign: "left", cursor: "pointer", fontFamily: "inherit", color: "#1E1B2E" }}><span style={{ fontWeight: 700, color: s.color }}>{i + 1}</span><span style={{ flex: 1 }}>{e.title}</span><span style={{ fontWeight: 600, color: scTier(scScore(e))[1] }}>{scScore(e)}</span></button>)}
+          </div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+window.StoryChain = StoryChain;
+</script>
+<script type="text/babel">
+// ─── UI — final. Port as-is.
+const bcUi = {
+  mono: { fontFamily: "var(--font-mono)", fontSize: 10.5, letterSpacing: ".07em", textTransform: "uppercase" },
+  muted: { fontSize: 12.5, color: "#6B7280", lineHeight: 1.5 },
+  chip: { fontSize: 11, padding: "2px 8px", borderRadius: 999, background: "#F3F4F6", color: "#374151", whiteSpace: "nowrap" },
+};
+function BcEventForm({ init, years, onSave, onCancel, S, Y }) {
+  const [f, setF] = React.useState(init);
+  const yr = BC.yearOf(f.t, S, Y);
+  const ok = f.title.trim().length > 3;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: 12, background: "#FAFAFA", border: "1px solid #E5E7EB", borderRadius: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "96px minmax(0,1fr)", gap: 8 }}>
+        <select className="input" value={yr} onChange={e => setF({ ...f, t: (+e.target.value - S) / (Y - S) })}>{years.map(y => <option key={y} value={y}>{y}</option>)}</select>
+        <input className="input" value={f.title} placeholder="What happened?" onChange={e => setF({ ...f, title: e.target.value })}></input>
+      </div>
+      <input className="input" value={f.why} placeholder="Why it had to happen before the next step" onChange={e => setF({ ...f, why: e.target.value })}></input>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 8 }}>
+        <input className="input" value={f.forces.join(", ")} placeholder="Forces, comma separated" onChange={e => setF({ ...f, forces: e.target.value.split(",").map(x => x.trim()).filter(Boolean) })}></input>
+        <input className="input" value={f.indicator} placeholder="Early indicator to watch" onChange={e => setF({ ...f, indicator: e.target.value })}></input>
+        <input className="input" value={f.threshold} placeholder="Counts as happened when…" onChange={e => setF({ ...f, threshold: e.target.value })}></input>
+      </div>
+      <div style={{ display: "flex", gap: 6 }}>
+        <button className="btn btn-primary btn-sm" disabled={!ok} onClick={() => onSave(f)}>Save event</button>
+        <button className="btn btn-ghost btn-sm" onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+// ── Futures (step 1)
+// Backcast v2 — Step 1: AI-generated futures as postcards, ranked by desirability
+function bc2Json(txt, arr) {
+  const m = String(txt).match(arr ? /\[[\s\S]*\]/ : /\{[\s\S]*\}/);
+  if (!m) throw new Error("No JSON in response");
+  return JSON.parse(m[0]);
+}
+
+function Bc2Desir({ value, onChange }) {
+  const cur = BC.DESIR.find(d => d[0] === value);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+        <span style={{ ...bcUi.mono, color: "#9CA3AF" }}>Desirability</span>
+        <span style={{ fontSize: 12, fontWeight: 600, color: cur ? cur[2] : "#B45309" }}>{cur ? cur[1] : "Not rated"}</span>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 3 }}>
+        {BC.DESIR.map(([v, l, c]) => (
+          <button key={v} title={l} onClick={() => onChange(v)} style={{ height: 26, border: "none", borderRadius: 6, cursor: "pointer", fontFamily: "inherit", fontSize: 11.5, fontWeight: 600, background: value && v <= value ? (cur ? cur[2] : c) : "#F3F4F6", color: value && v <= value ? "#fff" : "#9CA3AF" }}>{v}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Bc2Generating({ Y, onDone }) {
+  const steps = ["Reading " + BC.KB.signals + " signals from " + BC.KB.sources + " sources in your knowledge base", "Ranking driving forces by impact and uncertainty", "Picking the two critical uncertainties: " + BC.AXES.x.name + " and " + BC.AXES.y.name, "Writing four postcards from " + Y];
+  const [i, setI] = React.useState(0);
+  React.useEffect(() => { if (i >= steps.length) { onDone(); return; } const t = setTimeout(() => setI(i + 1), 750); return () => clearTimeout(t); }, [i]);
+  return (
+    <div className="card" style={{ padding: "28px 28px", maxWidth: 640, display: "flex", flexDirection: "column", gap: 12 }}>
+      <span style={{ ...bcUi.mono, color: "var(--orange-700)" }}>Building your futures</span>
+      {steps.map((s, k) => (
+        <div key={k} style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, color: k < i ? "#1E1B2E" : k === i ? "#1E1B2E" : "#C4C4C4", transition: "color .3s" }}>
+          <span style={{ width: 18, height: 18, borderRadius: 99, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, background: k < i ? "#ECFDF5" : k === i ? "var(--orange)" : "#F3F4F6", color: k < i ? "#047857" : "#fff" }}>{k < i ? "✓" : ""}</span>{s}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Bc2Stamp({ Y, color }) {
+  return <div style={{ width: 52, height: 58, flexShrink: 0, border: "2px dashed " + color, borderRadius: 4, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 1, color }}><span style={{ fontSize: 9, fontFamily: "var(--font-mono)", letterSpacing: ".08em" }}>FROM</span><span style={{ fontSize: 15, fontWeight: 700 }}>{Y}</span></div>;
+}
+
+function Bc2Postcard({ s, pc, Y, S, rank, desir, onDesir, onOpen, onRegen, busy }) {
+  return (
+    <div className="card" style={{ padding: 0, overflow: "hidden", display: "flex", flexDirection: "column", opacity: busy ? 0.55 : 1, transition: "opacity .2s" }}>
+      <div style={{ height: 4, background: s.color }}></div>
+      <div style={{ padding: "16px 18px 14px", display: "flex", flexDirection: "column", gap: 10, flex: 1 }}>
+        <div style={{ display: "flex", gap: 12, justifyContent: "space-between" }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <span style={{ fontSize: 15, fontWeight: 600 }}>{s.name}</span>
+              {rank && <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 7px", borderRadius: 99, background: "#1E1B2E", color: "#fff" }}>#{rank}</span>}
+            </div>
+            <div style={{ ...bcUi.mono, color: "#9CA3AF", marginTop: 3 }}>{s.tagline}</div>
+          </div>
+          <Bc2Stamp Y={Y} color={s.color}></Bc2Stamp>
+        </div>
+        <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.015em", lineHeight: 1.2, textWrap: "balance" }}>{BC.fmt(pc.headline, Y, S)}</div>
+        <div style={{ fontSize: 13.5, lineHeight: 1.6, color: "#374151", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden", textWrap: "pretty" }}>{BC.fmt(pc.story, Y, S)}</div>
+        <div style={{ display: "flex", gap: 6 }}>
+          <button className="btn btn-ghost btn-sm" onClick={onOpen}>Read narrative</button>
+          <button className="btn btn-ghost btn-sm" onClick={onRegen} disabled={busy}>{busy ? "Rewriting…" : "Regenerate"}</button>
+        </div>
+      </div>
+      <div style={{ padding: "12px 18px 14px", borderTop: "1px solid #F3F4F6", background: "#FCFCFB" }}>
+        <Bc2Desir value={desir} onChange={onDesir}></Bc2Desir>
+      </div>
+    </div>
+  );
+}
+
+function Bc2PostcardModal({ s, pc, Y, S, company, desir, onDesir, onSave, onClose }) {
+  const [edit, setEdit] = React.useState(false);
+  const [d, setD] = React.useState(pc);
+  const q = BC.QUAD[s.id];
+  const F = (k) => BC.fmt(d[k], Y, S);
+  const field = (k, rows) => <textarea className="input textarea" rows={rows} value={d[k]} onChange={e => setD({ ...d, [k]: e.target.value })} style={{ minHeight: rows * 22 }}></textarea>;
+  const axis = (a, pos) => (
+    <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+      <span style={{ fontSize: 12, color: "#6B7280" }}>{a.name}</span>
+      <div style={{ display: "flex", gap: 4 }}>{[["lo", a.lo], ["hi", a.hi]].map(([k, l]) => <span key={k} style={{ ...bcUi.chip, background: pos === k ? s.color : "#F3F4F6", color: pos === k ? "#fff" : "#9CA3AF", fontWeight: pos === k ? 600 : 400 }}>{l}</span>)}</div>
+    </div>
+  );
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(30,27,46,.35)", zIndex: 50, display: "flex", justifyContent: "center", alignItems: "flex-start", padding: "40px 16px", overflowY: "auto" }}>
+      <div onClick={e => e.stopPropagation()} className="card" style={{ padding: 0, width: "100%", maxWidth: 880, overflow: "hidden", display: "grid", gridTemplateColumns: "minmax(0,1.6fr) minmax(220px,1fr)" }}>
+        <div style={{ padding: "24px 26px", display: "flex", flexDirection: "column", gap: 12, borderRight: "1px solid #F3F4F6" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start" }}>
+            <div><div style={{ ...bcUi.mono, color: s.color, fontWeight: 600 }}>Postcard from {Y}</div><div style={{ fontSize: 15, fontWeight: 600, marginTop: 4 }}>{s.name}</div></div>
+            <Bc2Stamp Y={Y} color={s.color}></Bc2Stamp>
+          </div>
+          {edit ? field("headline", 1) : <div style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.15, textWrap: "balance" }}>{F("headline")}</div>}
+          {edit ? field("story", 6) : <div style={{ fontSize: 15, lineHeight: 1.65, textWrap: "pretty" }}>{F("story")}</div>}
+          {[["day", "A day in " + Y], ["us", "Where " + company + " stands"]].map(([k, l]) => (
+            <div key={k} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={{ ...bcUi.mono, color: "#9CA3AF" }}>{l}</span>
+              {edit ? field(k, 3) : <div style={{ fontSize: 13.5, lineHeight: 1.6, color: "#374151", textWrap: "pretty" }}>{F(k)}</div>}
+            </div>
+          ))}
+          <div style={{ display: "flex", gap: 6, paddingTop: 4 }}>
+            {edit ? <><button className="btn btn-primary btn-sm" onClick={() => { onSave(d); setEdit(false); }}>Save</button><button className="btn btn-ghost btn-sm" onClick={() => { setD(pc); setEdit(false); }}>Cancel</button></> : <button className="btn btn-ghost btn-sm" onClick={() => setEdit(true)}>Edit postcard</button>}
+            <button className="btn btn-ghost btn-sm" style={{ marginLeft: "auto" }} onClick={onClose}>Close</button>
+          </div>
+        </div>
+        <div style={{ padding: "24px 22px", background: "#FCFCFB", display: "flex", flexDirection: "column", gap: 16 }}>
+          <Bc2Desir value={desir} onChange={onDesir}></Bc2Desir>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <span style={{ fontSize: 13, fontWeight: 600 }}>Why this future?</span>
+            <span style={bcUi.muted}>The AI found these two forces the most uncertain and most consequential for your question. This future sits here:</span>
+            {axis(BC.AXES.x, q.x)}{axis(BC.AXES.y, q.y)}
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <span style={{ fontSize: 13, fontWeight: 600 }}>Signals pointing here</span>
+            {BC.SIGNALS[s.id].map(x => <div key={x} style={{ fontSize: 12.5, lineHeight: 1.45, color: "#374151", paddingLeft: 10, borderLeft: "2px solid #E5E7EB" }}>{x}</div>)}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+async function bc2AiPostcard(s, Y, company, focal) {
+  const q = BC.QUAD[s.id];
+  const prompt = `You write scenario-planning postcards from the future. Focal question: "${focal}". Company: ${company}. Scenario "${s.name}" (${s.tagline}): ${BC.AXES.x.name} = ${q.x === "hi" ? BC.AXES.x.hi : BC.AXES.x.lo}; ${BC.AXES.y.name} = ${q.y === "hi" ? BC.AXES.y.hi : BC.AXES.y.lo}. Write from inside the year ${Y}, present tense, plain concrete language, no hype. Use the literal token {Y} wherever the year appears. Return ONLY JSON: {"headline": "max 7 words", "story": "3-4 sentences starting with 'It is {Y}.'", "day": "one sentence: a concrete moment in someone's working day", "us": "one sentence: where ${company} stands"}`;
+  return bc2Json(await fcComplete("postcard", prompt));
+}
+
+function Bc2Futures({ st, set, Y, S, scs, company, focal, chains }) {
+  const [open, setOpen] = React.useState(null);
+  const [busy, setBusy] = React.useState({});
+  const [err, setErr] = React.useState("");
+  if (!st.futuresReady) return <Bc2Generating Y={Y} onDone={() => set({ futuresReady: true })}></Bc2Generating>;
+  const ranked = scs.filter(s => st.desir[s.id]).sort((a, b) => st.desir[b.id] - st.desir[a.id]);
+  const rankOf = (id) => { const v = st.desir[id]; return v ? ranked.filter(s => st.desir[s.id] > v).length + 1 : null; };
+  const setDesir = (id, v) => set({ desir: { ...st.desir, [id]: v } });
+  const savePc = (id, d) => set({ postcards: { ...st.postcards, [id]: d } });
+  const regen = async (s) => {
+    setBusy(b => ({ ...b, [s.id]: true })); setErr("");
+    try {
+      const pc = { ...st.postcards[s.id], ...(await bc2AiPostcard(s, Y, company, focal)) };
+      const base = (st.narratives && st.narratives[s.id]) || BC.NARRATIVES[s.id];
+      const n = { ...base, ...(await bc2AiNarrative(s, Y, company, focal, pc)) };
+      set({ postcards: { ...st.postcards, [s.id]: pc }, narratives: { ...(st.narratives || {}), [s.id]: n } });
+    }
+    catch (e) { setErr("Couldn't rewrite " + s.name + ". Try again."); }
+    setBusy(b => ({ ...b, [s.id]: false }));
+  };
+  const unrated = scs.length - ranked.length;
+  const byId = Object.fromEntries(scs.map(s => [s.id, s]));
+  const axisLbl = { fontSize: 11.5, color: "#6B7280", fontWeight: 500 };
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "flex-start" }}>
+        <div style={{ ...bcUi.muted, maxWidth: 680 }}>Four plausible futures, written from {Y} using what's in your knowledge base. Read each one and rate how much you'd want it. Your ratings decide what you'll try to make happen and what you'll try to prevent.</div>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          {unrated > 0 ? <span style={{ fontSize: 12, color: "#B45309" }}>{unrated} to rate</span> : <span style={{ fontSize: 12, color: "#047857" }}>All rated</span>}
+          <button className="btn btn-ghost btn-sm" onClick={() => setOpen(scs[0].id)}>Read all narratives</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => set({ futuresReady: false, postcards: JSON.parse(JSON.stringify(BC.POSTCARDS)), narratives: {} })}>Regenerate all</button>
+        </div>
+      </div>
+      {err && <div style={{ fontSize: 12.5, color: "#B91C1C" }}>{err}</div>}
+      <div className="bc2-quad-wrap">
+        <div className="bc2-axis-y"><span style={axisLbl}>{BC.AXES.y.lo}</span><span style={{ ...bcUi.mono, color: "#9CA3AF" }}>{BC.AXES.y.name}</span><span style={axisLbl}>{BC.AXES.y.hi}</span></div>
+        <div className="bc2-quad">
+          {BC.GRID_ORDER.map(id => { const s = byId[id]; return <Bc2Postcard key={id} s={s} pc={st.postcards[id]} Y={Y} S={S} rank={rankOf(id)} desir={st.desir[id]} onDesir={v => setDesir(id, v)} onOpen={() => setOpen(id)} onRegen={() => regen(s)} busy={busy[id]}></Bc2Postcard>; })}
+        </div>
+        <span></span>
+        <div className="bc2-axis-x"><span style={axisLbl}>← {BC.AXES.x.lo}</span><span style={{ ...bcUi.mono, color: "#9CA3AF" }}>{BC.AXES.x.name}</span><span style={axisLbl}>{BC.AXES.x.hi} →</span></div>
+      </div>
+      {open && <Bc2NarrativeReader scs={scs} startId={open} st={st} set={set} Y={Y} S={S} company={company} focal={focal} chains={chains || {}} onClose={() => setOpen(null)}></Bc2NarrativeReader>}
+    </div>
+  );
+}
+
+
+// ── Narrative reader (opened from Futures)
+// Backcast v2 — full scenario narratives, readable from the Futures page
+
+
+async function bc2AiNarrative(s, Y, company, focal, pc) {
+  const q = BC.QUAD[s.id];
+  const prompt = `You write scenario-planning narratives. Focal question: "${focal}". Company: ${company}. Scenario "${s.name}" (${s.tagline}): ${BC.AXES.x.name} = ${q.x === "hi" ? BC.AXES.x.hi : BC.AXES.x.lo}; ${BC.AXES.y.name} = ${q.y === "hi" ? BC.AXES.y.hi : BC.AXES.y.lo}. Its postcard headline: "${pc.headline}". Write from inside ${Y}, past tense for how we got here, present tense for now. Plain concrete language, no hype. Use the literal token {Y} for the year. Return ONLY JSON: {"story": ["3 paragraphs, 3-4 sentences each: the world now, how it happened, what decides winners"], "life": [["Customers","1 sentence"],["Competitors","1 sentence"],["Regulators","1 sentence"]], "us": {"up": ["2 short opportunities for ${company}"], "down": ["2 short threats"]}}`;
+  return bc2Json(await fcComplete("narrative", prompt));
+}
+
+function Bc2NarrativeReader({ scs, startId, st, set, Y, S, company, focal, chains, onClose }) {
+  const [id, setId] = React.useState(startId);
+  const [edit, setEdit] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const [err, setErr] = React.useState("");
+  const scrollRef = React.useRef(null);
+  const i = scs.findIndex(s => s.id === id), s = scs[i];
+  const pc = st.postcards[id];
+  const nar = (st.narratives && st.narratives[id]) || BC.NARRATIVES[id];
+  const [draft, setDraft] = React.useState(nar.story.join("\n\n"));
+  const F = (t) => BC.fmt(t, Y, S);
+  const go = (nid) => { setId(nid); setEdit(false); setErr(""); if (scrollRef.current) scrollRef.current.scrollTop = 0; };
+  const saveNar = (n) => set({ narratives: { ...(st.narratives || {}), [id]: n } });
+  const regen = async () => {
+    setBusy(true); setErr("");
+    try { const d = await bc2AiNarrative(s, Y, company, focal, pc); saveNar({ ...nar, ...d }); }
+    catch (e) { setErr("Couldn't rewrite this narrative. Try again."); }
+    setBusy(false);
+  };
+  const desir = st.desir[id];
+  const steps = (chains[id] || []).slice().sort((a, b) => a.t - b.t);
+  const h = { fontSize: 13, fontWeight: 600, color: "#1E1B2E" };
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(30,27,46,.4)", zIndex: 100, display: "flex", justifyContent: "center", alignItems: "stretch", padding: "28px 16px" }}>
+      <div onClick={e => e.stopPropagation()} className="card" style={{ padding: 0, width: "100%", maxWidth: 940, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <div style={{ display: "flex", gap: 4, padding: "10px 12px", borderBottom: "1px solid #F3F4F6", alignItems: "center", flexWrap: "wrap" }}>
+          {scs.map(x => (
+            <button key={x.id} onClick={() => go(x.id)} style={{ display: "flex", gap: 7, alignItems: "center", padding: "6px 11px", border: "none", borderRadius: 7, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: x.id === id ? 600 : 500, background: x.id === id ? "#F3F4F6" : "transparent", color: x.id === id ? "#1E1B2E" : "#6B7280" }}>
+              <span style={{ width: 8, height: 8, borderRadius: 2, background: x.color }}></span>{x.name}
+            </button>
+          ))}
+          <button className="btn btn-ghost btn-sm" style={{ marginLeft: "auto" }} onClick={onClose}>Close</button>
+        </div>
+        <div ref={scrollRef} style={{ overflowY: "auto", flex: 1 }}>
+          <div style={{ height: 4, background: s.color }}></div>
+          <div style={{ padding: "26px 34px 30px", display: "grid", gridTemplateColumns: "minmax(0,1fr) 250px", gap: 30 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 18, minWidth: 0 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <span style={{ ...bcUi.mono, color: s.color, fontWeight: 600 }}>Future {i + 1} of {scs.length} · {s.tagline}</span>
+                <div style={{ fontSize: 30, fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.12, textWrap: "balance" }}>{s.name}: {F(pc.headline)}</div>
+              </div>
+              {edit ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <textarea className="input textarea" rows={14} value={draft} onChange={e => setDraft(e.target.value)} style={{ minHeight: 300, lineHeight: 1.6 }}></textarea>
+                  <span style={bcUi.muted}>Blank line between paragraphs. Use {"{Y}"} for the target year.</span>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button className="btn btn-primary btn-sm" onClick={() => { saveNar({ ...nar, story: draft.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean) }); setEdit(false); }}>Save</button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => setEdit(false)}>Cancel</button>
+                  </div>
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 14, opacity: busy ? 0.5 : 1 }}>
+                  {nar.story.map((p, k) => <p key={k} style={{ margin: 0, fontSize: 16, lineHeight: 1.7, color: "#1F2937", textWrap: "pretty" }}>{F(p)}</p>)}
+                </div>
+              )}
+              {!edit && <div style={{ display: "flex", gap: 6 }}>
+                <button className="btn btn-ghost btn-sm" onClick={() => { setDraft(nar.story.join("\n\n")); setEdit(true); }}>Edit narrative</button>
+                <button className="btn btn-ghost btn-sm" onClick={regen} disabled={busy}>{busy ? "Rewriting…" : "Regenerate"}</button>
+                {err && <span style={{ fontSize: 12.5, color: "#B91C1C", alignSelf: "center" }}>{err}</span>}
+              </div>}
+              <div style={{ padding: "14px 16px", background: "#FAFAF9", borderRadius: 10, display: "flex", flexDirection: "column", gap: 4 }}>
+                <span style={{ ...bcUi.mono, color: "#9CA3AF" }}>A day in {Y}</span>
+                <div style={{ fontSize: 14, lineHeight: 1.6, color: "#374151", fontStyle: "italic", textWrap: "pretty" }}>{F(pc.day)}</div>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <span style={h}>Who does what in {Y}</span>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 10 }}>
+                  {nar.life.map(([k, v]) => <div key={k} style={{ display: "flex", flexDirection: "column", gap: 4, padding: "12px 13px", border: "1px solid #F3F4F6", borderRadius: 10 }}><span style={{ fontSize: 12, fontWeight: 600, color: s.color }}>{k}</span><span style={{ fontSize: 13, lineHeight: 1.5, color: "#374151", textWrap: "pretty" }}>{F(v)}</span></div>)}
+                </div>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <span style={h}>What it means for {company}</span>
+                <div style={{ fontSize: 14, lineHeight: 1.6, color: "#374151" }}>{F(pc.us)}</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10 }}>
+                  {[["up", "Opportunities", "#047857"], ["down", "Threats", "#B91C1C"]].map(([k, l, c]) => (
+                    <div key={k} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      <span style={{ ...bcUi.mono, color: c }}>{l}</span>
+                      {nar.us[k].map(x => <div key={x} style={{ fontSize: 13, lineHeight: 1.45, color: "#374151", paddingLeft: 10, borderLeft: "2px solid " + c }}>{F(x)}</div>)}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+              <Bc2Desir value={desir} onChange={v => set({ desir: { ...st.desir, [id]: v } })}></Bc2Desir>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <span style={h}>How we got here</span>
+                <div style={{ display: "flex", flexDirection: "column" }}>
+                  {steps.map((e, k) => (
+                    <div key={e.id} style={{ display: "grid", gridTemplateColumns: "40px 12px minmax(0,1fr)", gap: 8 }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 600, color: "#6B7280", paddingTop: 1 }}>{BC.yearOf(e.t, S, Y)}</span>
+                      <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}><span style={{ width: 8, height: 8, borderRadius: 99, background: s.color, marginTop: 4 }}></span>{k < steps.length - 1 && <span style={{ flex: 1, width: 2, background: "#F3F4F6" }}></span>}</div>
+                      <span style={{ fontSize: 12.5, lineHeight: 1.45, color: "#374151", paddingBottom: 12 }}>{e.title}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <span style={h}>Early signs, today</span>
+                {BC.SIGNALS[id].map(x => <div key={x} style={{ fontSize: 12.5, lineHeight: 1.45, color: "#374151", paddingLeft: 10, borderLeft: "2px solid #E5E7EB" }}>{x}</div>)}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", padding: "10px 14px", borderTop: "1px solid #F3F4F6" }}>
+          {i > 0 ? <button className="btn btn-ghost btn-sm" onClick={() => go(scs[i - 1].id)}>← {scs[i - 1].name}</button> : <span></span>}
+          {i < scs.length - 1 ? <button className="btn btn-primary btn-sm" onClick={() => go(scs[i + 1].id)}>Next: {scs[i + 1].name} →</button> : <button className="btn btn-primary btn-sm" onClick={onClose}>Done reading</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+// ─── HOST — in-memory stand-in for the backend. Claude Code: replace ONLY this block (fcComplete + api + persistence).
+// BACKEND: fcComplete(kind, prompt) → Edge Function generate-{postcard|narrative|chain}. The prompt text in each bc2Ai* function is the spec for the server prompt; the server grounds it in the project's KB and returns the same JSON shape.
+async function fcComplete(kind, prompt) {
+  if (window.claude && window.claude.complete) return window.claude.complete(prompt);
+  throw new Error("No AI in this preview (" + kind + ")");
+}
+const FC_KEY = "fc.standalone.v2";
+function fcInit() { return { futuresReady: false, destYear: null, desir: {}, postcards: JSON.parse(JSON.stringify(BC.POSTCARDS)), narratives: {}, chains: {}, chainSc: "sc1" }; }
+function App() {
+  const [raw, setRaw] = React.useState(() => { try { return { ...fcInit(), ...JSON.parse(localStorage.getItem(FC_KEY) || "{}") }; } catch (e) { return fcInit(); } });
+  const [page, setPage] = React.useState(() => localStorage.getItem(FC_KEY + ".page") || "futures");
+  React.useEffect(() => { localStorage.setItem(FC_KEY, JSON.stringify(raw)); }, [raw]);
+  React.useEffect(() => { localStorage.setItem(FC_KEY + ".page", page); }, [page]);
+  const st = { ...fcInit(), ...raw };
+  // BACKEND: set(patch) → upsert futures_state / scenario_postcards / scenario_narratives / scenario_ratings for the keys in patch.
+  const set = (p) => setRaw(prev => ({ ...fcInit(), ...prev, ...p }));
+  const S = new Date().getFullYear();
+  const horizon = "5-10 years";
+  const opts = BC.yearOptions(horizon, S);
+  const Y = opts.includes(st.destYear) ? st.destYear : opts[0];
+  const scs = BC.SCENARIOS;
+  const company = BC.PROJECT.company;
+  const focal = BC.fmt(BC.PROJECT.focal, Y, S).replace("{H}", horizon);
+  const chains = Object.fromEntries(scs.map(s => { const c = st.chains[s.id]; return [s.id, c && c.Y === Y && c.S === S ? c.events : BC.buildChain(s.id, S, Y)]; }));
+  // BACKEND: setChain(scId, events) → replace chain_events rows for (scenario_id, target_year).
+  const setChain = (id, events) => setRaw(prev => ({ ...fcInit(), ...prev, chains: { ...(prev.chains || {}), [id]: { Y, S, events } } }));
+  const i = Math.max(0, scs.findIndex(s => s.id === st.chainSc)), sc = scs[i];
+  const top = () => window.scrollTo(0, 0);
+  const goChain = (id) => { set({ chainSc: id }); top(); };
+  const nav = page === "futures"
+    ? { eyebrow: "Scenarios · step 1 of 2", title: "Four futures from " + Y, sub: focal, back: null, next: st.futuresReady ? { label: "Walk back from " + Y, go: () => { set({ chainSc: scs[0].id }); setPage("chains"); top(); } } : null }
+    : { eyebrow: "Scenarios · step 2 of 2 · future " + (i + 1) + " of " + scs.length, title: "Storyline to " + Y + ": " + sc.name, sub: null,
+        back: i > 0 ? { label: scs[i - 1].name, go: () => goChain(scs[i - 1].id) } : { label: "Futures", go: () => { setPage("futures"); top(); } },
+        next: i < scs.length - 1 ? { label: "Next future: " + scs[i + 1].name, go: () => goChain(scs[i + 1].id) } : { label: "Decide responses", go: () => alert("Navigate to /app/responses (Decisions, unchanged)") } };
+  return (
+    <div>
+      <div style={{ position: "sticky", top: 0, zIndex: 20, background: "#fff", borderBottom: "1px solid #E5E7EB" }}>
+        <div style={{ maxWidth: 1180, margin: "0 auto", padding: "0 24px", display: "flex", gap: 4, alignItems: "center", height: 48 }}>
+          <span style={{ fontSize: 13, fontWeight: 600, marginRight: 14 }}>Scenaric · {BC.PROJECT.name}</span>
+          {[["futures", "Futures"], ["chains", "Storyline"]].map(([id, l]) => <button key={id} onClick={() => { setPage(id); top(); }} style={{ border: "none", background: page === id ? "#F3F4F6" : "transparent", color: page === id ? "#1E1B2E" : "#6B7280", fontWeight: page === id ? 600 : 500, fontSize: 13, padding: "6px 12px", borderRadius: 7, cursor: "pointer", fontFamily: "inherit" }}>{l}</button>)}
+          <button className="btn btn-ghost btn-sm" style={{ marginLeft: "auto" }} onClick={() => { setRaw(fcInit()); setPage("futures"); }}>Reset demo</button>
+        </div>
+      </div>
+      <div className="bc-wrap">
+        <div style={{ fontSize: 12, color: "#7C2D12", background: "#FFF7ED", border: "1px solid #FED7AA", borderRadius: 10, padding: "9px 12px", lineHeight: 1.5 }}><b>Reference build.</b> Mock data, saved in this browser only. Both UI blocks are final; the backend replaces <code>fcComplete</code>, <code>set</code> and <code>setChain</code> only.</div>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "flex-end", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, flex: "1 1 480px" }}>
+            <span style={{ ...bcUi.mono, color: "var(--orange-700)" }}>{nav.eyebrow}</span>
+            <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600, letterSpacing: "-0.02em" }}>{nav.title}</h1>
+            {nav.sub && <div style={{ fontSize: 13, color: "#6B7280", lineHeight: 1.5, textWrap: "pretty" }}>{nav.sub}</div>}
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+            <span style={{ fontSize: 11, color: "#6B7280" }}>Target year <span style={{ color: "#9CA3AF" }}>· horizon {horizon}</span></span>
+            <select className="input" value={Y} onChange={e => set({ destYear: +e.target.value })} style={{ height: 34, padding: "0 10px", fontSize: 13, fontWeight: 600, width: "auto" }}>{opts.map(y => <option key={y} value={y}>{y}</option>)}</select>
+          </div>
+        </div>
+        {page === "futures"
+          ? <Bc2Futures st={st} set={set} Y={Y} S={S} scs={scs} company={company} focal={focal} chains={chains}></Bc2Futures>
+          : <window.StoryChain st={st} Y={Y} S={S} scs={scs} chains={chains} setChain={setChain} sc={sc.id} setSc={v => set({ chainSc: v })} focal={focal} complete={fcComplete}></window.StoryChain>}
+        {(nav.back || nav.next) && <div style={{ display: "flex", justifyContent: "space-between", gap: 10, paddingTop: 10, borderTop: "1px solid #E5E7EB" }}>
+          {nav.back ? <button className="btn btn-ghost btn-sm" onClick={nav.back.go}>← {nav.back.label}</button> : <span></span>}
+          {nav.next && <button className="btn btn-primary" onClick={nav.next.go}>{nav.next.label} →</button>}
+        </div>}
+      </div>
+    </div>);
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App></App>);
+
+</script>
+</body>
+</html>

@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategy Standalone — target future, levers, initiatives, route</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1E1B2E;--orange:#F97316;--orange-hover:#EA6B0B;--border:#E5E7EB;--border-strong:#D1D5DB;--text:#0F172A;--shadow-card:0 1px 2px rgba(15,23,42,.04),0 1px 3px rgba(15,23,42,.04);--font-sans:"Geist",ui-sans-serif,system-ui,sans-serif;--font-mono:"Geist Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}html,body{margin:0}body{background:#F5F5F5;font-family:var(--font-sans);color:var(--text);line-height:1.5;-webkit-font-smoothing:antialiased}
+button{font-family:inherit;cursor:pointer}
+a{color:#C2410C}a:hover{color:#9A3412}
+code{font-family:var(--font-mono);font-size:.92em}
+.st-root .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:500;border-radius:8px;padding:10px 16px;font-size:14px;line-height:1;border:1px solid transparent;transition:background .15s,border-color .15s;white-space:nowrap}
+.st-root .btn-primary{background:var(--orange);color:#fff;border-color:var(--orange)}.st-root .btn-primary:hover{background:var(--orange-hover);border-color:var(--orange-hover)}
+.st-root .btn:disabled{opacity:.45;cursor:not-allowed}
+.st-root .btn-ghost{background:transparent;color:var(--text);border-color:var(--border)}.st-root .btn-ghost:hover{background:#F9FAFB;border-color:var(--border-strong)}
+.st-root .btn-sm{padding:7px 11px;font-size:13px}
+.st-root .card{background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow-card)}
+.st-root .badge{display:inline-flex;align-items:center;font-size:10px;font-weight:600;padding:2px 7px;border-radius:4px;letter-spacing:.04em;text-transform:uppercase}
+.st-root .badge-high{background:#FFF7ED;color:#C2410C}.st-root .badge-mid{background:#FFFBEB;color:#B45309}.st-root .badge-low{background:#ECFDF5;color:#065F46}
+@keyframes stSlideUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}.st-root .slide-up{animation:stSlideUp .3s ease-out both}
+</style>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#1E1B2E"></rect><circle cx="50" cy="50" r="20" fill="none" stroke="#fff" stroke-width="4"></circle><circle cx="50" cy="50" r="7" fill="#F97316"></circle></svg></template>
+<div id="root"></div>
+<script>
+// ─── SEED — demo project in the exact shapes the UI expects.
+// tracked[].hist = one likelihood level per scan window point (0 Ruled out … 4 Occurred). Likelihood lives on EVENTS only; scenarios get momentum, never probability.
+// options[].robustIn = scenario ids the option works in. moves[].scenario = which target future's route the move belongs to.
+window.SEED = {
+ "project": {
+  "name": "APAC Expansion 2030",
+  "week": "Week of Sep 28 – Oct 4, 2026"
+ },
+ "levels": [
+  "Ruled out",
+  "Low",
+  "Medium",
+  "High",
+  "Occurred"
+ ],
+ "whens": [
+  "Now",
+  "2027",
+  "2028",
+  "2029–30"
+ ],
+ "target": "sc1",
+ "scenarios": [
+  {
+   "id": "sc1",
+   "name": "Pacific Connector",
+   "color": "#10B981",
+   "tagline": "Open markets + aligned geopolitics"
+  },
+  {
+   "id": "sc2",
+   "name": "Fragmented Frontier",
+   "color": "#F97316",
+   "tagline": "Open markets + misaligned politics"
+  },
+  {
+   "id": "sc3",
+   "name": "Walled Gardens",
+   "color": "#3B82F6",
+   "tagline": "Closed markets + aligned geopolitics"
+  },
+  {
+   "id": "sc4",
+   "name": "Bamboo Curtain",
+   "color": "#EF4444",
+   "tagline": "Closed markets + fragmented politics"
+  }
+ ],
+ "options": [
+  {
+   "id": "st1",
+   "name": "Federated regional architecture",
+   "notes": "Standardise core, localise edge. Resilient across alignment outcomes.",
+   "robustIn": [
+    "sc1",
+    "sc2"
+   ]
+  },
+  {
+   "id": "st2",
+   "name": "Singapore-anchored expansion",
+   "notes": "Strong if openness holds; capital at risk in bamboo curtain.",
+   "robustIn": [
+    "sc1",
+    "sc3"
+   ]
+  },
+  {
+   "id": "st3",
+   "name": "JV-first market entry",
+   "notes": "Slower but politically resilient. Preserves optionality.",
+   "robustIn": [
+    "sc3",
+    "sc2"
+   ]
+  },
+  {
+   "id": "st4",
+   "name": "Hedge through minority stakes",
+   "notes": "Optionality play. Returns lower but downside protected.",
+   "robustIn": [
+    "sc4",
+    "sc3"
+   ]
+  }
+ ],
+ "tracked": [
+  {
+   "evId": "ev5",
+   "title": "ASEAN customs harmonisation clears final ratification",
+   "force": "ASEAN trade harmonisation",
+   "pole": "Openness",
+   "impact": 4,
+   "phase": 1,
+   "lever": "influence",
+   "supports": [
+    "sc1",
+    "sc2"
+   ],
+   "hist": [
+    2,
+    2,
+    2,
+    2,
+    2,
+    1,
+    1
+   ],
+   "change": {
+    "date": "Sep 18",
+    "source": "Inquirer",
+    "cite": "Philippine Senate defers vote on the ASEAN customs protocol to the 2027 session."
+   }
+  },
+  {
+   "evId": "evi5",
+   "title": "Singapore and Indonesia sign a cross-border data-flow pact",
+   "force": "ASEAN trade harmonisation",
+   "pole": "Openness",
+   "impact": 4,
+   "phase": 1,
+   "lever": "influence",
+   "supports": [
+    "sc1",
+    "sc2"
+   ],
+   "hist": [
+    1,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2
+   ],
+   "change": {
+    "date": "Sep 4",
+    "source": "Straits Times",
+    "cite": "Trade ministers publish a joint negotiating text; signing targeted for H1 2028."
+   }
+  },
+  {
+   "evId": "ev6",
+   "title": "Enterprise AI capex in SEA passes $20B",
+   "force": "Gen AI enterprise adoption",
+   "pole": "Adoption accelerates",
+   "impact": 3,
+   "phase": 2,
+   "lever": "influence",
+   "supports": [
+    "sc1",
+    "sc2"
+   ],
+   "hist": [
+    2,
+    2,
+    2,
+    3,
+    3,
+    3,
+    3
+   ],
+   "change": {
+    "date": "Aug 20",
+    "source": "IDC",
+    "cite": "Q2 regional AI spend tracker revised up 34%; run-rate now $17.8B."
+   }
+  },
+  {
+   "evId": "ev8",
+   "title": "US–China tariff climbdown",
+   "force": "US-China decoupling",
+   "pole": "Decoupling reverses",
+   "impact": 5,
+   "phase": 1,
+   "lever": "watch",
+   "supports": [
+    "sc1",
+    "sc3"
+   ],
+   "hist": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "change": null
+  },
+  {
+   "evId": "ev1",
+   "title": "Indonesia raises e-commerce foreign-ownership cap to 67%",
+   "force": "ASEAN trade harmonisation",
+   "pole": "Openness",
+   "impact": 3,
+   "phase": 0,
+   "lever": "watch",
+   "supports": [
+    "sc1",
+    "sc2"
+   ],
+   "hist": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ],
+   "change": null
+  },
+  {
+   "evId": "ev7",
+   "title": "Indonesia mandates in-country data residency",
+   "force": "ASEAN trade harmonisation",
+   "pole": "Fragmentation",
+   "impact": 4,
+   "phase": 1,
+   "lever": "watch",
+   "supports": [
+    "sc2",
+    "sc3",
+    "sc4"
+   ],
+   "hist": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ],
+   "change": null
+  },
+  {
+   "evId": "evi4",
+   "title": "Vietnam requires local hosting for platforms above 1M users",
+   "force": "ASEAN trade harmonisation",
+   "pole": "Fragmentation",
+   "impact": 4,
+   "phase": 1,
+   "lever": "watch",
+   "supports": [
+    "sc3",
+    "sc4"
+   ],
+   "hist": [
+    2,
+    2,
+    2,
+    2,
+    3,
+    3,
+    3
+   ],
+   "change": {
+    "date": "Sep 2",
+    "source": "VnExpress",
+    "cite": "Ministry of Information publishes Decree 53 amendments for public consultation."
+   }
+  },
+  {
+   "evId": "evi2",
+   "title": "Malaysia caps foreign ownership of data centres at 49%",
+   "force": "ASEAN trade harmonisation",
+   "pole": "Fragmentation",
+   "impact": 4,
+   "phase": 1,
+   "lever": "influence",
+   "supports": [
+    "sc3",
+    "sc4"
+   ],
+   "hist": [
+    2,
+    2,
+    2,
+    2,
+    2,
+    1,
+    1
+   ],
+   "change": {
+    "date": "Sep 24",
+    "source": "The Edge",
+    "cite": "MITI withdraws the draft after hyperscaler and chamber submissions."
+   }
+  },
+  {
+   "evId": "evo1",
+   "title": "Engineering attrition in Ho Chi Minh City falls below 15%",
+   "force": "Competition for young tech talent",
+   "pole": "Pressure eases",
+   "impact": 3,
+   "phase": 2,
+   "lever": "shape",
+   "supports": [
+    "sc1",
+    "sc2",
+    "sc3",
+    "sc4"
+   ],
+   "hist": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "change": null
+  },
+  {
+   "evId": "ev4",
+   "title": "US adds 14 SEA-based firms to the Entity List",
+   "force": "US-China decoupling",
+   "pole": "Decoupling deepens",
+   "impact": 4,
+   "phase": 1,
+   "lever": "watch",
+   "supports": [
+    "sc2",
+    "sc4"
+   ],
+   "hist": [
+    3,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ],
+   "change": {
+    "date": "Jul 22",
+    "source": "FT",
+    "cite": "Commerce Department adds SEA subsidiaries to export-control list."
+   }
+  }
+ ],
+ "signposts": [
+  {
+   "id": "sp1",
+   "scenario": "sc1",
+   "name": "Single ASEAN customs window goes live",
+   "state": "not yet"
+  },
+  {
+   "id": "sp2",
+   "scenario": "sc1",
+   "name": "SG–ID data-flow pact signed",
+   "state": "approaching"
+  },
+  {
+   "id": "sp3",
+   "scenario": "sc2",
+   "name": "A third sovereign AI stack launches in ASEAN",
+   "state": "hit",
+   "hitAt": 3
+  },
+  {
+   "id": "sp4",
+   "scenario": "sc2",
+   "name": "Two or more ASEAN-6 diverge on content-moderation law",
+   "state": "approaching"
+  },
+  {
+   "id": "sp5",
+   "scenario": "sc3",
+   "name": "Vietnam local-hosting decree enacted",
+   "state": "approaching"
+  },
+  {
+   "id": "sp6",
+   "scenario": "sc3",
+   "name": "US–China tariff rollback announced",
+   "state": "not yet"
+  },
+  {
+   "id": "sp7",
+   "scenario": "sc4",
+   "name": "Entity List extended to SEA subsidiaries",
+   "state": "hit",
+   "hitAt": 1
+  },
+  {
+   "id": "sp8",
+   "scenario": "sc4",
+   "name": "Capital controls in any ASEAN-6 market",
+   "state": "not yet"
+  }
+ ],
+ "inbox": [
+  {
+   "id": "nx1",
+   "title": "Thailand and Singapore launch a joint sandbox for cross-border AI models",
+   "source": "Nikkei Asia",
+   "time": "3h",
+   "fits": true,
+   "force": "Gen AI enterprise adoption",
+   "pole": "Adoption accelerates",
+   "supports": [
+    "sc1",
+    "sc2"
+   ],
+   "likelihood": "Observed"
+  },
+  {
+   "id": "nx2",
+   "title": "Gulf sovereign funds commit $12B to SEA data centres on local-ownership terms",
+   "source": "Bloomberg",
+   "time": "9h",
+   "fits": false,
+   "proposal": "New force: Sovereign compute capital",
+   "supports": [],
+   "likelihood": "Observed"
+  },
+  {
+   "id": "nx3",
+   "title": "Vietnam drafts a national-LLM requirement for public-sector procurement",
+   "source": "Reuters",
+   "time": "1d",
+   "fits": false,
+   "proposal": "New force: Sovereign compute capital",
+   "supports": [],
+   "likelihood": "Medium"
+  },
+  {
+   "id": "nx4",
+   "title": "Indonesia's OJK proposes onshore cloud for all payment processors",
+   "source": "Jakarta Post",
+   "time": "2d",
+   "fits": true,
+   "force": "ASEAN trade harmonisation",
+   "pole": "Fragmentation",
+   "supports": [
+    "sc3",
+    "sc4"
+   ],
+   "likelihood": "Medium"
+  }
+ ],
+ "actions": [
+  {
+   "id": "a1",
+   "raised": "1d",
+   "urgency": "Urgent",
+   "audience": "CEO",
+   "scenario": "sc1",
+   "trigger": "Target catalyst weakening",
+   "evidence": "ev5",
+   "title": "Pause the Singapore single-HQ consolidation",
+   "body": "Customs ratification dropped from Medium to Low. The HQ move only pays off once a single customs window exists. Hold Phase 2 and keep capital in the federated build-out.",
+   "effect": {
+    "move": "m5",
+    "status": "paused"
+   },
+   "status": "pending"
+  },
+  {
+   "id": "a2",
+   "raised": "3d",
+   "urgency": "High",
+   "audience": "CEO",
+   "scenario": "sc3",
+   "trigger": "Blocker rising",
+   "evidence": "evi4",
+   "title": "Arm the Vietnam hosting hedge",
+   "body": "Vietnam's local-hosting rule moved to High. Pre-qualify an in-country hosting partner now so the switch takes weeks, not quarters. Est. $2.4M.",
+   "effect": {
+    "move": "h1",
+    "status": "armed"
+   },
+   "status": "pending"
+  },
+  {
+   "id": "a3",
+   "raised": "5d",
+   "urgency": "Medium",
+   "audience": "CSO",
+   "scenario": "sc1",
+   "trigger": "Influenceable event gaining",
+   "evidence": "evi5",
+   "title": "Join the SG–ID data-flow working group",
+   "body": "The pact moved from Low to Medium and is a lever you can push. Submit cross-border use cases through the Singapore Business Federation before the text closes.",
+   "effect": {
+    "move": "m4",
+    "status": "active"
+   },
+   "status": "pending"
+  },
+  {
+   "id": "a4",
+   "raised": "6d",
+   "urgency": "Medium",
+   "audience": "CEO",
+   "scenario": "sc1",
+   "trigger": "Event passed threshold",
+   "evidence": "ev6",
+   "title": "Bring the HCMC AI talent hub forward to Q1",
+   "body": "AI capex moved to High, so the talent crunch will arrive early. The hub pays off in all four futures, which makes it a no-regret move.",
+   "effect": {
+    "move": "m2",
+    "status": "active"
+   },
+   "status": "pending"
+  },
+  {
+   "id": "a5",
+   "raised": "2d",
+   "urgency": "Medium",
+   "audience": "CSO",
+   "scenario": null,
+   "trigger": "Frame check",
+   "evidence": "nx2",
+   "title": "Add 'Sovereign compute capital' as a force",
+   "body": "Two of the last four discoveries don't fit any force, and both point at state-directed compute. Add the force in Signals and test it in the Matrix at the next review.",
+   "effect": {
+    "navigate": "/app/signals"
+   },
+   "status": "pending"
+  }
+ ],
+ "moves": [
+  {
+   "id": "m1",
+   "lane": "noregret",
+   "when": "Now",
+   "title": "Federated regional architecture: core platform",
+   "link": {
+    "kind": "option",
+    "ref": "st1"
+   },
+   "status": "active",
+   "scenario": "sc1"
+  },
+  {
+   "id": "m2",
+   "lane": "noregret",
+   "when": "2027",
+   "title": "HCMC AI talent hub",
+   "link": {
+    "kind": "event",
+    "ref": "ev6"
+   },
+   "status": "planned",
+   "scenario": "sc1"
+  },
+  {
+   "id": "m3",
+   "lane": "shaping",
+   "when": "Now",
+   "title": "Industry coalition for customs ratification",
+   "link": {
+    "kind": "event",
+    "ref": "ev5"
+   },
+   "status": "active",
+   "push": true,
+   "scenario": "sc1"
+  },
+  {
+   "id": "m4",
+   "lane": "shaping",
+   "when": "2027",
+   "title": "SG–ID data-flow working group",
+   "link": {
+    "kind": "event",
+    "ref": "evi5"
+   },
+   "status": "planned",
+   "push": true,
+   "scenario": "sc1"
+  },
+  {
+   "id": "m5",
+   "lane": "shaping",
+   "when": "2028",
+   "title": "Singapore single regional HQ",
+   "link": {
+    "kind": "signpost",
+    "ref": "sp1"
+   },
+   "status": "planned",
+   "scenario": "sc1"
+  },
+  {
+   "id": "m6",
+   "lane": "shaping",
+   "when": "2029–30",
+   "title": "Premium consumer launch, Bangkok + Jakarta",
+   "link": {
+    "kind": "signpost",
+    "ref": "sp2"
+   },
+   "status": "planned",
+   "scenario": "sc1"
+  },
+  {
+   "id": "h1",
+   "lane": "hedge",
+   "when": "2027",
+   "title": "Pre-qualified Vietnam hosting partner",
+   "link": {
+    "kind": "signpost",
+    "ref": "sp5"
+   },
+   "status": "held",
+   "scenario": "sc1"
+  },
+  {
+   "id": "h2",
+   "lane": "hedge",
+   "when": "2028",
+   "title": "Minority stakes in local champions",
+   "link": {
+    "kind": "signpost",
+    "ref": "sp8"
+   },
+   "status": "held",
+   "scenario": "sc1"
+  },
+  {
+   "id": "h3",
+   "lane": "hedge",
+   "when": "2027",
+   "title": "Indonesia country-JV playbook",
+   "link": {
+    "kind": "event",
+    "ref": "ev7"
+   },
+   "status": "held",
+   "scenario": "sc1"
+  }
+ ],
+ "initiatives": [
+  {
+   "id": "in1",
+   "kind": "shape",
+   "title": "Graduate AI fellowship with three Vietnamese universities",
+   "why": "Attrition in Ho Chi Minh City hit 24% last year, mostly to regional rivals. A paid fellowship with a two-year track builds loyalty before competitors can bid.",
+   "targets": [
+    {
+     "ref": "evo1",
+     "control": "shape"
+    }
+   ],
+   "force": "Competition for young tech talent",
+   "pole": "Pressure eases",
+   "wind": {
+    "sc1": "helps",
+    "sc2": "helps",
+    "sc3": "helps",
+    "sc4": "helps"
+   },
+   "owner": "CHRO",
+   "cost": "$1–2M / yr",
+   "time": "12–18 months",
+   "earlySign": "85% of the first cohort still with us after 12 months",
+   "stopIf": "Fewer than 40 fellows accepted by Q3 2027",
+   "evidence": [
+    {
+     "source": "HR attrition review FY2026.pdf",
+     "cite": "engineering attrition in Ho Chi Minh City reached 24% last year"
+    }
+   ],
+   "status": null
+  },
+  {
+   "id": "in2",
+   "kind": "influence",
+   "title": "Run a customs single-window pilot with two freight partners",
+   "why": "Ratification slipped to Low after the Philippine Senate deferred its vote. A working pilot gives the industry coalition proof that the protocol cuts clearance times.",
+   "targets": [
+    {
+     "ref": "ev5",
+     "control": "influence"
+    }
+   ],
+   "force": "ASEAN trade and regulatory integration",
+   "pole": "Openness",
+   "wind": {
+    "sc1": "helps",
+    "sc2": "helps",
+    "sc3": "neutral",
+    "sc4": "neutral"
+   },
+   "owner": "COO",
+   "cost": "$400–600K",
+   "time": "6–9 months",
+   "earlySign": "Pilot cuts clearance time by 30% on two lanes",
+   "stopIf": "No partner signs by end of Q1 2027",
+   "evidence": [
+    {
+     "source": "Inquirer",
+     "cite": "Philippine Senate defers vote on the ASEAN customs protocol to the 2027 session."
+    }
+   ],
+   "status": null
+  },
+  {
+   "id": "in3",
+   "kind": "influence",
+   "title": "Co-fund in-country AI compute with a regional cloud provider",
+   "why": "Local GPU capacity lets customers run AI without sending data offshore, which speeds enterprise adoption and fits Vietnam's draft hosting rules.",
+   "targets": [
+    {
+     "ref": "ev6",
+     "control": "influence"
+    },
+    {
+     "ref": "evi4",
+     "control": "watch"
+    }
+   ],
+   "force": "Pace of enterprise AI adoption in SEA",
+   "pole": "Adoption accelerates",
+   "wind": {
+    "sc1": "helps",
+    "sc2": "helps",
+    "sc3": "helps",
+    "sc4": "hurts"
+   },
+   "owner": "CTO",
+   "cost": "$6–9M",
+   "time": "18–24 months",
+   "earlySign": "Three anchor customers sign capacity commitments",
+   "stopIf": "Vietnam's hosting decree is withdrawn",
+   "evidence": [
+    {
+     "source": "IDC",
+     "cite": "Q2 regional AI spend tracker revised up 34%; run-rate now $17.8B."
+    }
+   ],
+   "status": null
+  },
+  {
+   "id": "in4",
+   "kind": "research",
+   "title": "Map other suppliers for display panels and chips",
+   "why": "The Q3 briefing named these as our most concentrated supply risk, and the Entity List grew by 14 SEA firms. We need to know what switching would take before we have to.",
+   "question": "How many qualified non-China suppliers exist for our top 20 components, and how long would switching take?",
+   "informs": "Whether to arm the supplier hedge in 2027",
+   "targets": [
+    {
+     "ref": "ev4",
+     "control": "watch"
+    }
+   ],
+   "force": "US–China technology decoupling",
+   "pole": "Decoupling deepens",
+   "wind": {
+    "sc1": "neutral",
+    "sc2": "helps",
+    "sc3": "neutral",
+    "sc4": "helps"
+   },
+   "owner": "CPO",
+   "cost": "$150K",
+   "time": "3 months",
+   "earlySign": "Shortlist of qualified suppliers for 15 of 20 components",
+   "stopIf": "Done when the shortlist is delivered",
+   "evidence": [
+    {
+     "source": "Q3 FY2026 strategy briefing",
+     "cite": "display panels and chips are our most concentrated supply risk"
+    },
+    {
+     "source": "FT",
+     "cite": "Commerce Department adds SEA subsidiaries to export-control list."
+    }
+   ],
+   "status": null
+  },
+  {
+   "id": "in5",
+   "kind": "hedge",
+   "title": "Local-currency pricing pilot in Indonesia and Vietnam",
+   "why": "We can't move exchange rates, and 78% of surveyed customers name currency swings as their top concern. Pricing in local currency protects demand if volatility keeps rising.",
+   "targets": [
+    {
+     "ref": "evk1",
+     "title": "78% of surveyed SEA customers name currency swings their top operating concern",
+     "control": "watch"
+    }
+   ],
+   "force": "Volatility of SEA currencies",
+   "pole": "Higher volatility",
+   "wind": {
+    "sc1": "neutral",
+    "sc2": "helps",
+    "sc3": "helps",
+    "sc4": "helps"
+   },
+   "owner": "CFO",
+   "cost": "$200–300K",
+   "time": "6 months",
+   "earlySign": "Churn in pilot accounts falls below the regional average",
+   "stopIf": "FX hedging costs exceed 2% of pilot revenue",
+   "evidence": [
+    {
+     "source": "Internal SEA Customer Survey",
+     "cite": "78% of respondents rated currency volatility as their top operating concern"
+    }
+   ],
+   "status": null
+  }
+ ],
+ "moreInitiatives": [
+  {
+   "id": "in6",
+   "kind": "research",
+   "title": "Quarterly read-out on Vietnam's hosting decree",
+   "why": "The local-hosting rule moved to High. A short quarterly read-out tells us early whether to trigger the hosting hedge.",
+   "question": "Which platforms fall under the 1M-user threshold, and when does enforcement start?",
+   "informs": "When to trigger the Vietnam hosting hedge (h1)",
+   "targets": [
+    {
+     "ref": "evi4",
+     "control": "watch"
+    }
+   ],
+   "force": "ASEAN trade and regulatory integration",
+   "pole": "Fragmentation",
+   "wind": {
+    "sc1": "neutral",
+    "sc2": "helps",
+    "sc3": "helps",
+    "sc4": "helps"
+   },
+   "owner": "General Counsel",
+   "cost": "$40K / yr",
+   "time": "Ongoing, quarterly",
+   "earlySign": "First read-out lands before the consultation closes",
+   "stopIf": "The decree is withdrawn",
+   "evidence": [
+    {
+     "source": "VnExpress",
+     "cite": "Ministry of Information publishes Decree 53 amendments for public consultation."
+    }
+   ],
+   "status": null
+  }
+ ],
+ "revision": {
+  "since": "Aug 12",
+  "items": [
+   {
+    "kind": "Re-sequence",
+    "text": "Move the Singapore single HQ from 2028 to 2029, after the customs vote."
+   },
+   {
+    "kind": "New move",
+    "text": "Explore a sovereign-compute partnership in Vietnam, prompted by the two unfitted discoveries."
+   },
+   {
+    "kind": "Re-score",
+    "text": "Singapore-anchored expansion: in Pacific Connector, downgrade from robust to conditional."
+   }
+  ],
+  "status": "proposed"
+ }
+};
+</script>
+<script type="text/babel">
+// ─── MODEL — pure functions derived from data. Keep identical on the server if you compute any of these there.
+const stDelta = (t) => t.hist[t.hist.length - 1] - t.hist[0];
+function stModel(D) {
+  const M = {
+    delta: stDelta,
+    lvl: (n) => D.levels[n],
+    momentum(scId) {
+      const contrib = D.tracked.filter(t => t.supports.includes(scId)).map(t => ({ t, score: stDelta(t) * t.impact })).filter(c => c.score !== 0).sort((a, b) => Math.abs(b.score) - Math.abs(a.score));
+      const score = contrib.reduce((s, c) => s + c.score, 0);
+      const label = score >= 6 ? "Building" : score >= 2 ? "Edging up" : score <= -6 ? "Fading" : score <= -2 ? "Easing" : "Steady";
+      return { score, label, contrib };
+    },
+    levers(scId) {
+      const sup = D.tracked.filter(t => t.supports.includes(scId)), block = D.tracked.filter(t => !t.supports.includes(scId));
+      return { shape: sup.filter(t => t.lever === "shape"), influence: sup.filter(t => t.lever === "influence"), watch: sup.filter(t => t.lever === "watch"), block };
+    },
+    health(scId) {
+      const sup = D.tracked.filter(t => t.supports.includes(scId)), block = D.tracked.filter(t => !t.supports.includes(scId));
+      const gaining = sup.filter(t => stDelta(t) > 0), weakening = sup.filter(t => stDelta(t) < 0);
+      const blockersRising = block.filter(t => stDelta(t) > 0 && t.hist[t.hist.length - 1] < 4);
+      const m = M.momentum(scId).score;
+      const rivals = D.scenarios.filter(s => s.id !== scId && M.momentum(s.id).score >= 6);
+      let label = "On course", tone = "low";
+      if (m < 0 && rivals.length) { label = "Off course"; tone = "high"; }
+      else if (weakening.some(t => t.impact >= 4) || blockersRising.length) { label = "At risk"; tone = "mid"; }
+      else if (gaining.length <= weakening.length) { label = "Holding"; tone = "mid"; }
+      return { label, tone, gaining, weakening, blockersRising, rivals };
+    },
+  };
+  return M;
+}
+// lane for an approved initiative: hedge kind → hedges; helps in all four futures → no-regret; else shaping
+const stLane = (i) => i.kind === "hedge" ? "hedge" : Object.values(i.wind).every(w => w === "helps") ? "noregret" : "shaping";
+
+// ─── UI — final. Port as-is.
+const StCtx = React.createContext(null);
+const useSt = () => React.useContext(StCtx);
+const stMono = { fontFamily: "var(--font-mono)", fontSize: 10.5, letterSpacing: ".06em", textTransform: "uppercase", color: "#9CA3AF" };
+const stIcon = (d) => ({ size = 16 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
+const StIcons = {
+  File: stIcon(<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></>),
+  Sparkle: stIcon(<path d="M12 3l1.8 5.5L19 10l-5.2 1.5L12 17l-1.8-5.5L5 10l5.2-1.5L12 3z"></path>),
+  Check: stIcon(<polyline points="20 6 9 17 4 12"></polyline>),
+  X: stIcon(<><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></>),
+};
+const ST_KIND = {
+  shape: { label: "Shape", bg: "#ECFDF5", fg: "#065F46", sub: "Internal project. Makes the event happen." },
+  influence: { label: "Influence", bg: "#EFF6FF", fg: "#1D4ED8", sub: "Partnership or coalition. Makes it more likely." },
+  research: { label: "Research", bg: "#F5F3FF", fg: "#6D28D9", sub: "Study or pilot. Tells you sooner which way it goes." },
+  hedge: { label: "Hedge", bg: "#FFFBEB", fg: "#B45309", sub: "Fallback. Protects you if it goes the wrong way." },
+};
+const ST_CTRL = { shape: "You shape", influence: "You influence", watch: "Outside your control" };
+const stLaneName = { noregret: "No-regret", shaping: "Shaping", hedge: "Hedges" };
+const stUrg = { Urgent: "badge-high", High: "badge-mid", Medium: "badge-low" };
+
+function StActionCard({ a, onAct, compact }) {
+  const { D, scen, ev } = useSt();
+  const sc = a.scenario ? scen(a.scenario) : null;
+  const e = ev(a.evidence) || D.inbox.find(n => n.id === a.evidence);
+  const done = a.status !== "pending";
+  return (
+    <div style={{ border: "1px solid #E5E7EB", borderRadius: 10, padding: 14, background: done ? "#FAFAFA" : "#fff", display: "flex", flexDirection: "column", gap: 8, opacity: a.status === "dismissed" ? .6 : 1 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        <span className={"badge " + stUrg[a.urgency]} style={{ fontSize: 10 }}>{a.urgency}</span>
+        <span style={stMono}>{a.trigger}</span>
+        <span style={{ ...stMono, marginLeft: "auto" }}>For {a.audience}</span>
+      </div>
+      <div style={{ fontSize: 14, fontWeight: 600, color: "#1E1B2E", lineHeight: 1.35 }}>{a.title}</div>
+      {!compact && <div style={{ fontSize: 12.5, color: "#4B5563", lineHeight: 1.55 }}>{a.body}</div>}
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 11.5, color: "#6B7280" }}>
+        {sc && <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><span style={{ width: 6, height: 6, borderRadius: 999, background: sc.color }}></span>{sc.name}</span>}
+        {e && <span>· Evidence: {e.title}</span>}
+      </div>
+      {done ? (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12, color: "#6B7280" }}>
+          <span>{a.status === "accepted" ? "Accepted · added to route" : a.status === "deferred" ? "Deferred to next review" : "Dismissed"}</span>
+          <button className="btn btn-ghost btn-sm" onClick={() => onAct(a, "pending")}>Undo</button>
+        </div>
+      ) : (
+        <div style={{ display: "flex", gap: 6 }}>
+          <button className="btn btn-primary btn-sm" onClick={() => onAct(a, "accepted")}>Accept</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => onAct(a, "deferred")}>Defer</button>
+          <button className="btn btn-ghost btn-sm" style={{ border: "none" }} onClick={() => onAct(a, "dismissed")}>Dismiss</button>
+        </div>
+      )}
+    </div>);
+}
+
+function StBriefing({ onClose }) {
+  const { D, M, api, scen } = useSt();
+  const [aud, setAud] = React.useState("CEO");
+  const [sent, setSent] = React.useState(false);
+  const target = scen(D.target), h = M.health(D.target);
+  const movers = D.tracked.filter(t => t.change && M.delta(t) !== 0).sort((a, b) => Math.abs(M.delta(b) * b.impact) - Math.abs(M.delta(a) * a.impact));
+  const decisions = D.actions.filter(a => a.status === "pending" && (aud === "CSO" || a.audience === "CEO"));
+  const leader = [...D.scenarios].sort((a, b) => M.momentum(b.id).score - M.momentum(a.id).score)[0];
+  const unfitted = D.inbox.filter(n => !n.fits);
+  const H = ({ children }) => <div style={{ ...stMono, margin: "20px 0 8px", color: "#6B7280" }}>{children}</div>;
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", zIndex: 100, display: "flex", justifyContent: "center", padding: "32px 20px", overflowY: "auto" }}>
+      <div onClick={e => e.stopPropagation()} className="card slide-up" style={{ maxWidth: 720, width: "100%", padding: 0, alignSelf: "flex-start" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 20px", borderBottom: "1px solid #E5E7EB", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", border: "1px solid #E5E7EB", borderRadius: 8, overflow: "hidden" }}>
+            {["CEO", "CSO"].map(x => <button key={x} onClick={() => { setAud(x); setSent(false); }} style={{ border: "none", padding: "6px 12px", fontSize: 12.5, fontWeight: 500, background: aud === x ? "#1E1B2E" : "#fff", color: aud === x ? "#fff" : "#374151" }}>{x} brief</button>)}
+          </div>
+          <span style={{ fontSize: 12, color: "#9CA3AF" }}>Auto-sent Mondays 07:00 · and when a signpost fires</span>
+          <button className="btn btn-primary btn-sm" style={{ marginLeft: "auto" }} disabled={sent} onClick={async () => { await api.sendBriefing(aud); setSent(true); }}>{sent ? <><StIcons.Check size={12}></StIcons.Check> Sent</> : "Send now"}</button>
+          <button onClick={onClose} style={{ border: "none", background: "transparent", color: "#6B7280" }}><StIcons.X size={16}></StIcons.X></button>
+        </div>
+        <div style={{ padding: "24px 28px 28px" }}>
+          <div style={stMono}>{D.project.name} · {D.project.week}</div>
+          <h2 style={{ margin: "6px 0 8px", fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em", lineHeight: 1.25, textWrap: "pretty" }}>Route to {target.name} is {h.label.toLowerCase()}.</h2>
+          {(h.weakening[0] || h.blockersRising[0]) && <div style={{ fontSize: 13.5, color: "#374151", lineHeight: 1.6, marginBottom: 4 }}>
+            {h.weakening[0] && <div><b>Weakened:</b> {h.weakening[0].title}</div>}
+            {h.blockersRising[0] && <div><b>Gaining against you:</b> {h.blockersRising[0].title}</div>}
+          </div>}
+          <div style={{ fontSize: 13.5, color: "#4B5563", lineHeight: 1.6 }}>Evidence is building fastest toward {leader.name}. {decisions.length} decision{decisions.length === 1 ? "" : "s"} below.</div>
+          <H>Decisions needed</H>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {decisions.length ? decisions.map(a => (
+              <div key={a.id} style={{ display: "grid", gridTemplateColumns: "70px 1fr", gap: 10, fontSize: 13.5, lineHeight: 1.5 }}>
+                <span className={"badge " + stUrg[a.urgency]} style={{ fontSize: 10, alignSelf: "start", justifySelf: "start" }}>{a.urgency}</span>
+                <div><b>{a.title}.</b> <span style={{ color: "#4B5563" }}>{a.body}</span></div>
+              </div>)) : <div style={{ fontSize: 13, color: "#6B7280" }}>Nothing pending. All recommendations have been handled in Strategy.</div>}
+          </div>
+          <H>What moved</H>
+          {movers.slice(0, aud === "CEO" ? 3 : 6).map(t => (
+            <div key={t.evId} style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 10, padding: "8px 0", borderTop: "1px solid #F3F4F6", fontSize: 13 }}>
+              <div><div style={{ fontWeight: 500 }}>{t.title}</div><div style={{ color: "#6B7280", fontSize: 12, marginTop: 2 }}>{t.change.cite} <i>({t.change.source}, {t.change.date})</i></div></div>
+              <div style={{ fontFamily: "var(--font-mono)", fontSize: 11.5, color: "#374151", whiteSpace: "nowrap" }}>{M.lvl(t.hist[0])} → {M.lvl(t.hist[t.hist.length - 1])}</div>
+            </div>))}
+          <H>Scenario momentum</H>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>
+            {D.scenarios.map(s => { const m = M.momentum(s.id); return (
+              <div key={s.id} style={{ border: "1px solid " + (s.id === D.target ? s.color : "#E5E7EB"), borderRadius: 8, padding: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 600 }}><span style={{ width: 7, height: 7, borderRadius: 999, background: s.color }}></span>{s.name}</div>
+                <div style={{ fontSize: 12, color: "#6B7280", marginTop: 3 }}>{m.label}{s.id === D.target ? " · target" : ""}</div>
+              </div>); })}
+          </div>
+          {aud === "CSO" && <>
+            <H>Frame health</H>
+            <div style={{ fontSize: 13, color: "#374151", lineHeight: 1.55 }}>{unfitted.length} of the last {D.inbox.length} discoveries fit no existing force{unfitted[0] && unfitted[0].proposal ? `, pointing at "${unfitted[0].proposal.replace(/^New force:\s*/, "")}"` : ""}. Add the force and test it in the Matrix. If it proves high-impact and two-sided, re-axis.</div>
+            {D.revision.status === "proposed" && <>
+              <H>Pending revision to strategy</H>
+              {D.revision.items.map((r, i) => <div key={i} style={{ fontSize: 13, lineHeight: 1.55, marginBottom: 4 }}><b>{r.kind}:</b> {r.text}</div>)}
+            </>}
+          </>}
+          <div style={{ marginTop: 22, paddingTop: 12, borderTop: "1px solid #E5E7EB", fontSize: 11.5, color: "#9CA3AF", lineHeight: 1.5 }}>Momentum shows the relative evidence for each future. It is not a probability, and all four futures stay plausible. Every claim above cites the event or source behind it.</div>
+        </div>
+      </div>
+    </div>);
+}
+
+function StWind({ wind, target }) {
+  const { D } = useSt();
+  const sym = { helps: ["✓", "#047857", "#ECFDF5"], neutral: ["–", "#6B7280", "#F3F4F6"], hurts: ["✕", "#B91C1C", "#FEF2F2"] };
+  return (
+    <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+      {D.scenarios.map(s => { const w = sym[wind[s.id] || "neutral"]; return (
+        <span key={s.id} title={`${s.name}: ${wind[s.id] || "neutral"}`} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 7px 2px 5px", borderRadius: 999, background: w[2], border: s.id === target ? "1px solid " + s.color : "1px solid transparent", fontSize: 11, color: "#374151" }}>
+          <span style={{ width: 6, height: 6, borderRadius: 999, background: s.color }}></span>{s.name.split(" ")[0]}<b style={{ color: w[1], fontWeight: 700 }}>{w[0]}</b>
+        </span>); })}
+    </div>);
+}
+
+function StInitiativeCard({ i, target, onSet }) {
+  const { M, ev, targetTitle } = useSt();
+  const [open, setOpen] = React.useState(false);
+  const k = ST_KIND[i.kind], approved = i.status === "approved", hurtsTarget = i.wind[target.id] === "hurts";
+  const row = (label, val) => <div style={{ display: "grid", gridTemplateColumns: "92px minmax(0,1fr)", gap: 8, fontSize: 12, lineHeight: 1.45 }}><span style={{ color: "#9CA3AF" }}>{label}</span><span style={{ color: "#374151" }}>{val}</span></div>;
+  return (
+    <div style={{ border: "1px solid " + (approved ? "#A7F3D0" : "#E5E7EB"), background: "#fff", borderRadius: 12, padding: 14, display: "flex", flexDirection: "column", gap: 10, minWidth: 0, opacity: i.status === "dismissed" ? .6 : 1 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <span className="badge" style={{ background: k.bg, color: k.fg, fontSize: 10.5 }}>{k.label}</span>
+        <span style={{ fontSize: 11, color: "#6B7280" }}>{i.owner} · {i.cost} · {i.time}</span>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.35, textWrap: "pretty" }}>{i.title}</div>
+        <div style={{ fontSize: 12.5, color: "#4B5563", lineHeight: 1.5, textWrap: "pretty" }}>{i.why}</div>
+      </div>
+      {i.question && <div style={{ fontSize: 12.5, lineHeight: 1.5, background: "#FAFAF9", borderRadius: 8, padding: "8px 10px" }}><span style={{ ...stMono, fontSize: 9.5, display: "block", marginBottom: 2 }}>Question to answer</span>{i.question}</div>}
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <span style={{ ...stMono, fontSize: 9.5 }}>{i.kind === "research" || i.kind === "hedge" ? "Watches" : "Targets"} · {i.force} → {i.pole}</span>
+        {i.targets.map(t => { const e = ev(t.ref); return (
+          <div key={t.ref} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, alignItems: "baseline", fontSize: 12.5, lineHeight: 1.4 }}>
+            <span>{targetTitle(t)}</span>
+            <span style={{ fontSize: 11, color: "#6B7280", whiteSpace: "nowrap" }}>{ST_CTRL[t.control]}{e ? " · " + M.lvl(e.hist[e.hist.length - 1]) : ""}</span>
+          </div>); })}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+        <span style={{ ...stMono, fontSize: 9.5 }}>In all four futures</span>
+        <StWind wind={i.wind} target={target.id}></StWind>
+        {hurtsTarget && <span style={{ fontSize: 11.5, color: "#B91C1C" }}>Works against your target future.</span>}
+      </div>
+      {open && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, borderTop: "1px solid #F3F4F6", paddingTop: 10 }}>
+          {row("Working if", i.earlySign)}
+          {row("Stop if", i.stopIf)}
+          {i.informs && row("Informs", i.informs)}
+          {row("Evidence", <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>{i.evidence.map((e, n) => <span key={n}><i>"{e.cite}"</i> <span style={{ color: "#9CA3AF" }}>· {e.source}</span></span>)}</span>)}
+        </div>)}
+      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: "auto" }}>
+        {approved ? <>
+          <span style={{ fontSize: 12, fontWeight: 500, color: "#047857" }}>✓ On route · {stLaneName[stLane(i)]} · Now</span>
+          <button className="btn btn-ghost btn-sm" style={{ border: "none" }} onClick={() => onSet(null)}>Undo</button>
+        </> : i.status === "dismissed" ? <>
+          <span style={{ fontSize: 12, color: "#6B7280" }}>Dismissed</span>
+          <button className="btn btn-ghost btn-sm" style={{ border: "none" }} onClick={() => onSet(null)}>Restore</button>
+        </> : <>
+          <button className="btn btn-primary btn-sm" onClick={() => onSet("approved")}>Add to route</button>
+          <button className="btn btn-ghost btn-sm" style={{ border: "none" }} onClick={() => onSet("dismissed")}>Dismiss</button>
+        </>}
+        <button className="btn btn-ghost btn-sm" style={{ border: "none", marginLeft: "auto" }} onClick={() => setOpen(o => !o)}>{open ? "Less" : "Details"}</button>
+      </div>
+    </div>);
+}
+
+function StInitiatives({ target }) {
+  const { D, api } = useSt();
+  const [tab, setTab] = React.useState("all");
+  const [busy, setBusy] = React.useState(false);
+  const [exhausted, setExhausted] = React.useState(false);
+  const [showDismissed, setShowDismissed] = React.useState(false);
+  const rank = { helps: 0, neutral: 1, hurts: 2 };
+  const pool = [...D.initiatives].sort((a, b) => rank[a.wind[target.id] || "neutral"] - rank[b.wind[target.id] || "neutral"]);
+  const live = pool.filter(i => i.status !== "dismissed"), dismissed = pool.filter(i => i.status === "dismissed");
+  const shown = showDismissed ? pool : live;
+  const list = shown.filter(i => tab === "all" || i.kind === tab);
+  const suggest = async () => { setBusy(true); try { const n = await api.suggestInitiatives(target.id); if (!n) setExhausted(true); } finally { setBusy(false); } };
+  return (
+    <div className="card" style={{ padding: 20 }}>
+      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 14, fontWeight: 600, color: "#1E1B2E" }}>Initiatives toward {target.name}</div>
+          <div style={{ fontSize: 12.5, color: "#6B7280", marginTop: 2, maxWidth: 640, textWrap: "pretty" }}>Projects and research you can launch. Each one makes an event your target needs more likely, or prepares you for one you can't move.</div>
+        </div>
+        <button className="btn btn-ghost btn-sm" disabled={busy || exhausted} onClick={suggest}><StIcons.Sparkle size={12}></StIcons.Sparkle> {busy ? "Looking…" : exhausted ? "No more for now" : "Suggest more"}</button>
+      </div>
+      <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 12 }}>
+        {[["all", "All"], ...Object.entries(ST_KIND).map(([k, v]) => [k, v.label])].map(([k, l]) => { const n = shown.filter(i => k === "all" || i.kind === k).length, on = tab === k; return (
+          <button key={k} onClick={() => setTab(k)} title={k === "all" ? "" : ST_KIND[k].sub} style={{ border: "1px solid " + (on ? "#1E1B2E" : "#E5E7EB"), background: on ? "#1E1B2E" : "#fff", color: on ? "#fff" : "#374151", borderRadius: 999, padding: "4px 11px", fontSize: 12, fontWeight: 500 }}>{l} · {n}</button>); })}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,320px),1fr))", gap: 10 }}>
+        {list.map(i => <StInitiativeCard key={i.id} i={i} target={target} onSet={(v) => api.setInitiativeStatus(i.id, v)}></StInitiativeCard>)}
+        {busy && [0, 1].map(n => <div key={n} style={{ border: "1px dashed #E5E7EB", borderRadius: 12, minHeight: 180, background: "#FAFAF9" }}></div>)}
+      </div>
+      {!list.length && !busy && <div style={{ fontSize: 13, color: "#6B7280" }}>No {tab === "all" ? "" : ST_KIND[tab].label.toLowerCase() + " "}initiatives proposed.</div>}
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginTop: 12, alignItems: "baseline" }}>
+        <span style={{ fontSize: 12, color: "#9CA3AF", maxWidth: 640, textWrap: "pretty" }}>Milestones from initiatives on the route show up in Monitoring tagged Ours. They're counted separately from outside evidence, so the route never looks healthier just because you're busy.</span>
+        {dismissed.length > 0 && <button className="btn btn-ghost btn-sm" style={{ border: "none" }} onClick={() => setShowDismissed(v => !v)}>{showDismissed ? "Hide" : "Show"} {dismissed.length} dismissed</button>}
+      </div>
+    </div>);
+}
+
+function StrategyPage({ data, api, navigate }) {
+  const D = data, M = React.useMemo(() => stModel(D), [D]);
+  const scen = (id) => D.scenarios.find(s => s.id === id);
+  const ev = (id) => D.tracked.find(t => t.evId === id);
+  const targetTitle = (t) => { const e = ev(t.ref); return e ? e.title : t.title || t.ref; };
+  const ctx = { D, M, api, navigate, scen, ev, targetTitle };
+  const [briefing, setBriefing] = React.useState(false);
+  const [showDone, setShowDone] = React.useState(false);
+  const [drafting, setDrafting] = React.useState(false);
+  const [tab, setTab] = React.useState("decisions");
+  const target = scen(D.target), health = M.health(D.target), lev = M.levers(D.target);
+  const route = D.moves.filter(m => m.scenario === D.target);
+  const pending = D.actions.filter(a => a.status === "pending"), handled = D.actions.filter(a => a.status !== "pending");
+  const toneCol = { low: "#10B981", mid: "#F59E0B", high: "#EF4444" }[health.tone];
+  const card = { padding: 20 };
+  const H = (t, sub, right) => (
+    <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
+      <div><div style={{ fontSize: 14, fontWeight: 600, color: "#1E1B2E" }}>{t}</div>{sub && <div style={{ fontSize: 12.5, color: "#6B7280", marginTop: 2, maxWidth: 640 }}>{sub}</div>}</div>{right}
+    </div>);
+  const linkLabel = (l) => {
+    if (l.kind === "initiative") { const i = D.initiatives.find(x => x.id === l.ref); return { k: "Targets", v: i ? targetTitle(i.targets[0]) : l.ref }; }
+    if (l.kind === "event") { const e = ev(l.ref); return { k: "Event", v: e ? e.title : l.ref }; }
+    if (l.kind === "signpost") { const p = D.signposts.find(x => x.id === l.ref); return { k: "Trigger", v: p ? p.name : l.ref }; }
+    const o = D.options.find(x => x.id === l.ref); return { k: "Option", v: o ? o.name : l.ref };
+  };
+  const stStyle = { active: { bg: "#ECFDF5", fg: "#065F46" }, planned: { bg: "#F3F4F6", fg: "#374151" }, held: { bg: "#F9FAFB", fg: "#6B7280" }, armed: { bg: "#FFFBEB", fg: "#B45309" }, paused: { bg: "#EFF6FF", fg: "#1D4ED8" } };
+  const lanes = [
+    { id: "noregret", name: "No-regret", sub: "Do now. Pays off in all four futures." },
+    { id: "shaping", name: "Shaping", sub: "Make the events that lead to the target more likely." },
+    { id: "hedge", name: "Hedges", sub: "Held in reserve. Triggered if another future gains ground." },
+  ];
+  const whens = D.whens;
+  const onAct = async (a, st) => { await api.actOnAction(a.id, st); if (st === "accepted" && a.effect && a.effect.navigate) navigate(a.effect.navigate); };
+  const draft = async () => { setDrafting(true); try { await api.draftRoute(D.target); } finally { setDrafting(false); } };
+
+  const LeverCol = ({ title, sub, items, kind }) => (
+    <div style={{ border: "1px solid #E5E7EB", borderRadius: 12, padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+      <div><div style={{ fontSize: 13, fontWeight: 600 }}>{title} <span style={{ color: "#9CA3AF", fontWeight: 400 }}>{items.length}</span></div><div style={{ fontSize: 12, color: "#6B7280", marginTop: 2 }}>{sub}</div></div>
+      {items.map(t => {
+        const d = M.delta(t), last = t.hist[t.hist.length - 1], good = kind === "block" ? d < 0 : d > 0;
+        return (
+          <div key={t.evId} style={{ borderTop: "1px solid #F3F4F6", paddingTop: 8, display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, alignItems: "center" }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 500, lineHeight: 1.4 }}>{t.title}</div>
+              <div style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>{M.lvl(last)}{kind === "block" ? (t.lever === "influence" ? " · reduce" : " · hedge") : ""}</div>
+            </div>
+            <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, fontWeight: 600, color: d === 0 ? "#9CA3AF" : good ? "#047857" : "#B91C1C" }}>{d > 0 ? "↑" : d < 0 ? "↓" : "→"}</span>
+          </div>);
+      })}
+    </div>);
+
+  return (
+    <StCtx.Provider value={ctx}>
+    <div className="st-root" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div className="card" style={card}>
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Strategy</h2>
+            <div style={{ fontSize: 13, color: "#6B7280", marginTop: 2 }}>Steer toward the future you want, and be ready for the other three.</div>
+          </div>
+          <button className="btn btn-ghost btn-sm" onClick={() => setBriefing(true)}><StIcons.File size={12}></StIcons.File> Executive briefing</button>
+        </div>
+        <div style={{ ...stMono, margin: "18px 0 8px" }}>Target future</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 8 }}>
+          {D.scenarios.map(s => { const on = s.id === D.target, m = M.momentum(s.id); return (
+            <button key={s.id} onClick={() => api.setTarget(s.id)} style={{ textAlign: "left", borderRadius: 10, padding: "10px 12px", background: on ? "#fff" : "#FAFAFA", border: on ? "1.5px solid " + s.color : "1px solid #E5E7EB" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13.5, fontWeight: 600, color: "#1E1B2E" }}><span style={{ width: 8, height: 8, borderRadius: 999, background: s.color }}></span>{s.name}</div>
+              <div style={{ fontSize: 11.5, color: "#6B7280", marginTop: 3 }}>{s.tagline} · {m.label}</div>
+            </button>); })}
+        </div>
+        <div style={{ fontSize: 12, color: "#9CA3AF", marginTop: 8 }}>The target is your strategic choice, not a score on the scenario. All four futures stay on the board, and every move below is still tested against each one.</div>
+        <div style={{ marginTop: 16, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 12 }}>
+          <div style={{ borderLeft: "3px solid " + toneCol, paddingLeft: 12 }}>
+            <div style={stMono}>Route health</div>
+            <div style={{ fontSize: 20, fontWeight: 600, marginTop: 2 }}>{health.label}</div>
+          </div>
+          <div><div style={stMono}>Gaining</div><div style={{ fontSize: 12.5, color: "#374151", marginTop: 4, lineHeight: 1.45 }}>{health.gaining.map(t => t.title).join(" · ") || "None"}</div></div>
+          <div><div style={stMono}>Pulling you off course</div><div style={{ fontSize: 12.5, color: "#374151", marginTop: 4, lineHeight: 1.45 }}>{[...health.weakening, ...health.blockersRising].map(t => t.title).join(" · ") || "None"}</div></div>
+        </div>
+      </div>
+
+      <div role="tablist" style={{ display: "flex", gap: 4, borderBottom: "1px solid #E5E7EB", position: "sticky", top: 0, zIndex: 5, background: "#F5F5F5", paddingTop: 4 }}>
+        {[["decisions", "Decisions", pending.length + (D.revision.status === "proposed" ? 1 : 0), "Actions from Monitoring and proposed revisions"], ["plan", "Plan", route.length, "Levers, initiatives and route to the target"], ["wind", "Wind tunnel", D.options.length, "Options tested in all four futures"]].map(([id, label, n, sub]) => { const on = tab === id; return (
+          <button key={id} role="tab" aria-selected={on} title={sub} onClick={() => setTab(id)} style={{ display: "flex", alignItems: "center", gap: 6, border: "none", background: "transparent", padding: "10px 14px", marginBottom: -1, borderBottom: "2px solid " + (on ? "#F97316" : "transparent"), color: on ? "#1E1B2E" : "#6B7280", fontSize: 13.5, fontWeight: on ? 600 : 500 }}>
+            {label}{n > 0 && <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, padding: "1px 6px", borderRadius: 999, background: on ? "#FFF7ED" : "#EEEEEE", color: on ? "#C2410C" : "#6B7280" }}>{n}</span>}
+          </button>); })}
+      </div>
+
+      {tab === "decisions" && <>
+      <div className="card" style={card}>
+        {H("Recommended actions", `${pending.length} waiting · sent from Monitoring when the evidence crossed a threshold`,
+          handled.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => setShowDone(!showDone)}>{showDone ? "Hide" : "Show"} {handled.length} handled</button>)}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,300px),1fr))", gap: 10 }}>
+          {pending.map(a => <StActionCard key={a.id} a={a} onAct={onAct}></StActionCard>)}
+          {showDone && handled.map(a => <StActionCard key={a.id} a={a} onAct={onAct} compact></StActionCard>)}
+        </div>
+        {!pending.length && !showDone && <div style={{ fontSize: 13, color: "#6B7280" }}>Nothing waiting. New recommendations arrive after each daily scan.</div>}
+      </div>
+      {D.revision.status === "proposed" && (
+        <div className="card" style={{ ...card, border: "1px solid #FED7AA", background: "#FFFBF5" }}>
+          {H("Proposed strategy revision", `The evidence has moved since this strategy was set on ${D.revision.since}.`,
+            <div style={{ display: "flex", gap: 6 }}>
+              <button className="btn btn-primary btn-sm" onClick={() => api.setRevisionStatus("applied")}>Apply revision</button>
+              <button className="btn btn-ghost btn-sm" style={{ background: "#fff" }} onClick={() => navigate("/app/matrix?reaxis=1")}>Rebuild scenarios</button>
+              <button className="btn btn-ghost btn-sm" style={{ border: "none" }} onClick={() => api.setRevisionStatus("dismissed")}>Dismiss</button>
+            </div>)}
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {D.revision.items.map((r, i) => <div key={i} style={{ display: "grid", gridTemplateColumns: "96px 1fr", gap: 10, fontSize: 13, lineHeight: 1.5 }}><span style={{ ...stMono, color: "#C2410C", paddingTop: 2 }}>{r.kind}</span><span>{r.text}</span></div>)}
+          </div>
+          <div style={{ fontSize: 12, color: "#9A3412", marginTop: 10 }}>Rebuilding scenarios opens the re-axis review in the Matrix. Your current scenarios and route are saved as a snapshot.</div>
+        </div>)}
+
+      </>}
+
+      {tab === "plan" && <>
+      <div className="card" style={card}>
+        {H(`Levers toward ${target.name}`, "The events that lead to your target, grouped by what you can do about each one.")}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 12 }}>
+          <LeverCol title="Shape" sub="You can make these happen yourself." items={lev.shape} kind="sup"></LeverCol>
+          <LeverCol title="Influence" sub="Make these more likely with partners." items={lev.influence} kind="sup"></LeverCol>
+          <LeverCol title="Watch" sub="Outside your control. Research or hedge." items={lev.watch} kind="sup"></LeverCol>
+          <LeverCol title="Blockers" sub="These pull toward other futures. Reduce or hedge." items={lev.block} kind="block"></LeverCol>
+        </div>
+      </div>
+
+      <StInitiatives target={target}></StInitiatives>
+
+      <div className="card" style={card}>
+        {H(`Route to ${target.name}`, "Every move is tied to the event it pushes or the signpost that triggers it. Accepted actions update this map.")}
+        {route.length ? (
+          <div style={{ overflowX: "auto" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "170px repeat(4,minmax(170px,1fr))", minWidth: 860, border: "1px solid #E5E7EB", borderRadius: 12, overflow: "hidden" }}>
+              <div style={{ background: "#F9FAFB", borderBottom: "1px solid #E5E7EB" }}></div>
+              {whens.map(w => <div key={w} style={{ ...stMono, color: "#6B7280", padding: "10px 12px", background: "#F9FAFB", borderBottom: "1px solid #E5E7EB", borderLeft: "1px solid #F3F4F6" }}>{w}</div>)}
+              {lanes.map((ln, li) => <React.Fragment key={ln.id}>
+                <div style={{ padding: 12, borderTop: li ? "1px solid #F3F4F6" : "none" }}>
+                  <div style={{ fontSize: 13, fontWeight: 600 }}>{ln.name}</div>
+                  <div style={{ fontSize: 11.5, color: "#6B7280", marginTop: 2, lineHeight: 1.4 }}>{ln.sub}</div>
+                </div>
+                {whens.map(w => (
+                  <div key={w} style={{ padding: 8, borderTop: li ? "1px solid #F3F4F6" : "none", borderLeft: "1px solid #F3F4F6", display: "flex", flexDirection: "column", gap: 6 }}>
+                    {route.filter(m => m.lane === ln.id && m.when === w).map(m => { const l = linkLabel(m.link), c = stStyle[m.status]; return (
+                      <div key={m.id} style={{ border: "1px solid " + (m.status === "armed" ? "#FDE68A" : m.status === "paused" ? "#BFDBFE" : "#E5E7EB"), borderStyle: m.status === "held" ? "dashed" : "solid", borderRadius: 8, padding: "8px 10px", background: "#fff" }}>
+                        {m.initiativeId && <span style={{ ...stMono, fontSize: 9.5, color: "#C2410C", display: "block", marginBottom: 3 }}>Initiative</span>}
+                        <div style={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.35 }}>{m.title}</div>
+                        <div style={{ fontSize: 11, color: "#6B7280", marginTop: 4, lineHeight: 1.4 }}><span style={{ color: "#9CA3AF" }}>{m.push ? "Pushes" : l.k}:</span> {l.v}</div>
+                        <span className="badge" style={{ marginTop: 6, background: c.bg, color: c.fg, fontSize: 10 }}>{m.status}</span>
+                      </div>); })}
+                  </div>))}
+              </React.Fragment>)}
+            </div>
+          </div>
+        ) : (
+          <div style={{ border: "1px dashed #E5E7EB", borderRadius: 12, padding: 24, textAlign: "center" }}>
+            <div style={{ fontSize: 14, fontWeight: 600 }}>No route to {target.name} yet</div>
+            <div style={{ fontSize: 12.5, color: "#6B7280", margin: "4px auto 12px", maxWidth: 420 }}>AI drafts no-regret, shaping and hedge moves from this future's levers and signposts. You review the draft before anything is added.</div>
+            <button className="btn btn-primary btn-sm" disabled={drafting} onClick={draft}><StIcons.Sparkle size={12}></StIcons.Sparkle> {drafting ? "Drafting…" : "Draft route"}</button>
+          </div>)}
+      </div>
+      </>}
+
+      {tab === "wind" && (
+      <div className="card" style={card}>
+        {H("Wind tunnel", "How each option performs in all four futures. A route that only works in the target leaves you exposed.")}
+        <div style={{ overflowX: "auto" }}>
+          <div style={{ minWidth: 720, border: "1px solid #E5E7EB", borderRadius: 12, overflow: "hidden" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(240px,2fr) repeat(4,1fr) 130px", background: "#F9FAFB", borderBottom: "1px solid #E5E7EB", padding: "10px 14px", ...stMono, color: "#6B7280" }}>
+              <div>Option</div>
+              {D.scenarios.map(s => <div key={s.id} style={{ textAlign: "center", color: s.id === D.target ? s.color : undefined, fontWeight: s.id === D.target ? 600 : 500 }}>{s.name}</div>)}
+              <div style={{ textAlign: "center" }}>Verdict</div>
+            </div>
+            {D.options.map((st, i) => {
+              const n = st.robustIn.length, inT = st.robustIn.includes(D.target);
+              const verdict = n >= 3 ? ["Robust", "badge-low"] : inT ? ["Depends on target", "badge-mid"] : ["Hedge", "badge-mid"];
+              return (
+                <div key={st.id} style={{ display: "grid", gridTemplateColumns: "minmax(240px,2fr) repeat(4,1fr) 130px", padding: "12px 14px", alignItems: "center", borderTop: i ? "1px solid #F3F4F6" : "none" }}>
+                  <div><div style={{ fontSize: 13.5, fontWeight: 600 }}>{st.name}</div><div style={{ fontSize: 12, color: "#6B7280", marginTop: 2, lineHeight: 1.45 }}>{st.notes}</div></div>
+                  {D.scenarios.map(s => { const ok = st.robustIn.includes(s.id); return (
+                    <div key={s.id} style={{ display: "flex", justifyContent: "center", background: s.id === D.target ? "#FAFAFA" : "transparent", alignSelf: "stretch", alignItems: "center" }}>
+                      <span style={{ width: 22, height: 22, borderRadius: 999, background: ok ? "#ECFDF5" : "#FEF2F2", color: ok ? "#10B981" : "#EF4444", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 600 }}>{ok ? "✓" : "·"}</span>
+                    </div>); })}
+                  <div style={{ textAlign: "center" }}><span className={"badge " + verdict[1]} style={{ fontSize: 10 }}>{verdict[0]}</span></div>
+                </div>);
+            })}
+          </div>
+        </div>
+      </div>)}
+      {briefing && <StBriefing onClose={() => setBriefing(false)}></StBriefing>}
+    </div>
+    </StCtx.Provider>);
+}
+
+Object.assign(window, { StrategyPage, stModel, stLane, ST_KIND });
+
+
+// ─── HOST — in-memory stand-in for the backend. Claude Code: replace ONLY this block with a Supabase-backed api.
+const stSleep = (ms) => new Promise(r => setTimeout(r, ms));
+function App() {
+  const S = window.SEED;
+  const [target, setTarget] = React.useState(S.target);
+  const [actions, setActions] = React.useState(S.actions);
+  const [moves, setMoves] = React.useState(S.moves);
+  const [initiatives, setInitiatives] = React.useState(S.initiatives);
+  const [revision, setRevision] = React.useState(S.revision);
+  const [toast, setToast] = React.useState(null);
+  const say = (t) => { setToast(t); setTimeout(() => setToast(null), 2600); };
+  const api = {
+    // BACKEND: update strategy_settings.target_scenario_id for the project (one row per project).
+    setTarget: async (scId) => setTarget(scId),
+    // BACKEND: rpc act_on_action(p_action, p_status). Server sets action_cards.status and, when the card has effect_move_id,
+    // sets route_moves.status = effect_status on accept (saving prev_status) and restores prev_status when the card goes back to pending.
+    actOnAction: async (id, status) => {
+      const a = actions.find(x => x.id === id);
+      setActions(p => p.map(x => x.id === id ? { ...x, status } : x));
+      if (a.effect && a.effect.move) setMoves(p => p.map(m => {
+        if (m.id !== a.effect.move) return m;
+        if (status === "accepted") return { ...m, prevStatus: m.status, status: a.effect.status };
+        if (status === "pending" && m.prevStatus) { const { prevStatus, ...rest } = m; return { ...rest, status: prevStatus }; }
+        return m;
+      }));
+    },
+    // BACKEND: rpc set_initiative_status(p_initiative, p_status, p_scenario). 'approved' inserts a route_moves row
+    // (scenario = current target, lane = stLane rule, when = 'Now', status = 'active', initiative_id); null or 'dismissed' deletes it.
+    setInitiativeStatus: async (id, status) => {
+      const i = initiatives.find(x => x.id === id);
+      setInitiatives(p => p.map(x => x.id === id ? { ...x, status } : x));
+      setMoves(p => {
+        const rest = p.filter(m => m.initiativeId !== id);
+        return status === "approved" ? [...rest, { id: "r-" + id, scenario: target, lane: stLane(i), when: "Now", title: i.title, status: "active", initiativeId: id, link: { kind: "initiative", ref: id } }] : rest;
+      });
+    },
+    // BACKEND: Edge Function suggest-initiatives { project_id, scenario_id } → inserts new initiatives (status null) and returns how many.
+    suggestInitiatives: async (scId) => {
+      await stSleep(900);
+      const more = S.moreInitiatives.filter(i => !initiatives.some(x => x.id === i.id));
+      setInitiatives(p => [...p, ...more]);
+      return more.length;
+    },
+    // BACKEND: Edge Function draft-route { project_id, scenario_id } → inserts route_moves rows with status 'planned'/'held' and draft=true for review.
+    draftRoute: async (scId) => { await stSleep(900); say("BACKEND: draft-route would create draft moves for " + S.scenarios.find(s => s.id === scId).name); },
+    // BACKEND: update strategy_revisions.status ('applied' | 'dismissed'). 'applied' runs the revision items server-side.
+    setRevisionStatus: async (status) => setRevision(r => ({ ...r, status })),
+    // BACKEND: Edge Function send-briefing { project_id, audience } → renders the same content and emails it; logs to briefings_sent.
+    sendBriefing: async (aud) => { await stSleep(400); say(aud + " briefing sent"); },
+  };
+  const data = { ...S, target, actions, moves, initiatives, revision };
+  return (
+    <div style={{ maxWidth: 1240, margin: "0 auto", padding: "20px 20px 60px" }}>
+      <div style={{ fontSize: 12, color: "#7C2D12", background: "#FFF7ED", border: "1px solid #FED7AA", borderRadius: 10, padding: "9px 12px", marginBottom: 16, lineHeight: 1.5 }}>
+        <b>Reference build.</b> Mock data, all in memory. The UI above the HOST block is final; the backend replaces the <code>api</code> object only.
+      </div>
+      <StrategyPage data={data} api={api} navigate={(p) => say("Navigate to " + p)}></StrategyPage>
+      {toast && <div style={{ position: "fixed", bottom: 20, right: 20, background: "#1E1B2E", color: "#fff", fontSize: 13, padding: "10px 14px", borderRadius: 10, zIndex: 200 }}>{toast}</div>}
+    </div>);
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App></App>);
+</script>
+</body>
+</html>

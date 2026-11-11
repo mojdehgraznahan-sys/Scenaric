@@ -522,6 +522,45 @@ export interface Database {
         };
         Relationships: [];
       };
+      // Matrix v3 (0054_matrix_v3_strategic_choices.sql) — the project's strategic choices, the
+      // list the impact question is ticked against. Archived, never deleted: matrix_placements
+      // .choice_ids references these ids.
+      strategic_choices: {
+        Row: {
+          id: string;
+          project_id: string;
+          title: string;
+          detail: string | null;
+          position: number;
+          source: "ai" | "user";
+          archived_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          title: string;
+          detail?: string | null;
+          position?: number;
+          source?: "ai" | "user";
+          archived_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          project_id?: string;
+          title?: string;
+          detail?: string | null;
+          position?: number;
+          source?: "ai" | "user";
+          archived_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       // Matrix v2 (0039_matrix_v2_placements_and_headlines.sql) — the two-question placement
       // replacing drag-to-position. No surrogate id: primary key is (project_id, signal_id).
       matrix_placements: {
@@ -533,6 +572,10 @@ export interface Database {
           impact_answer: "no" | "somewhat" | "completely" | null;
           plausible: "both" | "a" | "b" | null;
           confirmed: boolean;
+          // Matrix v3 (0054): null = never answered with the "which choices would this change?"
+          // question (a star-rating or legacy-v2 placement); [] = answered, changes none.
+          choice_ids: string[] | null;
+          bet: number | null;
           assessed_event_ids: string[] | null;
           assessed_by: string | null;
           assessed_at: string | null;
@@ -546,6 +589,8 @@ export interface Database {
           impact_answer?: "no" | "somewhat" | "completely" | null;
           plausible?: "both" | "a" | "b" | null;
           confirmed?: boolean;
+          choice_ids?: string[] | null;
+          bet?: number | null;
           assessed_event_ids?: string[] | null;
           assessed_by?: string | null;
           assessed_at?: string | null;
@@ -559,6 +604,8 @@ export interface Database {
           impact_answer?: "no" | "somewhat" | "completely" | null;
           plausible?: "both" | "a" | "b" | null;
           confirmed?: boolean;
+          choice_ids?: string[] | null;
+          bet?: number | null;
           assessed_event_ids?: string[] | null;
           assessed_by?: string | null;
           assessed_at?: string | null;
@@ -2225,6 +2272,12 @@ export interface Database {
       // Matrix v2 (0040_matrix_v2_placement_and_axis_functions.sql).
       place_force: {
         Args: { p_project: string; p_signal: string; p_impact: string; p_plausible: string; p_event_ids: string[] };
+        Returns: Database["public"]["Tables"]["matrix_placements"]["Row"];
+      };
+      // Matrix v3 (0054_matrix_v3_strategic_choices.sql) — derives x/y/impact_answer/plausible
+      // from the two v3 answers server-side. place_force above stays callable for v2 rows.
+      place_force_v3: {
+        Args: { p_project: string; p_signal: string; p_choice_ids: string[]; p_bet: number; p_event_ids: string[] };
         Returns: Database["public"]["Tables"]["matrix_placements"]["Row"];
       };
       set_axes: {
