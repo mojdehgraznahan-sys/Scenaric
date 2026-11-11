@@ -13,7 +13,8 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { runStructured } from "@/lib/ai/client";
 import { PERSONA_DECISION_CLARIFIER } from "@/lib/ai/personas";
-import { decisionFraming } from "@/lib/onboarding/prompt-context";
+import { decisionFraming, bothEndings, theUnknowns } from "@/lib/onboarding/prompt-context";
+import type { OnboardingAnswers } from "@/lib/actions/projects";
 import type { Database } from "@/lib/supabase/types";
 
 type Client = SupabaseClient<Database>;
@@ -46,11 +47,20 @@ const ChoiceOutputSchema = z.object({
 const DRAFT_CHOICES_TASK_PROMPT = `${PERSONA_DECISION_CLARIFIER}
 
 Task: You help a leadership team that knows its question but not yet its
-decisions. From their focal question, company profile and horizon, list
-the ${CHOICE_COUNT} strategic choices this team will have to make to answer the
-question.
+decisions. They have already answered a framing interview about this
+project — the decision they are facing, what keeps them awake, what they
+would ask a truthful oracle, and how they think it could go best or
+worst. Read those answers and name the ${CHOICE_COUNT} strategic choices they will
+have to make to answer their question.
 
-Input: { focal_question, company, industry, horizon, decision_framing,
+Input: { focal_question, company, industry, horizon,
+         onboarding: {
+           keeps_awake,                        /* what keeps them awake about this */
+           decision_framing: { decision, owner, stakes },
+           the_unknowns: { o1, o2, o3 },       /* their own oracle questions */
+           both_endings: { good, bad, turns },  /* their best/worst case and turning points */
+           taken_as_given, genuinely_uncertain, dependencies
+         } /* any field may be null; a null block means they didn't answer it */,
          knowledge_base_insights: [{text, category}] }
 
 Hard requirements (an output that breaks any of these is rejected):
@@ -67,10 +77,15 @@ Hard requirements (an output that breaks any of these is rejected):
    enter (build/buy/partner), what to offer, who to serve, pace and size
    of commitment, operations/supply. Do not return six variations of one
    kind.
-6. Ground them in this team's own question and profile. Where a knowledge
-   base insight points at a real fork they face, prefer it over a generic
-   one. Never name a market, technology or competitor that appears
-   nowhere in the input.
+6. Ground them in what THIS team already told you. The onboarding answers
+   are the primary source: the decision they named, what keeps them awake,
+   the oracle questions they asked, the turning points between their best
+   and worst case. A choice that is the fork behind one of those answers
+   beats a generic industry choice every time. Use the knowledge base
+   insights as supporting evidence, not as the starting point.
+7. Never name a market, technology, competitor or number that appears
+   nowhere in the input. If the onboarding answers are thin, stay close to
+   the focal question rather than inventing specifics.
 
 Output schema:
 { choices: [{ title: string, detail: string }] }`;
@@ -142,38 +157,47 @@ export async function draftChoicesWith(supabase: Client, projectId: string): Pro
     .limit(INSIGHT_LIMIT);
   if (insightsError) throw insightsError;
 
-  const { data: answers, error: answersError } = await supabase
-    .from("onboarding_answers")
-    .select("company_name, decision_5to10yr, owner_and_deadline, if_wrong_breaks")
-    .eq("project_id", projectId)
-    .maybeSingle();
+  // Read as the same shape getOnboardingAnswers (actions/projects.ts) returns, mapped here
+  // rather than by calling it: that function builds its own RLS-scoped client, and this module
+  // is deliberately client-injected so the admin backfill can reuse it.
+  const { data: answerRow, error: answersError } = await supabase.from("onboarding_answers").select("*").eq("project_id", projectId).maybeSingle();
   if (answersError) throw answersError;
+  const answers: OnboardingAnswers | null = answerRow
+    ? {
+        companyName: answerRow.company_name,
+        awake: answerRow.keeps_awake,
+        decision: answerRow.decision_5to10yr,
+        owner: answerRow.owner_and_deadline,
+        stakes: answerRow.if_wrong_breaks,
+        o1: answerRow.oracle_q1,
+        o2: answerRow.oracle_q2,
+        o3: answerRow.oracle_q3,
+        good: answerRow.best_case_and_path,
+        bad: answerRow.worst_case_and_pivots,
+        turns: answerRow.turning_points,
+        given: answerRow.inevitable,
+        open: answerRow.genuinely_uncertain,
+        actors: answerRow.dependencies,
+      }
+    : null;
 
   const input = {
     focal_question: project.refined_focal_question ?? project.focal_question,
-    company: answers?.company_name ?? project.name,
+    company: answers?.companyName ?? project.name,
     industry: project.industry,
     horizon: project.horizon,
-    decision_framing: decisionFraming(
-      answers
-        ? {
-            companyName: answers.company_name,
-            awake: null,
-            decision: answers.decision_5to10yr,
-            owner: answers.owner_and_deadline,
-            stakes: answers.if_wrong_breaks,
-            o1: null,
-            o2: null,
-            o3: null,
-            good: null,
-            bad: null,
-            turns: null,
-            given: null,
-            open: null,
-            actors: null,
-          }
-        : null
-    ),
+    // The framing interview is where the choices actually come from — every block of it, not
+    // just the decision. prompt-context's helpers return null for a block the user skipped,
+    // so the prompt only ever sees what was really answered.
+    onboarding: {
+      keeps_awake: answers?.awake ?? null,
+      decision_framing: decisionFraming(answers),
+      the_unknowns: theUnknowns(answers),
+      both_endings: bothEndings(answers),
+      taken_as_given: answers?.given ?? null,
+      genuinely_uncertain: answers?.open ?? null,
+      dependencies: answers?.actors ?? null,
+    },
     knowledge_base_insights: insightRows.map((i) => ({ text: i.text, category: i.category })),
   };
 
