@@ -35,6 +35,9 @@
 import * as React from "react";
 import type { SteepCategory } from "@/lib/types";
 import { arePolesWeak, isPoleOk } from "@/lib/poles";
+// Matrix v3's answer -> position mapping. Kept in lib (not inline here) so it can be unit
+// tested against the same table place_force_v3 implements server-side — see that module.
+import { mxPlace2, mxBetFrom, mxPlausibleFromBet, mxImpactAnsFrom, mxCnt } from "@/lib/matrix-v3-mapping";
 
 export interface MxForce {
   id: string;
@@ -467,24 +470,6 @@ function MXPlot({ signals, placements, axes, selected, onSelect, horizon }: { si
 }
 
 // The two event questions that place a force.
-// Matrix v3 (design/matrix_v3_handoff/CLAUDE_CODE_MATRIX_V3_PROMPTS.md) — impact is now "which
-// of your strategic choices would this change?" and uncertainty a five-step bet between the two
-// poles' front pages. These helpers are the standalone's, verbatim, and are the client half of
-// the mapping place_force_v3 (0054_matrix_v3_strategic_choices.sql) computes server-side; the
-// two must agree exactly. mxPlace above stays for v2 rows and for other pages that import it.
-const MX_BET_X: Record<number, number> = { 1: 16, 2: 60, 3: 86, 4: 60, 5: 16 };
-const mxImpactY = (n: number | null): number | null => (n == null ? null : n === 0 ? 76 : n === 1 ? 40 : n === 2 ? 30 : n === 3 ? 20 : 12);
-function mxPlace2(n: number, bet: number): { x: number; y: number } {
-  return { y: mxImpactY(n)!, x: MX_BET_X[bet] };
-}
-// A legacy v2 placement has no bet of its own — its `plausible` answer says the same thing at
-// lower resolution, so Question 2 opens pre-filled from it rather than blank.
-const mxBetFrom = (p?: MxPlacement | null): number | null =>
-  p ? p.bet || (p.plausible === "a" ? 1 : p.plausible === "b" ? 5 : p.plausible === "both" ? 3 : null) : null;
-const mxPlausibleFromBet = (b: number): "a" | "b" | "both" => (b === 1 ? "a" : b === 5 ? "b" : "both");
-const mxImpactAnsFrom = (n: number): "no" | "somewhat" | "completely" => (n === 0 ? "no" : n <= 2 ? "somewhat" : "completely");
-const mxCnt = (n: number): string => (n === 1 ? "1 of your choices" : n + " of your choices");
-
 function MXAssess({
   sig,
   events,
@@ -1236,4 +1221,5 @@ export function MatrixV2({ signals, events, placements, axes, headlines, choices
   );
 }
 
-export { mxPlace, mxPlace2, mxQuad };
+export { mxPlace, mxQuad };
+export { mxPlace2 } from "@/lib/matrix-v3-mapping";
