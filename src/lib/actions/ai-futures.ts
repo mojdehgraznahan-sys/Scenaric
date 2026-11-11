@@ -16,6 +16,7 @@ import { runStructured } from "@/lib/ai/client";
 import { PERSONA_SCENARIO_STORYTELLER } from "@/lib/ai/personas";
 import { createClient } from "@/lib/supabase/server";
 import { chainSize, spread, yearOptions, MAX_PER_YEAR } from "@/lib/scenarios/backcast";
+import { listChoicesByExposure } from "./choices";
 import type { Database } from "@/lib/supabase/types";
 
 type ScenarioRow = Database["public"]["Tables"]["scenarios"]["Row"];
@@ -23,6 +24,11 @@ type ScenarioRow = Database["public"]["Tables"]["scenarios"]["Row"];
 interface ScenarioContext {
   scenario: ScenarioRow;
   project: { name: string; focalQuestion: string; horizon: string };
+  // Matrix v3 (design/matrix_v3_handoff, Prompt 6): the project's strategic choices, most
+  // exposed first, so a future is written against the decisions it actually touches rather
+  // than in the abstract. Empty for a project that predates the Matrix v3 build or hasn't
+  // placed any force yet — every prompt below treats it as optional context, never required.
+  choices: { title: string; detail: string | null; forces: number }[];
   xLabel: string;
   yLabel: string;
   xPole: string;
@@ -48,6 +54,12 @@ async function loadScenarioContext(scenarioId: string): Promise<ScenarioContext>
     .eq("id", scenario.project_id)
     .single();
   if (projectError) throw projectError;
+
+  const choices = (await listChoicesByExposure(scenario.project_id)).map(({ choice, forceCount }) => ({
+    title: choice.title,
+    detail: choice.detail,
+    forces: forceCount,
+  }));
 
   let xLabel = "";
   let yLabel = "";
@@ -87,6 +99,7 @@ async function loadScenarioContext(scenarioId: string): Promise<ScenarioContext>
   return {
     scenario,
     project: { name: project.name, focalQuestion: project.refined_focal_question ?? project.focal_question, horizon: project.horizon },
+    choices,
     xLabel,
     yLabel,
     xPole,
@@ -110,7 +123,9 @@ sees before opening its full narrative.
 
 Input: { focal_question: string, company: string, target_year: number,
   scenario: { name: string, tagline: string, x_label: string, x_pole: string,
-              y_label: string, y_pole: string } }
+              y_label: string, y_pole: string },
+  strategic_choices: [{ title, detail, forces }] /* the choices at stake for this team, most
+    exposed first; "forces" is how many driving forces would change that choice. May be empty. */ }
 
 Rules:
 - Write from inside target_year, present tense, plain concrete language, no hype — never
@@ -121,7 +136,9 @@ Rules:
 - story: 3-4 sentences, starting with "It is {Y}."
 - day: one sentence — a concrete moment in someone's working day that makes this scenario
   tangible.
-- us: one sentence — where company stands in this future.
+- us: one sentence — where company stands in this future. When strategic_choices is non-empty,
+  write it about the first one: which way that choice goes in this world. Never name a choice
+  that isn't in the list.
 
 Output schema: { headline: string, story: string, day: string, us: string }`;
 
@@ -139,7 +156,9 @@ happened, and what decides who wins.
 
 Input: { focal_question: string, company: string, target_year: number,
   scenario: { name: string, tagline: string, x_label: string, x_pole: string,
-              y_label: string, y_pole: string }, postcard_headline: string }
+              y_label: string, y_pole: string }, postcard_headline: string,
+  strategic_choices: [{ title, detail, forces }] /* the choices at stake for this team, most
+    exposed first; "forces" is how many driving forces would change that choice. May be empty. */ }
 
 Rules:
 - Write from inside target_year: past tense for how we got here, present tense for now. Plain
@@ -153,6 +172,9 @@ Rules:
   sentence], ["Regulators", one sentence].
 - us_up: exactly 2 short opportunities for company in this future.
 - us_down: exactly 2 short threats for company in this future.
+- When strategic_choices is non-empty, us_up and us_down together must say how the top 3
+  choices play out in this world — name the choice and say which way it goes here. Never
+  invent a choice that isn't in the list; if there are fewer than 3, cover what's there.
 
 Output schema: { story: string[3], life: [string,string][3], us_up: string[2], us_down: string[2] }`;
 
@@ -181,6 +203,7 @@ async function callNarrativeAi(ctx: ScenarioContext, targetYear: number, postcar
       target_year: targetYear,
       scenario: { name: ctx.scenario.name, tagline: ctx.scenario.tagline, x_label: ctx.xLabel, x_pole: ctx.xPole, y_label: ctx.yLabel, y_pole: ctx.yPole },
       postcard_headline: postcardHeadline,
+      strategic_choices: ctx.choices,
     },
     schema: NarrativeSchema,
     effort: "high",
@@ -264,6 +287,7 @@ export async function generatePostcard(scenarioId: string, targetYear: number): 
       company: ctx.project.name,
       target_year: targetYear,
       scenario: { name: ctx.scenario.name, tagline: ctx.scenario.tagline, x_label: ctx.xLabel, x_pole: ctx.xPole, y_label: ctx.yLabel, y_pole: ctx.yPole },
+      strategic_choices: ctx.choices,
     },
     schema: PostcardSchema,
     effort: "medium",
@@ -357,7 +381,9 @@ autos, pharma, payments, cloud, mining, energy, and the like) where a similar sh
 happened, and use them to make each step plausible and concrete.
 
 Input: { focal_question: string, start_year: number, target_year: number, event_count: number,
-  scenario: { name: string, end_state_story: string } }
+  scenario: { name: string, end_state_story: string },
+  strategic_choices: [{ title, detail, forces }] /* the choices at stake for this team, most
+    exposed first; "forces" is how many driving forces would change that choice. May be empty. */ }
 
 Rules:
 - Produce exactly event_count events.
@@ -371,6 +397,8 @@ Rules:
 - forces: 1-2 short driving-force labels per event.
 - influence: can a mid-size company realistically move this event? "high"|"some"|"none".
 - Never invent a named entity, statistic, or date not implied by scenario.end_state_story.
+- When strategic_choices is non-empty, prefer events that would force one of those choices —
+  a chain this team can act on beats a chain that merely happens to them.
 
 Output schema: { events: [{ year: number, title: string, why: string, analog: string,
   forces: string[1-2], indicator: string, threshold: string, influence: "high"|"some"|"none" }] }
@@ -449,6 +477,7 @@ export async function generateChain(scenarioId: string, targetYear: number): Pro
       target_year: targetYear,
       event_count: eventCount,
       scenario: { name: ctx.scenario.name, end_state_story: postcard?.story ?? ctx.scenario.summary ?? "" },
+      strategic_choices: ctx.choices,
     },
     schema: ChainSchema,
     effort: "high",

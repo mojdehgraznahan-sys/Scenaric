@@ -9,36 +9,12 @@
 // active list. Readers that need the removed ones — MXStakes greys them out as "(removed)" —
 // ask for them explicitly with includeArchived.
 import { createClient } from "@/lib/supabase/server";
+import { listChoicesWith, type StrategicChoice } from "@/lib/choices/draft-core";
 
-export interface StrategicChoice {
-  id: string;
-  title: string;
-  detail: string | null;
-  position: number;
-  source: "ai" | "user";
-  archived: boolean;
-}
+export type { StrategicChoice };
 
 export async function listStrategicChoices(projectId: string, opts?: { includeArchived?: boolean }): Promise<StrategicChoice[]> {
-  const supabase = createClient();
-
-  let query = supabase
-    .from("strategic_choices")
-    .select("id, title, detail, position, source, archived_at")
-    .eq("project_id", projectId);
-  if (!opts?.includeArchived) query = query.is("archived_at", null);
-
-  const { data, error } = await query.order("position", { ascending: true });
-  if (error) throw error;
-
-  return data.map((c) => ({
-    id: c.id,
-    title: c.title,
-    detail: c.detail,
-    position: c.position,
-    source: c.source,
-    archived: c.archived_at !== null,
-  }));
+  return listChoicesWith(createClient(), projectId, opts?.includeArchived ?? false);
 }
 
 /**
@@ -111,4 +87,28 @@ export async function setStrategicChoices(
   }
 
   return listStrategicChoices(projectId);
+}
+
+/**
+ * The project's active choices ordered by exposure — how many confirmed placements say the
+ * choice would change — most exposed first. Same ordering MXStakes shows, reused by the AI
+ * prompts that ground a scenario in "which of our decisions this world actually touches".
+ */
+export async function listChoicesByExposure(projectId: string): Promise<{ choice: StrategicChoice; forceCount: number }[]> {
+  const supabase = createClient();
+
+  const [choices, placementsRes] = await Promise.all([
+    listStrategicChoices(projectId),
+    supabase.from("matrix_placements").select("choice_ids").eq("project_id", projectId).eq("confirmed", true),
+  ]);
+  if (placementsRes.error) throw placementsRes.error;
+
+  const counts = new Map<string, number>();
+  for (const p of placementsRes.data) {
+    for (const id of p.choice_ids ?? []) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+
+  return choices
+    .map((choice) => ({ choice, forceCount: counts.get(choice.id) ?? 0 }))
+    .sort((a, b) => b.forceCount - a.forceCount || a.choice.position - b.choice.position);
 }

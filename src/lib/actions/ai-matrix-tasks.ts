@@ -10,6 +10,7 @@ import { z } from "zod";
 import { runStructured } from "@/lib/ai/client";
 import { PERSONA_UNCERTAINTY_CARTOGRAPHER } from "@/lib/ai/personas";
 import { createClient } from "@/lib/supabase/server";
+import { listStrategicChoices } from "./choices";
 import type { MatrixBucket } from "@/lib/matrix-mapping";
 
 const STEEP_CATEGORIES = ["Social", "Technology", "Economic", "Ecological", "Political"] as const;
@@ -197,8 +198,11 @@ different from the current pick, that might be more decision-relevant to the foc
 
 Input: { focal_question: string, current_pair_titles: string[],
   candidates: [{ signal_id: string, title: string, body: string, category: string,
-    impact: number, uncertainty: "High" }] /* every candidate is ALREADY critical_uncertainty-
-    bucketed — never propose anything outside this list */ }
+    impact: number, uncertainty: "High",
+    changes_choices: string[] /* the team's own strategic choices this force would change,
+      from the Matrix. Empty when the force hasn't been placed with that question yet. */ }]
+    /* every candidate is ALREADY critical_uncertainty-bucketed — never propose anything
+       outside this list */ }
 
 Rules:
 - pair.signal_a_id/signal_b_id MUST be two DIFFERENT real signal_ids copied verbatim from
@@ -207,6 +211,11 @@ Rules:
   than the current pick for THIS focal question — not a generic "these are also important."
   Refer to signals by their title only in rationale — signal_id is only ever for the pair
   fields above, never mentioned in the prose itself.
+- Tie-break on decision coverage: when two pairings look equally strong, prefer the one whose
+  two forces' changes_choices overlap LEAST. Two forces that would change the same choices
+  cover less of the team's decision space than two that change different ones. Ignore this
+  rule for a candidate whose changes_choices is empty — absence of an answer is not evidence
+  of no overlap.
 - If fewer than 2 usable alternates exist, or none form a genuinely better pairing, return
   sufficient_evidence:false, pair:null, rationale:null, and a gap explaining why.
 - This is a suggestion only — never imply it has been applied.
@@ -249,6 +258,20 @@ export async function suggestAlternateAxisPair(projectId: string, excludeSignalI
     );
   if (signalsError) throw signalsError;
 
+  // Matrix v3 (design/matrix_v3_handoff, Prompt 6): which of the team's strategic choices each
+  // candidate would change, so the model can break a tie toward the pair that covers more of
+  // the decision space. Resolved to titles here — a prompt never sees a raw id it could echo
+  // back into prose.
+  const [choices, choicePlacements] = await Promise.all([
+    listStrategicChoices(projectId),
+    supabase.from("matrix_placements").select("signal_id, choice_ids").eq("project_id", projectId).eq("confirmed", true),
+  ]);
+  if (choicePlacements.error) throw choicePlacements.error;
+  const choiceTitleById = new Map(choices.map((c) => [c.id, c.title]));
+  const choicesBySignal = new Map(
+    choicePlacements.data.map((p) => [p.signal_id, (p.choice_ids ?? []).map((id) => choiceTitleById.get(id)).filter((t): t is string => !!t)])
+  );
+
   type CandidateRow = { id: string; title: string; body: string; category: string; impact: number; uncertainty: string };
   const criticalUncertaintySignals = signals as CandidateRow[];
   const candidates = criticalUncertaintySignals.filter((s) => !excludeSignalIds.includes(s.id));
@@ -271,7 +294,15 @@ export async function suggestAlternateAxisPair(projectId: string, excludeSignalI
     input: {
       focal_question: project.refined_focal_question ?? project.focal_question,
       current_pair_titles: excludedTitles,
-      candidates: candidates.map((c) => ({ signal_id: c.id, title: c.title, body: c.body, category: c.category, impact: c.impact, uncertainty: c.uncertainty })),
+      candidates: candidates.map((c) => ({
+        signal_id: c.id,
+        title: c.title,
+        body: c.body,
+        category: c.category,
+        impact: c.impact,
+        uncertainty: c.uncertainty,
+        changes_choices: choicesBySignal.get(c.id) ?? [],
+      })),
     },
     schema: AlternateAxisPairSchema,
     effort: "medium",
