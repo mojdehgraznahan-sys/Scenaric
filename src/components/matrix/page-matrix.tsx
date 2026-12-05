@@ -29,7 +29,8 @@ import { checkAxisIndependence, type IndependenceResult } from "@/lib/actions/ai
 import { AXES_LOCKED } from "@/lib/matrix-mapping";
 import { eventCategory } from "@/components/signals/pole";
 import { draftStrategicChoices } from "@/lib/actions/ai-choices";
-import { MatrixV2, type MxForce, type MxEvent, type MxPlacement, type MxApi, type MxChoice } from "./MatrixV2";
+import { isForceCheckStale } from "@/lib/force-shape";
+import { MatrixV2, type MxForce, type MxEvent, type MxPlacement, type MxApi, type MxChoice, type MxForceCheck } from "./MatrixV2";
 import { BuildScenariosModal, ReAxisModal } from "./modals";
 import { ScenarioContextHeader } from "../storyline/scenario-context-header";
 
@@ -77,6 +78,48 @@ export function PageMatrix({ navigate }: { navigate: Navigate }) {
     [store.strategicChoices]
   );
 
+  // The force-qualification gate. A verdict is only shown while it still describes the force's
+  // CURRENT wording — editing a force re-opens its own question, and showing the old verdict in
+  // the gap between the edit and the re-check would be stating something already false.
+  const forceChecks: Record<string, MxForceCheck> = React.useMemo(() => {
+    const byId = new Map(signals.map((f) => [f.id, f]));
+    const out: Record<string, MxForceCheck> = {};
+    for (const [signalId, check] of Object.entries(store.forceChecks)) {
+      const force = byId.get(signalId);
+      if (!force || isForceCheckStale(check, force.title, force.poles[0] ?? "", force.poles[1] ?? "")) continue;
+      out[signalId] = {
+        verdict: check.verdict,
+        source: check.source,
+        reason: check.reason,
+        proposed: check.proposed,
+        evidenceFor: check.evidenceFor,
+        dismissed: check.dismissed,
+      };
+    }
+    return out;
+  }, [store.forceChecks, signals]);
+
+  // Qualify lazily, one force at a time, as each is selected: the gate matters at the moment
+  // the user is asked to rank something, and running it over the whole queue up front would
+  // spend a model call on forces nobody opens. qualifyForce is a cache hit unless the wording
+  // changed, so a repeat selection costs one round trip and no tokens.
+  const [selectedForceId, setSelectedForceId] = React.useState<string | null>(focusId ?? null);
+  const qualifyingRef = React.useRef<Set<string>>(new Set());
+  React.useEffect(() => {
+    const projectId = store.activeProjectId;
+    if (!projectId || !selectedForceId || store.matrixPlacementsLoading) return;
+    const force = signals.find((f) => f.id === selectedForceId);
+    if (!force) return;
+    // Already answered for this exact wording, or already in flight.
+    if (forceChecks[selectedForceId] || qualifyingRef.current.has(selectedForceId)) return;
+    qualifyingRef.current.add(selectedForceId);
+    store
+      .qualifyForce(projectId, selectedForceId)
+      .catch((err) => console.error("[matrix] force qualification failed", err))
+      .finally(() => qualifyingRef.current.delete(selectedForceId));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store.activeProjectId, selectedForceId, store.matrixPlacementsLoading, forceChecks, signals]);
+
   // Matrix v3 (Prompt 3): the first time this page opens for a project with no choices, draft
   // them. draftStrategicChoices is itself a no-op when the project already has active rows, and
   // 0054's partial unique index makes a concurrent second draft fail rather than duplicate — so
@@ -114,6 +157,18 @@ export function PageMatrix({ navigate }: { navigate: Navigate }) {
         if (!p.impactAns || !p.plausible) return;
         await store.setMatrixPlacement(store.activeProjectId, sigId, p.impactAns, p.plausible, assessedEventIds ?? []);
       },
+      // Applying a reframe is an ordinary signal edit — the gate never writes it itself. The
+      // edit makes the old verdict stale, so the effect above re-runs the check against the new
+      // wording and the banner clears itself if it now passes.
+      applyForceReframe: async (sigId, wording) => {
+        if (!store.activeProjectId) return;
+        await store.updateSignal({ id: sigId, title: wording.title, poleA: wording.poleA, poleB: wording.poleB });
+        await store.qualifyForce(store.activeProjectId, sigId);
+      },
+      dismissForceCheck: async (sigId) => {
+        if (!store.activeProjectId) return;
+        await store.dismissForceCheck(store.activeProjectId, sigId);
+      },
       setChoices: async (list) => {
         if (!store.activeProjectId) return;
         await store.setStrategicChoices(
@@ -144,7 +199,7 @@ export function PageMatrix({ navigate }: { navigate: Navigate }) {
       },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `store` itself isn't reference-stable across renders; the specific fields used are already listed
-    [store.activeProjectId, store.setMatrixPlacement, store.setMatrixPlacementV3, store.setStrategicChoices, store.strategicChoices, store.setMatrixAxes, store.setMatrixHeadline, store.updateSignal]
+    [store.activeProjectId, store.setMatrixPlacement, store.setMatrixPlacementV3, store.setStrategicChoices, store.strategicChoices, store.setMatrixAxes, store.setMatrixHeadline, store.updateSignal, store.qualifyForce, store.dismissForceCheck]
   );
 
   // Keep the legacy field in sync so the existing Build/Re-axis modals (which read
@@ -206,6 +261,8 @@ export function PageMatrix({ navigate }: { navigate: Navigate }) {
           placements={placements}
           choices={choices}
           choicesLoading={draftingChoices}
+          forceChecks={forceChecks}
+          onSelectForce={setSelectedForceId}
           axes={displayedAxes}
           headlines={store.axisHeadlines}
           focal={effectiveFocal}

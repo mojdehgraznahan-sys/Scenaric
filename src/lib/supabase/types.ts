@@ -522,6 +522,59 @@ export interface Database {
         };
         Relationships: [];
       };
+      // Matrix force-qualification gate (0055_force_checks.sql) — one cached verdict per force
+      // on whether it's shaped like a driving force at all. PK is (project_id, signal_id).
+      force_checks: {
+        Row: {
+          project_id: string;
+          signal_id: string;
+          verdict: "force" | "event" | "ambiguous";
+          source: "rules" | "ai";
+          reason: string;
+          proposed_title: string | null;
+          proposed_pole_a: string | null;
+          proposed_pole_b: string | null;
+          evidence_for: string | null;
+          checked_title: string;
+          checked_pole_a: string;
+          checked_pole_b: string;
+          dismissed_at: string | null;
+          checked_at: string;
+        };
+        Insert: {
+          project_id: string;
+          signal_id: string;
+          verdict: "force" | "event" | "ambiguous";
+          source: "rules" | "ai";
+          reason: string;
+          proposed_title?: string | null;
+          proposed_pole_a?: string | null;
+          proposed_pole_b?: string | null;
+          evidence_for?: string | null;
+          checked_title: string;
+          checked_pole_a?: string;
+          checked_pole_b?: string;
+          dismissed_at?: string | null;
+          checked_at?: string;
+        };
+        Update: {
+          project_id?: string;
+          signal_id?: string;
+          verdict?: "force" | "event" | "ambiguous";
+          source?: "rules" | "ai";
+          reason?: string;
+          proposed_title?: string | null;
+          proposed_pole_a?: string | null;
+          proposed_pole_b?: string | null;
+          evidence_for?: string | null;
+          checked_title?: string;
+          checked_pole_a?: string;
+          checked_pole_b?: string;
+          dismissed_at?: string | null;
+          checked_at?: string;
+        };
+        Relationships: [];
+      };
       // Matrix v3 (0054_matrix_v3_strategic_choices.sql) — the project's strategic choices, the
       // list the impact question is ticked against. Archived, never deleted: matrix_placements
       // .choice_ids references these ids.

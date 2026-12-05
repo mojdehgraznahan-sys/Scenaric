@@ -11,6 +11,7 @@ import "server-only";
 import { runStructured } from "@/lib/ai/client";
 import { z } from "zod";
 import { arePolesWeak } from "@/lib/poles";
+import { forceShapeProblem } from "@/lib/force-shape";
 import { PERSONA_MACRO_SCOUT } from "@/lib/ai/personas";
 import type { SteepCategory } from "./signals";
 
@@ -39,14 +40,11 @@ export const FORCE_FRAMING_RULES = `- \`title\`: a neutral noun phrase naming wh
   statute) is evidence FOR a force, never a force on its own — fold it into the broader forward
   uncertainty it bears on rather than naming it as the title.`;
 
-const DIRECTION_WORDS = ["accelerates", "deepens", "surges", "stalls", "shifts", "dominates", "doubles"];
-
+// Behaviour unchanged; the direction-verb / year / weak-pole predicates moved to
+// lib/force-shape.ts so the Matrix's qualification gate can reuse the same definitions and so
+// they can be unit tested — this module imports "server-only", which vitest can't load.
 export function isValidForceTitle(title: string, poleA: string, poleB: string): boolean {
-  const lower = title.toLowerCase();
-  if (DIRECTION_WORDS.some((w) => lower.includes(w))) return false;
-  if (/\b(19|20)\d{2}\b/.test(title)) return false;
-  if (arePolesWeak(title, [poleA, poleB])) return false;
-  return true;
+  return forceShapeProblem(title, poleA, poleB) === null;
 }
 
 // Catches near-verbatim copying the direction-verb/year check can't — a title or body that

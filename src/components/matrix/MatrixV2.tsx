@@ -85,6 +85,19 @@ export interface MxPlacement {
   bet?: number | null;
 }
 
+// The Matrix's force-qualification gate: the cached verdict on whether this force is shaped
+// like a driving force at all. Mirrors lib/force-shape.ts's ForceCheck, minus the staleness
+// fields the host resolves before passing it down — by the time it reaches this component it is
+// either current or absent.
+export interface MxForceCheck {
+  verdict: "force" | "event" | "ambiguous";
+  source: "rules" | "ai";
+  reason: string;
+  proposed: { title: string; poleA: string; poleB: string } | null;
+  evidenceFor: string | null;
+  dismissed: boolean;
+}
+
 // Matrix v3 — one of the project's strategic choices, the list Question 1 is ticked against.
 // `archived` ones are still rendered (greyed, "(removed)") wherever a placement references
 // them, and can never be ticked again.
@@ -111,6 +124,10 @@ export interface MxApi {
   // Matrix v3 — the whole choice list, diffed server-side (insert new as 'user', update edited,
   // archive removed). Optional: MXAssess hides "+ Add a choice" when the host doesn't supply it.
   setChoices?: (choices: MxChoice[]) => void | Promise<void>;
+  // The force-qualification gate's two actions. Optional: without them the banner renders
+  // read-only, which is what a host that hasn't wired the gate should get.
+  applyForceReframe?: (sigId: string, wording: { title: string; poleA: string; poleB: string }) => void | Promise<void>;
+  dismissForceCheck?: (sigId: string) => void | Promise<void>;
 }
 
 export interface MatrixV2Props {
@@ -120,6 +137,12 @@ export interface MatrixV2Props {
   axes: string[];
   headlines: Record<string, string>;
   choices?: MxChoice[];
+  /** Keyed by force id; sparse, since the gate runs on selection rather than up front. */
+  forceChecks?: Record<string, MxForceCheck>;
+  /** Added post-port: `selected` is this component's own state, and the host needs it to run
+   *  the qualification gate for whichever force is on screen. Notification only — the host
+   *  never drives the selection back. */
+  onSelectForce?: (id: string | null) => void;
   // Added post-port: Prompt 3 asks Question 1 to show six skeleton chips while draft-choices
   // is still running, which the standalone (whose choices are seed data) has no state for.
   choicesLoading?: boolean;
@@ -483,6 +506,7 @@ function MXAssess({
   signals,
   choices = [],
   choicesLoading,
+  forceCheck,
   pos,
   total,
   onPrev,
@@ -500,6 +524,7 @@ function MXAssess({
   signals: MxForce[];
   choices?: MxChoice[];
   choicesLoading?: boolean;
+  forceCheck?: MxForceCheck;
   pos: number;
   total: number;
   onPrev: () => void;
@@ -662,6 +687,39 @@ function MXAssess({
           <span style={{ fontSize: 12, color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "7px 9px", lineHeight: 1.45 }}>
             Placed earlier with the old &ldquo;would your decision change?&rdquo; question. Tick the choices it changes to update it.
           </span>
+        )}
+        {forceCheck && forceCheck.verdict !== "force" && !forceCheck.dismissed && (
+          <div style={{ fontSize: 12, color: "#92400E", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "9px 11px", lineHeight: 1.5, display: "flex", flexDirection: "column", gap: 8 }}>
+            <span style={{ fontWeight: 600, fontSize: 12.5 }}>
+              {forceCheck.verdict === "event" ? "This looks like an event, not a driving force." : "This may not be a driving force."}
+            </span>
+            <span>{forceCheck.reason}</span>
+            {forceCheck.evidenceFor && (
+              <span>
+                It reads as evidence for <b style={{ fontWeight: 600 }}>{forceCheck.evidenceFor}</b>, which you already have. Adding it there as an event will do more than ranking it
+                here.
+              </span>
+            )}
+            {forceCheck.proposed && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 3, background: "#fff", border: "1px solid #FDE68A", borderRadius: 7, padding: "7px 9px" }}>
+                <span style={{ fontWeight: 600, color: "#1E1B2E", fontSize: 12.5, lineHeight: 1.35 }}>{forceCheck.proposed.title}</span>
+                <span style={{ color: "#6B7280" }}>← {forceCheck.proposed.poleA}</span>
+                <span style={{ color: "#6B7280" }}>{forceCheck.proposed.poleB} →</span>
+              </div>
+            )}
+            <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {forceCheck.proposed && api.applyForceReframe && (
+                <button className="mx-btn mx-btn-primary mx-btn-sm" onClick={() => api.applyForceReframe!(sig.id, forceCheck.proposed!)}>
+                  Use this wording
+                </button>
+              )}
+              {api.dismissForceCheck && (
+                <button className="mx-btn mx-btn-ghost mx-btn-sm" onClick={() => api.dismissForceCheck!(sig.id)}>
+                  Keep as is
+                </button>
+              )}
+            </span>
+          </div>
         )}
       </div>
 
@@ -1065,7 +1123,7 @@ function MXQueue({
   );
 }
 
-export function MatrixV2({ signals, events, placements, axes, headlines, choices = [], choicesLoading, focal, horizon, api, lockAxes, onBuildScenarios, buildLabel, onReaxis, onNavigate, initialSelected }: MatrixV2Props) {
+export function MatrixV2({ signals, events, placements, axes, headlines, choices = [], choicesLoading, forceChecks = {}, onSelectForce, focal, horizon, api, lockAxes, onBuildScenarios, buildLabel, onReaxis, onNavigate, initialSelected }: MatrixV2Props) {
   mxUseCss();
   const pBy = Object.fromEntries(placements.map((p) => [p.sigId, p]));
   const firstOpen = (placements.find((p) => !p.confirmed) || {}).sigId || (signals.find((s) => !pBy[s.id]) || {}).id;
@@ -1084,6 +1142,12 @@ export function MatrixV2({ signals, events, placements, axes, headlines, choices
     const n = qOrder[qi + d];
     if (n) setSelected(n);
   };
+  React.useEffect(() => {
+    onSelectForce?.(selected ?? null);
+    // onSelectForce is a fresh closure on most host renders; depending on it would re-fire this
+    // on every parent render rather than on an actual selection change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
   const predet = signals.filter((s) => mxQuad(pBy[s.id] ?? null) === "predetermined");
   const wild = events.filter((e) => e.wildcard);
   const ax = axes.map((id) => signals.find((s) => s.id === id)).filter((s): s is MxForce => !!s);
@@ -1142,6 +1206,7 @@ export function MatrixV2({ signals, events, placements, axes, headlines, choices
                 signals={signals}
                 choices={choices}
                 choicesLoading={choicesLoading}
+                forceCheck={forceChecks[sig.id]}
                 pos={qi + 1}
                 total={qOrder.length}
                 onPrev={() => goQ(-1)}
