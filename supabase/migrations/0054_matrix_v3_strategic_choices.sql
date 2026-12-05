@@ -15,8 +15,14 @@
 --
 -- Legacy columns impact_answer/plausible are still written (derived server-side from the same
 -- answers) so every existing reader keeps working unchanged.
+--
+-- Every statement below is written to be safe to re-run. Migrations in this project are applied
+-- by hand against a live database rather than by a CLI that tracks which ones have run (see
+-- 0041_matrix_v2_realtime.sql, emptied out because its contents had already been applied
+-- directly), so a half-applied or twice-applied file is a normal thing to recover from, not an
+-- error state. Re-running this file to completion is the supported way to do that.
 
-create table public.strategic_choices (
+create table if not exists public.strategic_choices (
   id uuid primary key default gen_random_uuid(),
   project_id uuid not null references public.projects(id) on delete cascade,
   title text not null check (char_length(title) between 3 and 80),
@@ -29,22 +35,22 @@ create table public.strategic_choices (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create index strategic_choices_project_position_idx on public.strategic_choices(project_id, position);
+create index if not exists strategic_choices_project_position_idx on public.strategic_choices(project_id, position);
 
 -- draft-choices (Prompt 3) must be idempotent under concurrency: two tabs opening the Matrix at
 -- once must not leave the project with 12 AI-drafted choices. The action takes a transaction-
 -- scoped advisory lock and re-checks, but a partial unique index is the guard that holds even if
 -- a future caller forgets to — at most one AI-drafted choice per (project, position) survives,
 -- so a duplicate 6-row insert fails outright rather than doubling the list.
-create unique index strategic_choices_one_ai_row_per_position
+create unique index if not exists strategic_choices_one_ai_row_per_position
   on public.strategic_choices(project_id, position)
   where source = 'ai' and archived_at is null;
 
 alter table public.matrix_placements
   -- null = never answered with the v3 question (star-rating or legacy-v2 placement);
   -- '{}' = answered, changes none of the project's choices.
-  add column choice_ids uuid[],
-  add column bet smallint check (bet between 1 and 5);
+  add column if not exists choice_ids uuid[],
+  add column if not exists bet smallint check (bet between 1 and 5);
 
 -- The one invariant a check constraint can't express: every ticked choice must belong to this
 -- placement's own project and must still be active. Same "guard at the column level" pattern as
@@ -78,7 +84,7 @@ begin
 end;
 $$ language plpgsql;
 
-create trigger matrix_placements_require_valid_choices
+create or replace trigger matrix_placements_require_valid_choices
   before insert or update on public.matrix_placements
   for each row execute function public.enforce_matrix_placement_choices();
 
@@ -223,7 +229,7 @@ $$;
 
 -- `mp.*` already carries the two new columns; the view is recreated only because a Postgres
 -- view's column list is fixed at creation time and wouldn't otherwise pick them up.
-drop view public.matrix_placements_v;
+drop view if exists public.matrix_placements_v;
 create view public.matrix_placements_v
 with (security_invoker = true)
 as
@@ -244,6 +250,9 @@ join public.signals s on s.id = mp.signal_id;
 alter table public.strategic_choices enable row level security;
 
 -- Mirrors EXACTLY the predicate on matrix_placements (0039) — never `using (true)`.
+-- Dropped first because Postgres has no "create policy if not exists"; RLS stays enabled across
+-- the pair, so there is no window where the table is readable without the predicate.
+drop policy if exists "manage rows in own org's projects" on public.strategic_choices;
 create policy "manage rows in own org's projects" on public.strategic_choices
   for all
   using (project_id in (select id from public.projects where org_id = public.current_org_id()))
