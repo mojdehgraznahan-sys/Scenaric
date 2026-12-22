@@ -11,6 +11,7 @@
 // (see 0042_decision_layer.sql's header comment) — this file is new, that one is left
 // untouched and still wired into vercel.json during the grace period.
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getProjectAiSettingsMap } from "./project-ai-settings";
 import { pullNewsFeed } from "./ai-news-feed";
 import { evaluateNewsForDecisionScan, type ForceForEvaluation, type TrackedEventForEvaluation } from "./ai-decision-scan-evaluation";
 import { draftActionCard } from "./ai-decision-scan-cards";
@@ -351,11 +352,22 @@ export async function runDecisionScanForAllProjects(): Promise<DecisionScanSumma
   const { data: projects, error } = await supabase.from("projects").select("id").eq("archived", false);
   if (error) throw error;
 
+  const settingsByProject = await getProjectAiSettingsMap(
+    projects.map((p) => p.id),
+    supabase
+  );
+
   let projectsProcessed = 0;
   let projectsSkipped = 0;
   const errors: { projectId: string; message: string }[] = [];
 
   for (const project of projects) {
+    // Opted out (0056) — see indicators-monitoring.ts's twin for why this is `!== true` and why
+    // it has to come before the per-project call rather than inside it.
+    if (settingsByProject.get(project.id)?.daily_decision_scan !== true) {
+      projectsSkipped += 1;
+      continue;
+    }
     try {
       const result = await runDecisionScanForProject(project.id, batchId);
       if (result.trackedEvents === 0) projectsSkipped += 1;

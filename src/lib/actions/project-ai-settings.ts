@@ -3,7 +3,8 @@
 // GET/PATCH /projects/:id/ai-settings — the Settings page's "AI Analyst" tab, previously 4
 // toggles with pure local useState and zero persistence or behavioral effect. Also read by
 // sources.ts (auto_extract_insights), ai-news-items.ts (suggest_from_news_feeds),
-// weekly-digest.ts (weekly_digest), and ai-strategy.ts/ai-storyline.ts (strict_schwartz_mode)
+// weekly-digest.ts (weekly_digest), indicators-monitoring.ts (daily_indicator_monitoring),
+// decision-scan.ts (daily_decision_scan), and ai-strategy.ts/ai-storyline.ts (strict_schwartz_mode)
 // — this file is the single place that knows the default values, so "no row yet" behaves
 // identically everywhere rather than each caller guessing its own default.
 import { revalidatePath } from "next/cache";
@@ -20,13 +21,16 @@ const DEFAULT_SETTINGS: Omit<ProjectAiSettings, "project_id"> = {
   suggest_from_news_feeds: true,
   weekly_digest: false,
   strict_schwartz_mode: true,
+  // Off, so a project costs nothing on a schedule until someone asks it to. See 0056.
+  daily_indicator_monitoring: false,
+  daily_decision_scan: false,
 };
 
 export async function getProjectAiSettings(projectId: string, supabaseClient?: SupabaseClient<Database>): Promise<ProjectAiSettings> {
   const supabase = supabaseClient ?? createClient();
   const { data, error } = await supabase
     .from("project_ai_settings")
-    .select("project_id, auto_extract_insights, suggest_from_news_feeds, weekly_digest, strict_schwartz_mode")
+    .select("project_id, auto_extract_insights, suggest_from_news_feeds, weekly_digest, strict_schwartz_mode, daily_indicator_monitoring, daily_decision_scan")
     .eq("project_id", projectId)
     .maybeSingle();
   if (error) throw error;
@@ -43,7 +47,7 @@ export async function getProjectAiSettingsMap(
   if (projectIds.length === 0) return new Map();
   const { data, error } = await supabaseClient
     .from("project_ai_settings")
-    .select("project_id, auto_extract_insights, suggest_from_news_feeds, weekly_digest, strict_schwartz_mode")
+    .select("project_id, auto_extract_insights, suggest_from_news_feeds, weekly_digest, strict_schwartz_mode, daily_indicator_monitoring, daily_decision_scan")
     .in("project_id", projectIds);
   if (error) throw error;
   return new Map(data.map((row) => [row.project_id, row]));
@@ -54,7 +58,7 @@ export async function updateProjectAiSettings(projectId: string, patch: Partial<
   const { data, error } = await supabase
     .from("project_ai_settings")
     .upsert({ project_id: projectId, ...patch, updated_at: new Date().toISOString() }, { onConflict: "project_id" })
-    .select("project_id, auto_extract_insights, suggest_from_news_feeds, weekly_digest, strict_schwartz_mode")
+    .select("project_id, auto_extract_insights, suggest_from_news_feeds, weekly_digest, strict_schwartz_mode, daily_indicator_monitoring, daily_decision_scan")
     .single();
   if (error) throw error;
   revalidatePath("/settings");

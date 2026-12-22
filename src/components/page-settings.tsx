@@ -238,6 +238,8 @@ function OnboardingAnswers({ projectId, toast }: { projectId: string | null; toa
 
 const AI_TOGGLES: { key: keyof Omit<ProjectAiSettings, "project_id">; label: string }[] = [
   { key: "auto_extract_insights", label: "Auto-extract insights from new sources" },
+  { key: "daily_indicator_monitoring", label: "Daily monitoring scan (re-reads your tracked indicators each morning)" },
+  { key: "daily_decision_scan", label: "Daily decision scan (refreshes Monitoring's inbox and Home's decisions)" },
   { key: "suggest_from_news_feeds", label: "Suggest signals from external news feeds" },
   { key: "weekly_digest", label: "Send weekly scenario digest" },
   { key: "strict_schwartz_mode", label: "Use Schwartz framework strictly (vs. exploratory)" },

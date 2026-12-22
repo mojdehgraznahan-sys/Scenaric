@@ -8,6 +8,7 @@
 // current_org_id() from, not throw. Distinct from Signposts (ai-grounding.ts) — that's a
 // separate, on-demand, per-scenario product extension; this job never touches it.
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getProjectAiSettingsMap } from "./project-ai-settings";
 import { pullNewsFeed } from "./ai-news-feed";
 import { evaluateIndicatorsAgainstNews, type IndicatorStatusUpdate } from "./ai-indicators-evaluation";
 import { getConnectedSlackWebhookUrl, sendSlackAlert } from "./project-integrations";
@@ -166,11 +167,23 @@ export async function runIndicatorMonitoringForAllProjects(): Promise<IndicatorM
   const { data: projects, error } = await supabase.from("projects").select("id").eq("archived", false);
   if (error) throw error;
 
+  const settingsByProject = await getProjectAiSettingsMap(
+    projects.map((p) => p.id),
+    supabase
+  );
+
   let projectsProcessed = 0;
   let projectsSkipped = 0;
   const errors: { projectId: string; message: string }[] = [];
 
   for (const project of projects) {
+    // Opted out (0056) — tested as `!== true`, so a project with no settings row yet is off
+    // too. Skipping here, before runIndicatorMonitoringForProject, is what makes the cron free:
+    // no model call is reached for a project that hasn't asked for one.
+    if (settingsByProject.get(project.id)?.daily_indicator_monitoring !== true) {
+      projectsSkipped += 1;
+      continue;
+    }
     try {
       const result = await runIndicatorMonitoringForProject(project.id, batchId);
       if (result.indicatorsProcessed === 0) projectsSkipped += 1;

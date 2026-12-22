@@ -1722,6 +1722,8 @@ export interface Database {
           auto_extract_insights: boolean;
           suggest_from_news_feeds: boolean;
           weekly_digest: boolean;
+          daily_decision_scan: boolean;
+          daily_indicator_monitoring: boolean;
           strict_schwartz_mode: boolean;
           updated_at: string;
         };
@@ -1730,6 +1732,8 @@ export interface Database {
           auto_extract_insights?: boolean;
           suggest_from_news_feeds?: boolean;
           weekly_digest?: boolean;
+          daily_decision_scan?: boolean;
+          daily_indicator_monitoring?: boolean;
           strict_schwartz_mode?: boolean;
           updated_at?: string;
         };
@@ -1738,6 +1742,8 @@ export interface Database {
           auto_extract_insights?: boolean;
           suggest_from_news_feeds?: boolean;
           weekly_digest?: boolean;
+          daily_decision_scan?: boolean;
+          daily_indicator_monitoring?: boolean;
           strict_schwartz_mode?: boolean;
           updated_at?: string;
         };
