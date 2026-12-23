@@ -14,8 +14,7 @@ import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
 import { INTERVIEW, type InterviewBlock } from "@/lib/onboarding/interview";
 import type { OnboardingAnswers as OnboardingAnswersData } from "@/lib/actions/projects";
-import { avatarFgFor } from "@/lib/user-display";
-import type { TeamMember } from "@/lib/actions/team";
+import { SettingsTeamTab } from "@/components/settings-team-tab";
 import type { ProjectSettings } from "@/lib/actions/project-settings";
 import type { ProjectAiSettings } from "@/lib/actions/project-ai-settings";
 import type { IntegrationCard } from "@/lib/actions/project-integrations";
@@ -255,7 +254,6 @@ export function PageSettings() {
   const store = useStore();
   const [tab, setTab] = React.useState("Project");
   const projectId = store.activeProjectId;
-  const [team, setTeam] = React.useState<TeamMember[]>([]);
 
   // Guards loadProjectSettings/loadIntegrations below against a project switch mid-fetch —
   // without checking this right before committing state, a slow fetch for the project just
@@ -474,25 +472,6 @@ export function PageSettings() {
       setChatThinking(null);
     }
   };
-
-  // ---- Team tab ----
-  React.useEffect(() => {
-    if (!projectId) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`/api/projects/${projectId}/team`);
-        if (!res.ok) throw new Error(`Request failed (${res.status}).`);
-        const data = await res.json();
-        if (!cancelled) setTeam(data);
-      } catch (err) {
-        console.error("[settings] failed to load team", err);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [projectId]);
 
   // ---- AI Analyst tab ----
   const [aiSettings, setAiSettings] = React.useState<ProjectAiSettings | null>(null);
@@ -827,37 +806,7 @@ export function PageSettings() {
             </div>
           )}
 
-          {tab === "Team" && (
-            <div>
-              {team.map((m) => (
-                <div key={m.id} className="flex items-center gap-3 border-b border-[#F3F4F6] py-3">
-                  <span
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold"
-                    style={{ background: m.avatar_color, color: avatarFgFor(m.avatar_color) }}
-                  >
-                    {m.initials}
-                  </span>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <div className="text-[13.5px] font-medium">{m.name || m.email}</div>
-                      {m.isCurrentUser && (
-                        <span className="inline-flex items-center rounded bg-brand-orangeLight px-[6px] py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-brand-orange700">
-                          You
-                        </span>
-                      )}
-                    </div>
-                    <div className="font-mono text-[11.5px] text-text-3">{m.role.toUpperCase()}</div>
-                  </div>
-                  <Button variant="ghost" size="sm">
-                    Manage
-                  </Button>
-                </div>
-              ))}
-              <Button variant="soft" size="sm" className="mt-3.5">
-                <Icons.Plus size={12} /> Invite member
-              </Button>
-            </div>
-          )}
+          {tab === "Team" && <SettingsTeamTab projectId={projectId} orgRole={store.user.orgRole} toast={toast} />}
 
           {tab === "AI Analyst" && (
             <div className="flex flex-col gap-4">

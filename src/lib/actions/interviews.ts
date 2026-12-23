@@ -10,7 +10,7 @@
 // it), so it lives here rather than in a separate actions file the way AI side-effects get
 // split into ai-*.ts elsewhere.
 import { revalidatePath } from "next/cache";
-import { Resend } from "resend";
+import { getFromAddress, getResendClient } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
 
@@ -62,12 +62,6 @@ export async function createInterview(input: {
 // Resend/config hiccup must never lose what the user typed into the modal.
 
 const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function getResendClient(): Resend {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) throw new Error("RESEND_API_KEY is not configured — set it in .env.local (see .env.local.example) to send participant invites.");
-  return new Resend(apiKey);
-}
 
 function renderInviteHtml(participantName: string, projectName: string, focalQuestion: string, inviterName: string): string {
   return `
@@ -123,12 +117,8 @@ export async function inviteParticipant(input: {
       if (profile) inviterName = profile.name || profile.email;
     }
 
-    const fromAddress = process.env.RESEND_FROM_EMAIL;
-    if (!fromAddress) {
-      throw new Error("RESEND_FROM_EMAIL is not configured — set it in .env.local (see .env.local.example) to send participant invites.");
-    }
-
-    const resend = getResendClient();
+    const fromAddress = getFromAddress("participant invites");
+    const resend = getResendClient("participant invites");
     const { error: sendError } = await resend.emails.send({
       from: fromAddress,
       to: input.participantEmail,

@@ -23,6 +23,10 @@ type ProjectRowShape = {
   updated_at: string;
 };
 
+// Org-level role (0057_roles_invites_super_admin.sql). Super admin is a separate platform flag
+// (profiles.is_super_admin), not one of these.
+export type OrgRole = "owner" | "editor" | "viewer";
+
 export interface Database {
   public: {
     Tables: {
@@ -33,24 +37,31 @@ export interface Database {
         Relationships: [];
       };
       profiles: {
-        Row: { id: string; org_id: string; name: string | null; email: string; role: string; home_view: "setup" | "ceo" | null; created_at: string };
+        Row: {
+          id: string;
+          org_id: string;
+          name: string | null;
+          email: string;
+          role: OrgRole;
+          home_view: "setup" | "ceo" | null;
+          is_super_admin: boolean;
+          viewing_org_id: string | null;
+          created_at: string;
+        };
         Insert: {
           id: string;
           org_id: string;
           name?: string | null;
           email: string;
-          role?: string;
+          role?: OrgRole;
           home_view?: "setup" | "ceo" | null;
           created_at?: string;
         };
+        // Only name/home_view are column-granted to authenticated users (0057); role, org_id,
+        // is_super_admin and viewing_org_id change through RPCs only.
         Update: {
-          id?: string;
-          org_id?: string;
           name?: string | null;
-          email?: string;
-          role?: string;
           home_view?: "setup" | "ceo" | null;
-          created_at?: string;
         };
         Relationships: [];
       };
@@ -2299,6 +2310,48 @@ export interface Database {
         };
         Relationships: [];
       };
+      // 0057_roles_invites_super_admin.sql
+      org_invites: {
+        Row: {
+          id: string;
+          org_id: string;
+          email: string;
+          role: OrgRole;
+          token_hash: string;
+          invited_by: string | null;
+          created_at: string;
+          expires_at: string;
+          accepted_at: string | null;
+          accepted_by: string | null;
+          revoked_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          email: string;
+          role: OrgRole;
+          token_hash: string;
+          invited_by?: string | null;
+          created_at?: string;
+          expires_at?: string;
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          revoked_at?: string | null;
+        };
+        Update: {
+          role?: OrgRole;
+          token_hash?: string;
+          expires_at?: string;
+          revoked_at?: string | null;
+        };
+        Relationships: [];
+      };
+      admin_access_log: {
+        Row: { id: string; admin_id: string; org_id: string; entered_at: string; exited_at: string | null };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
     };
     Views: {
       event_likelihood_current: {
@@ -2360,6 +2413,37 @@ export interface Database {
           cache_read_input_tokens: number;
         }[];
       };
+      // Roles, invites, super admin (0057_roles_invites_super_admin.sql).
+      current_org_id: { Args: Record<PropertyKey, never>; Returns: string };
+      current_org_role: { Args: Record<PropertyKey, never>; Returns: OrgRole };
+      is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      get_invite_preview: {
+        Args: { p_token: string };
+        Returns: {
+          org_name: string;
+          inviter_name: string | null;
+          email: string;
+          role: OrgRole;
+          status: "valid" | "revoked" | "accepted" | "expired";
+        }[];
+      };
+      accept_invite: { Args: { p_token: string }; Returns: string };
+      change_member_role: { Args: { p_user_id: string; p_role: OrgRole }; Returns: undefined };
+      remove_member: { Args: { p_user_id: string }; Returns: undefined };
+      admin_list_orgs: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          org_id: string;
+          org_name: string;
+          plan: string;
+          created_at: string;
+          members: { id: string; name: string | null; email: string; role: OrgRole }[];
+          pending_invites: number;
+          projects: { id: string; name: string; steps_complete: number; archived: boolean; updated_at: string }[];
+          last_activity: string | null;
+        }[];
+      };
+      admin_set_viewing_org: { Args: { p_org_id: string | null }; Returns: undefined };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

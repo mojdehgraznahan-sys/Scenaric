@@ -16,11 +16,21 @@ const ACCOUNT_TYPES = [
   { id: "client", title: "For client organisations", body: "Multiple client projects" },
 ];
 
-export function AuthForm({ mode = "login" }: { mode?: "login" | "signup" }) {
+// `invite` (from /invite/[token]): the email is fixed to the invited address, signup carries the
+// token so the new account joins that org, and tab switches stay on the invite page instead of
+// navigating to /login or /signup. After signing in, the invite page itself takes over (it
+// watches store.authed) to show the accept step.
+export interface AuthFormInvite {
+  token: string;
+  email: string;
+  orgName: string;
+}
+
+export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"; invite?: AuthFormInvite }) {
   const store = useStore();
   const navigate = useNavigate();
   const [tab, setTab] = React.useState<"login" | "signup">(mode);
-  const [email, setEmail] = React.useState("");
+  const [email, setEmail] = React.useState(invite?.email ?? "");
   const [pwd, setPwd] = React.useState("");
   const [accountType, setAccountType] = React.useState(store.accountType || "self");
   const [error, setError] = React.useState<string | null>(null);
@@ -35,10 +45,10 @@ export function AuthForm({ mode = "login" }: { mode?: "login" | "signup" }) {
     e?.preventDefault();
     setError(null);
     setSubmitting(true);
-    store.setAccountType(accountType);
+    if (!invite) store.setAccountType(accountType);
 
     if (tab === "signup") {
-      const { error: authError, needsEmailConfirmation } = await store.signUp(email, pwd);
+      const { error: authError, needsEmailConfirmation } = await store.signUp(email, pwd, invite ? { inviteToken: invite.token } : undefined);
       setSubmitting(false);
       if (authError) {
         setError(authError);
@@ -48,7 +58,8 @@ export function AuthForm({ mode = "login" }: { mode?: "login" | "signup" }) {
         setCheckEmail(true);
         return;
       }
-      navigate("/onboarding");
+      // An invite signup lands straight in the inviting org's existing projects.
+      navigate(invite ? "/projects" : "/onboarding");
       return;
     }
 
@@ -58,7 +69,7 @@ export function AuthForm({ mode = "login" }: { mode?: "login" | "signup" }) {
       setError(authError);
       return;
     }
-    navigate("/projects");
+    if (!invite) navigate("/projects");
   };
 
   return (
@@ -90,13 +101,14 @@ export function AuthForm({ mode = "login" }: { mode?: "login" | "signup" }) {
               <h1 className="mt-2 text-[22px] font-semibold tracking-[-0.02em]">Check your email</h1>
               <p className="text-sm text-muted-foreground">
                 We sent a confirmation link to <span className="font-medium text-brand-dark">{email}</span>. Click it to
-                activate your account and continue setting up your first project.
+                activate your account and{" "}
+                {invite ? <>join {invite.orgName}.</> : "continue setting up your first project."}
               </p>
               <button
                 onClick={() => {
                   setCheckEmail(false);
                   setTab("login");
-                  navigate("/login");
+                  if (!invite) navigate("/login");
                 }}
                 className="mt-2 cursor-pointer self-start text-[13px] text-brand-orange underline"
               >
@@ -110,7 +122,7 @@ export function AuthForm({ mode = "login" }: { mode?: "login" | "signup" }) {
             <button
               onClick={() => {
                 setTab("login");
-                navigate("/login");
+                if (!invite) navigate("/login");
               }}
               className={cn(
                 "-mb-px border-b-2 px-0.5 py-2 text-[13px] font-medium",
@@ -122,7 +134,7 @@ export function AuthForm({ mode = "login" }: { mode?: "login" | "signup" }) {
             <button
               onClick={() => {
                 setTab("signup");
-                navigate("/signup");
+                if (!invite) navigate("/signup");
               }}
               className={cn(
                 "-mb-px border-b-2 px-0.5 py-2 text-[13px] font-medium",
@@ -133,11 +145,22 @@ export function AuthForm({ mode = "login" }: { mode?: "login" | "signup" }) {
             </button>
           </div>
 
+          {invite && (
+            <div className="mb-5 rounded-lg border border-brand-orange100 bg-brand-orangeLight px-3.5 py-3 text-[13px] text-brand-orange700">
+              You&apos;ve been invited to join <span className="font-semibold">{invite.orgName}</span>.{" "}
+              {tab === "signup" ? "Create your account to accept." : "Sign in to accept."}
+            </div>
+          )}
+
           <h1 className="mb-1.5 text-[26px] font-semibold tracking-[-0.02em]">
             {tab === "login" ? "Welcome back" : "Start planning"}
           </h1>
           <p className="mb-6 text-sm text-muted-foreground">
-            {tab === "login" ? "Sign in to continue planning." : "Free for 30 days. No credit card needed."}
+            {tab === "login"
+              ? "Sign in to continue planning."
+              : invite
+                ? "Use the email address the invite was sent to."
+                : "Free for 30 days. No credit card needed."}
           </p>
 
           <form onSubmit={submit} className="flex flex-col gap-3.5">
@@ -145,7 +168,16 @@ export function AuthForm({ mode = "login" }: { mode?: "login" | "signup" }) {
               <Label htmlFor="email" className="mb-1.5 block text-[13px]">
                 Email
               </Label>
-              <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@company.com" />
+              <Input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                readOnly={!!invite}
+                className={cn(invite && "bg-[#F9FAFB] text-muted-foreground")}
+                required
+                placeholder="you@company.com"
+              />
             </div>
             <div>
               <Label htmlFor="password" className="mb-1.5 block text-[13px]">
@@ -154,7 +186,7 @@ export function AuthForm({ mode = "login" }: { mode?: "login" | "signup" }) {
               <Input id="password" type="password" value={pwd} onChange={(e) => setPwd(e.target.value)} required placeholder="••••••••" />
             </div>
 
-            {tab === "signup" && (
+            {tab === "signup" && !invite && (
               <div className="slide-up">
                 <div className="mb-2 mt-1 text-[13px] font-medium">I am planning scenarios…</div>
                 <div className="grid grid-cols-2 gap-2.5">
@@ -196,7 +228,7 @@ export function AuthForm({ mode = "login" }: { mode?: "login" | "signup" }) {
                   <a
                     onClick={() => {
                       setTab("signup");
-                      navigate("/signup");
+                      if (!invite) navigate("/signup");
                     }}
                     className="cursor-pointer text-brand-orange underline"
                   >
@@ -209,7 +241,7 @@ export function AuthForm({ mode = "login" }: { mode?: "login" | "signup" }) {
                   <a
                     onClick={() => {
                       setTab("login");
-                      navigate("/login");
+                      if (!invite) navigate("/login");
                     }}
                     className="cursor-pointer text-brand-orange underline"
                   >

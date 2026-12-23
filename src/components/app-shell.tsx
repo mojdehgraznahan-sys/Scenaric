@@ -10,10 +10,14 @@ import { GlobalToast } from "@/components/global-toast";
 import { AskAI } from "@/components/ask-ai";
 import { useNavigate } from "@/lib/use-navigate";
 import { useScenarioShortcuts } from "@/components/storyline/scenario-context-header";
+import { useStore } from "@/lib/store";
+import { exitViewAs } from "@/lib/view-as";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const pathname = usePathname();
+  const store = useStore();
+  const [exiting, setExiting] = React.useState(false);
   // (app) route group is not in the URL, so the page id is the first path segment.
   const page = pathname.split("/").filter(Boolean)[0] || "projects";
 
@@ -27,6 +31,43 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     >
       <SideNav navigate={navigate} page={page} />
       <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", marginLeft: 0 }}>
+        {store.user.viewingOrg && (
+          // Super admin view-as (0057): full access to someone else's workspace, so it must be
+          // impossible to forget you're in it.
+          <div className="flex items-center gap-3 bg-brand-dark px-4 py-2 text-[12.5px] text-white">
+            <span className="h-2 w-2 rounded-full bg-brand-orange" />
+            <span className="flex-1">
+              Viewing <span className="font-semibold">{store.user.viewingOrg.name}</span> as super admin. Your changes are real and
+              affect this customer&apos;s data.
+            </span>
+            <button
+              onClick={() => navigate("/admin")}
+              className="rounded-md border border-white/20 px-2.5 py-1 text-[12px] font-medium text-white/80 hover:bg-white/10"
+            >
+              All workspaces
+            </button>
+            <button
+              disabled={exiting}
+              onClick={async () => {
+                setExiting(true);
+                try {
+                  await exitViewAs();
+                } catch (err) {
+                  console.error("[view-as] exit failed", err);
+                  setExiting(false);
+                }
+              }}
+              className="rounded-md bg-white px-2.5 py-1 text-[12px] font-semibold text-brand-dark hover:bg-white/90 disabled:opacity-60"
+            >
+              {exiting ? "Exiting…" : "Exit"}
+            </button>
+          </div>
+        )}
+        {store.user.orgRole === "viewer" && (
+          <div className="border-b border-border bg-[#F9FAFB] px-4 py-1.5 text-[12px] text-muted-foreground">
+            You have view-only access to this workspace. Ask an owner if you need to make changes.
+          </div>
+        )}
         <TopBar page={page} />
         <div style={{ flex: 1, overflow: "hidden", display: "flex" }}>{children}</div>
       </div>

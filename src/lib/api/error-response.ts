@@ -10,6 +10,9 @@ import {
   NotFoundError,
   ValidationError,
   ResearchModeNotAllowedError,
+  ForbiddenError,
+  isRlsViolation,
+  VIEW_ONLY_MESSAGE,
 } from "@/lib/ai/errors";
 
 export interface ApiErrorBody {
@@ -26,8 +29,11 @@ export function errorResponse(err: unknown): NextResponse<ApiErrorBody> {
   if (err instanceof ValidationError) {
     return NextResponse.json({ error: err.message }, { status: 400 });
   }
-  if (err instanceof ResearchModeNotAllowedError) {
+  if (err instanceof ResearchModeNotAllowedError || err instanceof ForbiddenError) {
     return NextResponse.json({ error: err.message }, { status: 403 });
+  }
+  if (isRlsViolation(err)) {
+    return NextResponse.json({ error: VIEW_ONLY_MESSAGE }, { status: 403 });
   }
   if (err instanceof AIWebSearchError) {
     return NextResponse.json({ error: err.message, cause: { status: err.cause.status, type: err.cause.type } }, { status: 502 });
@@ -45,7 +51,8 @@ export function errorResponse(err: unknown): NextResponse<ApiErrorBody> {
 export function describeError(err: unknown): string {
   if (err instanceof StorylineScenarioNotFoundError || err instanceof NotFoundError) return err.message;
   if (err instanceof ValidationError) return err.message;
-  if (err instanceof ResearchModeNotAllowedError) return err.message;
+  if (err instanceof ResearchModeNotAllowedError || err instanceof ForbiddenError) return err.message;
+  if (isRlsViolation(err)) return VIEW_ONLY_MESSAGE;
   if (err instanceof AIWebSearchError) return err.message;
   if (err instanceof AIGenerationFailedError) return err.message;
   if (err instanceof Error) return err.message;

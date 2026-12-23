@@ -9,6 +9,7 @@ import * as React from "react";
 import { FM_DATA } from "./data";
 import { createClient } from "./supabase/client";
 import type { CurrentUser } from "./actions/me";
+import type { OrgRole } from "./supabase/types";
 import {
   listProjects,
   createProject as createProjectAction,
@@ -119,7 +120,13 @@ interface User {
   role: string;
   initials: string;
   avatarColor: string;
+  // Effective role in the org in scope (a super admin in view-as is "owner") — see /me.
+  orgRole: OrgRole | "";
+  isSuperAdmin: boolean;
+  viewingOrg: { id: string; name: string } | null;
 }
+
+const EMPTY_USER: User = { id: "", name: "", email: "", role: "", initials: "?", avatarColor: "", orgRole: "", isSuperAdmin: false, viewingOrg: null };
 type FocalInterviewBlockStatus = "pending" | "active" | "answered" | "skipped";
 
 interface FocalInterviewBlockA {
@@ -315,7 +322,9 @@ export interface Store {
   authed: boolean;
   authLoading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
-  signUp: (email: string, password: string) => Promise<{ error: string | null; needsEmailConfirmation?: boolean }>;
+  // inviteToken: signing up from an /invite/[token] link joins the inviting org (0057's
+  // handle_new_user) instead of creating a personal workspace.
+  signUp: (email: string, password: string, opts?: { inviteToken?: string }) => Promise<{ error: string | null; needsEmailConfirmation?: boolean }>;
   signOut: () => Promise<void>;
   accountType: string;
   setAccountType: (v: string) => void;
@@ -544,7 +553,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // ---- Auth (real, Supabase) ----
   const [authed, setAuthed] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
-  const [user, setUserState] = useState<User>({ id: "", name: "", email: "", role: "", initials: "?", avatarColor: "" });
+  const [user, setUserState] = useState<User>(EMPTY_USER);
 
   useEffect(() => {
     let cancelled = false;
@@ -556,7 +565,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!sessionUserId) {
         if (!cancelled) {
           setAuthed(false);
-          setUserState({ id: "", name: "", email: "", role: "", initials: "?", avatarColor: "" });
+          setUserState(EMPTY_USER);
         }
         return;
       }
@@ -566,7 +575,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const me: CurrentUser = await res.json();
         if (cancelled) return;
         setAuthed(true);
-        setUserState({ id: me.id, name: me.name, email: me.email, role: me.role, initials: me.initials, avatarColor: me.avatar_color });
+        setUserState({
+          id: me.id,
+          name: me.name,
+          email: me.email,
+          role: me.role,
+          initials: me.initials,
+          avatarColor: me.avatar_color,
+          orgRole: me.orgRole,
+          isSuperAdmin: me.isSuperAdmin,
+          viewingOrg: me.viewingOrg,
+        });
       } catch (err) {
         if (cancelled) return;
         console.error("[store] failed to load current user", err);
@@ -601,11 +620,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signUp = useCallback(
-    async (email: string, password: string) => {
+    async (email: string, password: string, opts?: { inviteToken?: string }) => {
+      const inviteToken = opts?.inviteToken;
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+        options: {
+          // Invitees join an existing org with its projects — skip onboarding's new-project flow.
+          emailRedirectTo: `${window.location.origin}/auth/callback${inviteToken ? "?next=/projects" : ""}`,
+          ...(inviteToken ? { data: { invite_token: inviteToken } } : {}),
+        },
       });
       // Email confirmation is on: signUp succeeds but returns no session until the
       // user clicks the confirmation link (see src/app/auth/callback/route.ts).

@@ -8,6 +8,7 @@ import { Icons } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 import type { Navigate } from "@/lib/use-navigate";
 import { avatarFgFor } from "@/lib/user-display";
+import { ROLE_LABELS } from "@/lib/org-roles";
 
 const { useState, useEffect } = React;
 
@@ -143,6 +144,14 @@ export function SideNav({ navigate, page }: { navigate: Navigate; page: string }
           groupStart={collapsed}
           disabled={page === "projects"}
         />
+        {store.user.isSuperAdmin && (
+          <NavItem
+            item={{ id: "admin", label: "Admin", icon: <Icons.Eye size={14} /> }}
+            active={page === "admin"}
+            collapsed={collapsed}
+            onClick={() => navigate("/admin")}
+          />
+        )}
       </nav>
 
       {/* User row */}
@@ -156,7 +165,15 @@ export function SideNav({ navigate, page }: { navigate: Navigate; page: string }
         {!collapsed && (
           <div className="min-w-0 flex-1">
             <div className="text-[12.5px] font-semibold text-brand-dark">{store.user.name || store.user.email}</div>
-            <div className="font-mono text-[10.5px] text-text-3">{store.user.role.toUpperCase()}</div>
+            <div className="flex items-center gap-1.5 font-mono text-[10.5px] text-text-3">
+              {store.user.orgRole ? ROLE_LABELS[store.user.orgRole].toUpperCase() : ""}
+              {store.user.orgRole === "viewer" && (
+                <span className="rounded bg-[#F3F4F6] px-1 py-px text-[9.5px] font-semibold text-muted-foreground">VIEW ONLY</span>
+              )}
+              {store.user.isSuperAdmin && (
+                <span className="rounded bg-brand-orangeLight px-1 py-px text-[9.5px] font-semibold text-brand-orange700">SUPER ADMIN</span>
+              )}
+            </div>
           </div>
         )}
       </div>

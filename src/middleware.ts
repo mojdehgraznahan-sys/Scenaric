@@ -5,7 +5,9 @@ const PUBLIC_PATHS = ["/", "/login", "/signup"];
 // /api/cron/ has no user session to check (Vercel Cron, not a browser) — its own routes check
 // a CRON_SECRET bearer token instead (see src/app/api/cron/indicators-monitor/route.ts).
 // Without this carve-out the session redirect below fires first and Vercel just sees a 302.
-const PUBLIC_PREFIXES = ["/auth/", "/api/cron/"];
+// /invite/ and /api/invites/ are public so someone without an account can see who invited
+// them and sign up from the link; accepting still requires a session (checked by the RPC).
+const PUBLIC_PREFIXES = ["/auth/", "/api/cron/", "/invite/", "/api/invites/"];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });

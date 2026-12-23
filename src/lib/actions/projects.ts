@@ -25,9 +25,12 @@ async function currentOrgId(): Promise<string> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
-  const { data, error } = await supabase.from("profiles").select("org_id").eq("id", user.id).single();
+  // current_org_id() rather than profiles.org_id: while a super admin is inside view-as (0057)
+  // new projects belong to the org being viewed, matching every RLS policy.
+  const { data, error } = await supabase.rpc("current_org_id");
   if (error) throw error;
-  return data.org_id;
+  if (!data) throw new Error("No organization for the current user.");
+  return data;
 }
 
 // Onboarding's Step 1 four-block interview answers (focal-interview-blocks.ts /

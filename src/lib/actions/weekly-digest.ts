@@ -9,18 +9,12 @@
 // dashboard's Ask AI "Summarize this week's signals" task — same STEEP-grouped real signal
 // summary, already ai_runs-logged) rather than re-deriving it, plus real pending-alert (action
 // cards) and recent-news counts via the same simple queries dashboard.ts/news.ts already use.
-import { Resend } from "resend";
+import { getFromAddress, getResendClient } from "@/lib/email";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { summarizeWeekSignals } from "./ai-home-tasks";
 import { getProjectAiSettingsMap } from "./project-ai-settings";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/types";
-
-function getResendClient(): Resend {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) throw new Error("RESEND_API_KEY is not configured — set it in .env.local (see .env.local.example) to send the weekly digest.");
-  return new Resend(apiKey);
-}
 
 function renderDigestHtml(projectName: string, weekSignals: Awaited<ReturnType<typeof summarizeWeekSignals>>, pendingAlerts: number, newsThisWeek: number): string {
   const categoriesHtml =
@@ -54,10 +48,8 @@ async function computeAndSendDigestForProject(
     supabase.from("news_items").select("id", { count: "exact", head: true }).eq("project_id", projectId).gte("created_at", sevenDaysAgo),
   ]);
 
-  const fromAddress = process.env.RESEND_FROM_EMAIL;
-  if (!fromAddress) throw new Error("RESEND_FROM_EMAIL is not configured — set it in .env.local (see .env.local.example) to send the weekly digest.");
-
-  const resend = getResendClient();
+  const fromAddress = getFromAddress("the weekly digest");
+  const resend = getResendClient("the weekly digest");
   const { error: sendError } = await resend.emails.send({
     from: fromAddress,
     to: recipients.map((r) => r.email),

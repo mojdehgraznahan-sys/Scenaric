@@ -53,6 +53,22 @@ export class ValidationError extends Error {
   }
 }
 
+// The caller is signed in but their org role doesn't allow this (e.g. a viewer writing, or a
+// non-owner managing members). App-authored message, safe to show verbatim; maps to a 403.
+export class ForbiddenError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ForbiddenError";
+  }
+}
+
+// Postgres insufficient_privilege (42501) — what a row-level-security write policy raises,
+// which since 0057 most often means a viewer tried to change something.
+export const VIEW_ONLY_MESSAGE = "You have view-only access to this workspace. Ask an owner to change your role.";
+export function isRlsViolation(err: unknown): boolean {
+  return typeof err === "object" && err !== null && (err as { code?: unknown }).code === "42501";
+}
+
 // A programmer/policy error, not a runtime user-input problem: some ai-*.ts action tried to
 // attach webSearch on a step outside RESEARCH_MODE_ALLOWED_STEPS (../ai/client.ts) — caught
 // before the Anthropic call is even made. See SCHWARTZ_METHODOLOGY_SKILL.md's "Where research
