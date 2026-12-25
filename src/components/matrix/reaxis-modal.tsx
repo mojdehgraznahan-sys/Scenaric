@@ -10,6 +10,7 @@ import type { Navigate } from "@/lib/use-navigate";
 import type { Scenario, Signal, SteepCategory } from "@/lib/types";
 import { reaxisPreview, type ScenarioLogic } from "@/lib/actions/ai-scenarios";
 import { axisMeta } from "./axis-data";
+import { mxQuadrantOf } from "@/lib/matrix-v3-mapping";
 
 const SIGNAL_AXIS: Record<string, string> = {
   sg1: "Carbon Policy",
@@ -108,13 +109,16 @@ export function ReAxisModal({
     };
   }, [open, onClose]);
 
-  // Axis-eligible candidates — critical_uncertainty bucket only (real, persisted classification),
-  // matching build-scenarios-modal.tsx's axis picker and page-matrix.tsx's click-to-select guard.
-  // Was previously a stale d.x > 50 && d.y < 50 position check, which could surface a
-  // wildcard/predetermined dot that just happened to be plotted in the top-right quadrant.
+  // Axis-eligible candidates — confirmed critical-quadrant placements only, matching
+  // build-scenarios-modal.tsx's axis picker and set_axes' own server-side check.
   const candidates = React.useMemo(
-    () => dots.filter((d) => d.bucket === "critical_uncertainty").map((d) => signals.find((s) => s.id === d.sigId)).filter(Boolean),
-    [dots, signals]
+    () => {
+      // Matrix v3: axis candidates are forces the team placed in the critical quadrant — the same
+      // rule set_axes enforces — not the retired matrix_dots.bucket classification.
+      const critical = new Set(store.matrixPlacements.filter((p) => p.confirmed && mxQuadrantOf(p) === "critical").map((p) => p.signalId));
+      return signals.filter((s) => critical.has(s.id));
+    },
+    [store.matrixPlacements, signals]
   ) as Signal[];
 
   const sigById = (id: string) => signals.find((s) => s.id === id);

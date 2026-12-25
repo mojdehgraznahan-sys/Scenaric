@@ -33,3 +33,41 @@ export const mxPlausibleFromBet = (b: number): "a" | "b" | "both" => (b === 1 ? 
 export const mxImpactAnsFrom = (n: number): "no" | "somewhat" | "completely" => (n === 0 ? "no" : n <= 2 ? "somewhat" : "completely");
 
 export const mxCnt = (n: number): string => (n === 1 ? "1 of your choices" : n + " of your choices");
+
+// ─────────────────────── Quadrants ───────────────────────
+// Same rule as matrix_placements_v.quadrant (0054) and MatrixV2.tsx's mxQuad: top half is
+// high-impact (y < 50), right half is "can't call it" (x > 50). Server code should read the view's
+// column; this is for client code that only has a placement's x/y in hand.
+export type MxQuadrant = "critical" | "predetermined" | "monitor" | "background";
+
+export function mxQuadrantOf(p: { x: number; y: number }): MxQuadrant {
+  return p.y < 50 ? (p.x > 50 ? "critical" : "predetermined") : p.x > 50 ? "monitor" : "background";
+}
+
+export const MX_QUADRANT_LABELS: Record<MxQuadrant, string> = {
+  critical: "Critical uncertainty",
+  predetermined: "Predetermined",
+  monitor: "Monitor",
+  background: "Background",
+};
+
+// ─────────────────────── Choices at stake ───────────────────────
+// For each strategic choice, the confirmed forces whose Question 1 answer ticked it — most
+// exposed first. Shared by MXStakes (Matrix) and Strategy › Decisions so the two never disagree.
+// Placements answered before v3 (choiceIds null) count for nothing: only the user can say which
+// choices a force would change.
+export function groupForcesByChoice<C extends { id: string }, F extends { id: string }>(
+  choices: C[],
+  forces: F[],
+  placementBySignal: Record<string, { confirmed: boolean; choiceIds?: string[] | null } | undefined>
+): { choice: C; forces: F[] }[] {
+  return choices
+    .map((choice) => ({
+      choice,
+      forces: forces.filter((f) => {
+        const p = placementBySignal[f.id];
+        return !!p && p.confirmed && (p.choiceIds ?? []).includes(choice.id);
+      }),
+    }))
+    .sort((a, b) => b.forces.length - a.forces.length);
+}

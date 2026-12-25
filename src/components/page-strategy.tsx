@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
 import { useDecisions } from "@/lib/use-decisions";
+import { groupForcesByChoice, mxQuadrantOf } from "@/lib/matrix-v3-mapping";
+import { CATEGORY_COLOR } from "@/lib/matrix-mapping";
 import { listStrategicOptions, type StrategicOptionWithScores } from "@/lib/actions/strategy";
 import { delta, levers, windowPoints, LIKELIHOOD_LEVELS, type LeversResult, type TrackedEvent, type InitiativeKind, type InitiativeWind } from "@/lib/decision-model";
 import { toTrackedEvent } from "@/lib/decision-tracking";
@@ -228,6 +230,22 @@ export function PageStrategy() {
     setInitiativesExhausted(false);
   }, [data?.targetScenarioId]);
 
+  // Choices at stake (Decisions tab): active choices only, each with the confirmed forces whose
+  // Matrix answer ticked it — same grouping MXStakes uses in the Matrix (matrix-v3-mapping.ts).
+  const placementBySignal = React.useMemo(
+    () => Object.fromEntries(store.matrixPlacements.map((p) => [p.signalId, p])),
+    [store.matrixPlacements]
+  );
+  const choicesAtStake = React.useMemo(
+    () => groupForcesByChoice(store.strategicChoices.filter((c) => !c.archived), store.signals, placementBySignal),
+    [store.strategicChoices, store.signals, placementBySignal]
+  );
+  const exposedChoiceCount = choicesAtStake.filter((r) => r.forces.length > 0).length;
+  const criticalForceIds = React.useMemo(
+    () => new Set(store.matrixPlacements.filter((p) => p.confirmed && mxQuadrantOf(p) === "critical").map((p) => p.signalId)),
+    [store.matrixPlacements]
+  );
+
   if (!projectId) return <div className="flex-1 p-5 text-sm text-muted-foreground">Select a project to see Strategy.</div>;
   if (loading && !data) return <div className="flex-1 p-5 text-sm text-muted-foreground">Loading…</div>;
   if (!data) return <div className="flex-1 p-5 text-sm text-muted-foreground">Couldn&apos;t load Strategy. Try reloading.</div>;
@@ -435,6 +453,71 @@ export function PageStrategy() {
 
         {tab === "decisions" && (
         <>
+        {/* Choices at stake — the Matrix v3 handoff's Prompt 6.1 ("seed the decision list from
+            strategic_choices"), placed here per the 2026-12-23 decision: user-owned forks kept
+            separate from the reactive, AI-raised action cards below. Read-only; choices are
+            edited in the Matrix. */}
+        <div className="rounded-xl border border-border bg-card p-5 shadow-card">
+          {sectionHeader(
+            "Choices at stake",
+            exposedChoiceCount > 0
+              ? `${exposedChoiceCount} of your ${choicesAtStake.length} strategic choices would change with forces you've placed. The most exposed come first.`
+              : "Your strategic choices, and which forces in the Matrix would change each one.",
+            <Button variant="ghost" size="sm" onClick={() => navigate("/matrix")}>
+              Open Matrix
+            </Button>
+          )}
+          {store.matrixPlacementsLoading ? (
+            <div className="text-[13px] text-muted-foreground">Loading…</div>
+          ) : choicesAtStake.length === 0 ? (
+            <div className="text-[13px] text-muted-foreground">
+              No strategic choices yet. They&apos;re drafted from your onboarding interview the first time you open the Matrix.
+            </div>
+          ) : (
+            <div className="flex flex-col">
+              {choicesAtStake.map(({ choice, forces }) => (
+                <div key={choice.id} className="flex flex-col gap-1.5 border-t border-[#F3F4F6] py-2.5 first:border-t-0 first:pt-0">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-[13.5px] font-semibold text-brand-dark">{choice.title}</div>
+                      {choice.detail && <div className="text-[12px] text-muted-foreground">{choice.detail}</div>}
+                    </div>
+                    <span className={cn("whitespace-nowrap font-mono text-[10.5px]", forces.length >= 3 ? "text-brand-orange700" : "text-text-3")}>
+                      {forces.length ? `${forces.length} ${forces.length === 1 ? "FORCE" : "FORCES"}` : "NONE YET"}
+                    </span>
+                  </div>
+                  {forces.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {forces.map((f) => {
+                        const critical = criticalForceIds.has(f.id);
+                        return (
+                          <button
+                            key={f.id}
+                            onClick={() => navigate(`/matrix?focus=${encodeURIComponent(f.id)}`)}
+                            title={critical ? `${f.title}. A critical uncertainty, so it can be a scenario axis.` : f.title}
+                            className={cn(
+                              "inline-flex max-w-full items-center gap-1.5 rounded-full border bg-white px-2 py-0.5 text-[11.5px] text-[#374151] hover:border-border-strong",
+                              critical ? "border-brand-orange100 bg-brand-orangeLight text-brand-orange700" : "border-border"
+                            )}
+                          >
+                            <span className="h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: CATEGORY_COLOR[f.category] ?? "#9CA3AF" }} />
+                            <span className="truncate">{f.title}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ))}
+              {exposedChoiceCount === 0 && (
+                <button onClick={() => navigate("/matrix")} className="mt-2 self-start text-[12.5px] text-brand-orange underline">
+                  Place forces in the Matrix to see which choices are exposed →
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Recommended actions */}
         <div className="rounded-xl border border-border bg-card p-5 shadow-card">
           {sectionHeader(

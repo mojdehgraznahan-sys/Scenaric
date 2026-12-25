@@ -504,6 +504,9 @@ export function PageSignals() {
     }
   };
 
+  // Nothing loaded yet and still fetching either list — until then, an empty list isn't empty.
+  const initialLoading = (store.signalsLoading || store.eventsLoading) && signals.length === 0 && events.length === 0;
+
   return (
     <div className="scroll-y flex-1 overflow-y-auto p-5">
       <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-[18px] shadow-card">
@@ -576,10 +579,11 @@ export function PageSignals() {
           </span>
         </div>
 
-        {store.signalsLoading && store.eventsLoading && signals.length === 0 && events.length === 0 && (
-          <div className="text-center text-xs text-muted-foreground">Loading your signals…</div>
-        )}
+        {/* First load: show only this line — not alongside the Inbox's "Every event is tied to a
+            force." and "No forces in this category yet.", which read as real empty states. */}
+        {initialLoading && <div className="text-center text-xs text-muted-foreground">Loading your signals…</div>}
 
+        {!initialLoading && (
         <Inbox items={inboxFiltered} total={inbox.length} onOpen={setOpenEventId} onGroup={onGroupInbox} grouping={grouping}>
           {(forceProposals.length > 0 || lastLeftoverIds.length > 0) && (
             <GroupProposals
@@ -593,6 +597,7 @@ export function PageSignals() {
             />
           )}
         </Inbox>
+        )}
 
         <div className="flex flex-wrap items-baseline gap-2.5">
           <span className="whitespace-nowrap text-sm font-semibold">Forces · {forces.length}</span>
@@ -621,7 +626,7 @@ export function PageSignals() {
             />
           ))}
         </div>
-        {forces.length === 0 && <div className="text-[12.5px] text-text-3">No forces in this category yet.</div>}
+        {!initialLoading && forces.length === 0 && <div className="text-[12.5px] text-text-3">No forces in this category yet.</div>}
 
         {/* Suggestions/Scores (Ask AI's Find/Rank review queues) sit below Forces, not above —
             they populate a beat after first paint (a separate fetch each), and rendering them

@@ -290,7 +290,8 @@ export interface NewsFeedSummary {
 // runIndicatorMonitoringForAllProjects shape (shared batchId, serial per-project loop,
 // per-project errors collected rather than aborting the whole run). Skips any project whose
 // AI Analyst "Suggest signals from external news feeds" toggle is off
-// (project_ai_settings.suggest_from_news_feeds, default true when no row exists) — this is
+// (project_ai_settings.suggest_from_news_feeds; off by default and when no row exists, since
+// 0058 — a project runs only if it opted in) — this is
 // the only pipeline that toggle gates; the separate Knowledge Base news connector
 // (ai-news-feed.ts's pullNewsFeed) is untouched.
 export async function runNewsFeedForAllProjects(): Promise<NewsFeedSummary> {
@@ -310,7 +311,7 @@ export async function runNewsFeedForAllProjects(): Promise<NewsFeedSummary> {
   const errors: { projectId: string; message: string }[] = [];
 
   for (const project of projects) {
-    if (settingsByProject.get(project.id)?.suggest_from_news_feeds === false) {
+    if (settingsByProject.get(project.id)?.suggest_from_news_feeds !== true) {
       projectsSkipped += 1;
       continue;
     }

@@ -5,7 +5,7 @@
 //
 // Same convention as pole-backfill.ts / indicators-retirement-seed.ts: a plain admin-client
 // function, dry-run by default, safe to rerun, triggered once by an admin (a temporary script
-// or route), never wired into a cron.
+// or route), never wired into a cron. Now run from /admin's Maintenance card by a super admin.
 //
 // For every project with matrix placements but no strategic choices, it drafts the choices. It
 // deliberately does NOT invent choice_ids for existing placements: nobody but the user can say
@@ -15,6 +15,8 @@
 // resolution — so `bet` is pre-filled from it (a → 1, b → 5, both → 3) and the user only has
 // to answer Question 1.
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+import { ForbiddenError } from "@/lib/ai/errors";
 import { draftChoicesWith, CHOICE_COUNT } from "@/lib/choices/draft-core";
 
 export interface ChoicesBackfillRow {
@@ -31,6 +33,13 @@ export interface ChoicesBackfillRow {
 const BET_FROM_PLAUSIBLE: Record<string, number> = { a: 1, b: 5, both: 3 };
 
 export async function backfillStrategicChoices(options: { apply: boolean }): Promise<ChoicesBackfillRow[]> {
+  // Triggered from /admin (POST /api/admin/backfill-choices). Checked here as well as in the
+  // route: this is an exported server action that runs on the service-role client, so it must
+  // refuse anyone but a super admin no matter how it gets called.
+  const { data: isSuperAdmin, error: authError } = await createClient().rpc("is_super_admin");
+  if (authError) throw authError;
+  if (!isSuperAdmin) throw new ForbiddenError("Super admin access required.");
+
   const supabase = createAdminClient();
 
   const { data: placements, error: placementsError } = await supabase

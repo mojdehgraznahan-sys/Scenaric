@@ -55,8 +55,10 @@ import {
 import { listStrategicChoices, setStrategicChoices as setStrategicChoicesAction, type StrategicChoice } from "./actions/choices";
 import { dismissForceCheck as dismissForceCheckAction } from "./actions/force-checks";
 import { qualifyForce as qualifyForceAction } from "./actions/ai-force-qualify";
+import { draftRankingQuestions as draftRankingQuestionsAction } from "./actions/ai-ranking-questions";
+import type { RankingQuestions } from "./ranking-questions";
 import type { ForceCheck } from "./force-shape";
-import type { MatrixBucket } from "./matrix-mapping";
+import type { MxQuadrant } from "./matrix-v3-mapping";
 import { buildScenarios as buildScenariosAction, type AxisInput } from "./actions/ai-scenarios";
 import { getScenarios, setScenarioArchived, type ScenarioWithAxes } from "./actions/scenarios";
 import type {
@@ -447,6 +449,11 @@ export interface Store {
   forceChecks: Record<string, ForceCheck>;
   /** Runs (or refreshes) the verdict for one force. Cheap on a cache hit — see qualifyForce. */
   qualifyForce: (projectId: string, signalId: string) => Promise<void>;
+  /** Matrix Phase 4 — per-force ranking-question wording (0059), keyed by signal id. Possibly
+   *  stale: check isRankingQuestionsStale against the force's current wording before use. */
+  rankingQuestions: Record<string, RankingQuestions>;
+  /** Drafts (or returns the cached) questions for one force. Null result = keep generic wording. */
+  draftRankingQuestions: (projectId: string, signalId: string) => Promise<void>;
   dismissForceCheck: (projectId: string, signalId: string) => Promise<void>;
   setMatrixPlacement: (projectId: string, signalId: string, impactAns: ImpactAnswer, plausible: Plausible, assessedEventIds: string[]) => Promise<void>;
   // Matrix v3's placement call: answers in, server-derived row out. setMatrixPlacement above
@@ -500,18 +507,19 @@ export interface Store {
   // convention as Strategy's "Suggest a hedge".
   monitoringAskAiContext: { selectedEvent: { id: string; title: string } | null } | null;
   setMonitoringAskAiContext: (v: { selectedEvent: { id: string; title: string } | null } | null) => void;
-  // Matrix's own Ask AI scoping — "Why is this signal a critical uncertainty?" needs
-  // selectedDot (the currently-selected dot's signal id/title/bucket); "Are my two selected
+  // Matrix's own Ask AI scoping, set by page-matrix.tsx from the force selected in MatrixV2 —
+  // "Why is this signal a critical uncertainty?" needs selectedDot (that force's id/title and
+  // its v3 quadrant, null while unplaced); "Are my two selected
   // axes truly independent?" needs topAxisPair to have exactly 2 entries. The other four tasks
   // need neither, just store.activeProjectId, same convention as Strategy's "Suggest a hedge".
   matrixAskAiContext: {
-    selectedDot: { signalId: string; title: string; bucket: MatrixBucket | null } | null;
+    selectedDot: { signalId: string; title: string; quadrant: MxQuadrant | null } | null;
     topAxisPair: { signalId: string; title: string }[];
     axesLocked: boolean;
   } | null;
   setMatrixAskAiContext: (
     v: {
-      selectedDot: { signalId: string; title: string; bucket: MatrixBucket | null } | null;
+      selectedDot: { signalId: string; title: string; quadrant: MxQuadrant | null } | null;
       topAxisPair: { signalId: string; title: string }[];
       axesLocked: boolean;
     } | null
@@ -816,6 +824,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [axisHeadlines, setAxisHeadlinesState] = useState<Record<string, string>>({});
   const [strategicChoices, setStrategicChoicesState] = useState<StrategicChoice[]>([]);
   const [forceChecks, setForceChecksState] = useState<Record<string, ForceCheck>>({});
+  const [rankingQuestions, setRankingQuestionsState] = useState<Record<string, RankingQuestions>>({});
 
   useEffect(() => {
     if (!activeProjectId) {
@@ -824,6 +833,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setAxisHeadlinesState({});
       setStrategicChoicesState([]);
       setForceChecksState({});
+      setRankingQuestionsState({});
       setMatrixPlacementsLoading(false);
       return;
     }
@@ -837,6 +847,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setAxisHeadlinesState(result.headlines);
         setStrategicChoicesState(result.choices);
         setForceChecksState(Object.fromEntries(result.forceChecks.map((c) => [c.signalId, c])));
+        setRankingQuestionsState(result.rankingQuestions);
       })
       .catch((err) => console.error("[store] failed to load matrix v2 data", err))
       .finally(() => {
@@ -889,6 +900,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const check = await qualifyForceAction(projectId, signalId);
     setForceChecksState((prev) => {
       if (check) return { ...prev, [signalId]: check };
+      if (!(signalId in prev)) return prev;
+      const next = { ...prev };
+      delete next[signalId];
+      return next;
+    });
+  }, []);
+
+  const draftRankingQuestions = useCallback(async (projectId: string, signalId: string) => {
+    const questions = await draftRankingQuestionsAction(projectId, signalId);
+    if (activeProjectIdRef.current !== projectId) return;
+    setRankingQuestionsState((prev) => {
+      if (questions) return { ...prev, [signalId]: questions };
       if (!(signalId in prev)) return prev;
       const next = { ...prev };
       delete next[signalId];
@@ -1064,6 +1087,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           setAxisHeadlinesState(result.headlines);
           setStrategicChoicesState(result.choices);
           setForceChecksState(Object.fromEntries(result.forceChecks.map((c) => [c.signalId, c])));
+          setRankingQuestionsState(result.rankingQuestions);
         })
         .catch((err) => console.error("[store] realtime refresh (matrix v2) failed", err));
 
@@ -1243,7 +1267,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   } | null>(null);
   const [monitoringAskAiContext, setMonitoringAskAiContext] = useState<{ selectedEvent: { id: string; title: string } | null } | null>(null);
   const [matrixAskAiContext, setMatrixAskAiContext] = useState<{
-    selectedDot: { signalId: string; title: string; bucket: MatrixBucket | null } | null;
+    selectedDot: { signalId: string; title: string; quadrant: MxQuadrant | null } | null;
     topAxisPair: { signalId: string; title: string }[];
     axesLocked: boolean;
   } | null>(null);
@@ -1330,6 +1354,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     strategicChoices,
     forceChecks,
     qualifyForce,
+    rankingQuestions,
+    draftRankingQuestions,
     dismissForceCheck,
     setMatrixPlacement,
     setMatrixPlacementV3,

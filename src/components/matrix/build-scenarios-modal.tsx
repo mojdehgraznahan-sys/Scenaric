@@ -11,6 +11,7 @@ import type { Navigate } from "@/lib/use-navigate";
 import type { Quadrant, SteepCategory } from "@/lib/types";
 import type { IndependenceResult } from "@/lib/actions/ai-matrix";
 import { axisMeta } from "./axis-data";
+import { mxQuadrantOf } from "@/lib/matrix-v3-mapping";
 
 const QUAD_COLOR: Record<Quadrant, string> = { TL: "#3B82F6", TR: "#10B981", BL: "#EF4444", BR: "#F97316" };
 const QUAD_TINT: Record<Quadrant, string> = { TL: "#EFF6FF", TR: "#FFF7ED", BL: "#FEF2F2", BR: "rgba(245,243,255,0.6)" };
@@ -61,7 +62,6 @@ export function BuildScenariosModal({
 }) {
   const store = useStore();
   const signals = store.signals || store.seed.signals;
-  const dots = store.matrixDots || [];
   const currentAxes = store.criticalUncertainties || [];
 
   const [step, setStep] = React.useState(1);
@@ -74,8 +74,13 @@ export function BuildScenariosModal({
   const [building, setBuilding] = React.useState(false);
 
   const candidates = React.useMemo(
-    () => dots.filter((d) => d.bucket === "critical_uncertainty").map((d) => signals.find((s) => s.id === d.sigId)).filter(Boolean),
-    [dots, signals]
+    () => {
+      // Matrix v3: axis candidates are forces the team placed in the critical quadrant — the same
+      // rule set_axes enforces — not the retired matrix_dots.bucket classification.
+      const critical = new Set(store.matrixPlacements.filter((p) => p.confirmed && mxQuadrantOf(p) === "critical").map((p) => p.signalId));
+      return signals.filter((s) => critical.has(s.id));
+    },
+    [store.matrixPlacements, signals]
   ) as typeof signals;
 
   const sigById = (id: string) => signals.find((s) => s.id === id);

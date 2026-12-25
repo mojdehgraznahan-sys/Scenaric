@@ -12,6 +12,8 @@ import { ROLE_LABELS, TOTAL_PROJECT_STEPS } from "@/lib/org-roles";
 import { enterViewAs } from "@/lib/view-as";
 import { useStore } from "@/lib/store";
 import type { AdminOrgRow } from "@/lib/actions/admin";
+import type { ChoicesBackfillRow } from "@/lib/actions/choices-backfill";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 function relativeTime(iso: string | null): string {
   if (!iso) return "—";
@@ -37,6 +39,130 @@ function StepBar({ done }: { done: number }) {
       <span className="font-mono text-[11px] text-text-3">
         {done}/{TOTAL_PROJECT_STEPS}
       </span>
+    </div>
+  );
+}
+
+// Matrix v3 choices backfill (choices-backfill.ts): dry run first, read the report, then apply.
+// Apply only appears after a dry run and asks for confirmation — it drafts choices with one model
+// call per project that has none, and writes pre-filled bets.
+function BackfillCard() {
+  const [rows, setRows] = React.useState<ChoicesBackfillRow[] | null>(null);
+  const [mode, setMode] = React.useState<"dry" | "applied" | null>(null);
+  const [running, setRunning] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
+
+  const run = async (apply: boolean) => {
+    setRunning(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/backfill-choices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apply }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error || `Request failed (${res.status}).`);
+      setRows(body as ChoicesBackfillRow[]);
+      setMode(apply ? "applied" : "dry");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The backfill failed.");
+    } finally {
+      setRunning(false);
+      setConfirmOpen(false);
+    }
+  };
+
+  const pending = rows?.filter((r) => r.choicesCreated > 0 || r.betsPrefilled > 0) ?? [];
+  const totals = (rows ?? []).reduce(
+    (t, r) => ({ choices: t.choices + r.choicesCreated, bets: t.bets + r.betsPrefilled, reanswer: t.reanswer + r.flaggedForReanswer }),
+    { choices: 0, bets: 0, reanswer: 0 }
+  );
+  const draftProjects = rows?.filter((r) => r.choicesCreated > 0).length ?? 0;
+
+  return (
+    <div className="mb-6 rounded-xl border border-border bg-white p-4">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <div className="text-[14px] font-semibold">Maintenance · Matrix v3 choices backfill</div>
+          <p className="mt-1 max-w-[680px] text-[12.5px] text-muted-foreground">
+            Drafts strategic choices for every project that has Matrix placements but no choices, and pre-fills each old placement&apos;s bet
+            from its earlier answer. It never ticks choices for a placement: those keep the &quot;placed with the old question&quot; note
+            until the user re-answers. Start with a dry run; it writes nothing and makes no AI calls.
+          </p>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <Button variant="ghost" size="sm" disabled={running} onClick={() => run(false)}>
+            {running && !confirmOpen ? "Running…" : "Dry run"}
+          </Button>
+          {mode === "dry" && pending.length > 0 && (
+            <Button variant="dark" size="sm" disabled={running} onClick={() => setConfirmOpen(true)}>
+              Apply…
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {error && <div className="mt-3 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[13px] text-[#7F1D1D]">{error}</div>}
+
+      {rows && (
+        <div className="mt-3">
+          <div className="mb-1.5 font-mono text-[11px] text-text-3">
+            {mode === "applied" ? "APPLIED" : "DRY RUN"} · {rows.length} PROJECT{rows.length === 1 ? "" : "S"} WITH PLACEMENTS · {totals.choices} CHOICES{" "}
+            {mode === "applied" ? "CREATED" : "TO DRAFT"} · {totals.bets} BETS {mode === "applied" ? "PRE-FILLED" : "TO PRE-FILL"} · {totals.reanswer} TO
+            RE-ANSWER
+          </div>
+          {rows.length === 0 ? (
+            <div className="text-[13px] text-muted-foreground">No project has Matrix placements, so there&apos;s nothing to backfill.</div>
+          ) : (
+            <table className="w-full text-left text-[12.5px]">
+              <thead className="font-mono text-[10.5px] uppercase text-text-3">
+                <tr>
+                  <th className="py-1 font-normal">Project</th>
+                  <th className="py-1 text-right font-normal">Placements</th>
+                  <th className="py-1 text-right font-normal">Choices</th>
+                  <th className="py-1 text-right font-normal">Bets</th>
+                  <th className="py-1 text-right font-normal">To re-answer</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.projectId} className="border-t border-[#F3F4F6]">
+                    <td className="py-1.5">
+                      {r.projectName}
+                      {r.error && <div className="text-[11.5px] text-[#B91C1C]">{r.error}</div>}
+                    </td>
+                    <td className="py-1.5 text-right font-mono">{r.placements}</td>
+                    <td className="py-1.5 text-right font-mono">{r.choicesCreated || "—"}</td>
+                    <td className="py-1.5 text-right font-mono">{r.betsPrefilled || "—"}</td>
+                    <td className="py-1.5 text-right font-mono">{r.flaggedForReanswer || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      <Dialog open={confirmOpen} onOpenChange={(o) => !running && setConfirmOpen(o)}>
+        <DialogContent className="max-w-[440px] rounded-2xl p-6">
+          <DialogTitle className="mb-2 text-lg font-semibold tracking-[-0.01em]">Apply the backfill?</DialogTitle>
+          <p className="text-[13px] text-muted-foreground">
+            This drafts choices for {draftProjects} project{draftProjects === 1 ? "" : "s"} (one AI call each) and pre-fills {totals.bets} bet
+            {totals.bets === 1 ? "" : "s"}. It changes customer data on whichever database this app points at. It&apos;s safe to run again: projects
+            that already have choices are skipped.
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="ghost" size="sm" disabled={running} onClick={() => setConfirmOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="sm" disabled={running} onClick={() => run(true)}>
+              {running ? "Applying…" : "Apply"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -108,6 +234,8 @@ export function PageAdmin() {
             className="w-[300px]"
           />
         </div>
+
+        <BackfillCard />
 
         {error && <div className="mb-4 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[13px] text-[#7F1D1D]">{error}</div>}
 

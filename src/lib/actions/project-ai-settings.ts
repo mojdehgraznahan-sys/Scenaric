@@ -18,7 +18,8 @@ export type ProjectAiSettings = Omit<Database["public"]["Tables"]["project_ai_se
 // behaves identically to one whose row was just inserted with all defaults.
 const DEFAULT_SETTINGS: Omit<ProjectAiSettings, "project_id"> = {
   auto_extract_insights: true,
-  suggest_from_news_feeds: true,
+  // Off since 0058 — the daily news-feed cron runs only for projects that opt in.
+  suggest_from_news_feeds: false,
   weekly_digest: false,
   strict_schwartz_mode: true,
   // Off, so a project costs nothing on a schedule until someone asks it to. See 0056.

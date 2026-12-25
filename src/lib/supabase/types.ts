@@ -533,6 +533,42 @@ export interface Database {
         };
         Relationships: [];
       };
+      // Matrix Phase 4 (0059_ranking_questions.sql) — the two ranking questions worded for one
+      // force, cached against the wording they were drafted from. PK is (project_id, signal_id).
+      ranking_questions: {
+        Row: {
+          project_id: string;
+          signal_id: string;
+          q1: string;
+          q2: string;
+          checked_title: string;
+          checked_pole_a: string;
+          checked_pole_b: string;
+          checked_choices: string[];
+          drafted_at: string;
+        };
+        Insert: {
+          project_id: string;
+          signal_id: string;
+          q1: string;
+          q2: string;
+          checked_title: string;
+          checked_pole_a?: string;
+          checked_pole_b?: string;
+          checked_choices?: string[];
+          drafted_at?: string;
+        };
+        Update: {
+          q1?: string;
+          q2?: string;
+          checked_title?: string;
+          checked_pole_a?: string;
+          checked_pole_b?: string;
+          checked_choices?: string[];
+          drafted_at?: string;
+        };
+        Relationships: [];
+      };
       // Matrix force-qualification gate (0055_force_checks.sql) — one cached verdict per force
       // on whether it's shaped like a driving force at all. PK is (project_id, signal_id).
       force_checks: {

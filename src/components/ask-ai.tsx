@@ -63,6 +63,11 @@ import type { SettingsChatResult } from "@/lib/actions/ai-settings-chat";
 import type { KnowledgeChatResult } from "@/lib/actions/ai-knowledge-chat";
 import type { ExplainDotResult, CoverageGapsResult, AlternateAxisPairResult, BucketSummaryResult } from "@/lib/actions/ai-matrix-tasks";
 import type { IndependenceResult } from "@/lib/actions/ai-matrix";
+import { MX_QUADRANT_LABELS, mxPlace2, mxQuadrantOf, mxCnt } from "@/lib/matrix-v3-mapping";
+import type { MatrixChatResult } from "@/lib/actions/ai-matrix-chat";
+import { MxBetPicker, MxChoicePicker } from "@/components/matrix/MatrixV2";
+import { GENERIC_Q1, genericQ2, isRankingQuestionsStale } from "@/lib/ranking-questions";
+import { arePolesWeak } from "@/lib/poles";
 
 interface ChatMsg {
   role: "ai" | "user";
@@ -92,6 +97,11 @@ interface ChatMsg {
   // never appears on the default closed-book "Send" path.
   researched?: boolean;
   webCitations?: { title: string; url: string }[];
+  // Matrix chat (ai-matrix-chat.ts): new wording for one force, applied only on the user's click.
+  suggestedReframe?: MatrixChatResult["suggestedReframe"];
+  // Matrix "Walk me through ranking this force": which step of the guided placement this
+  // message is. Client-side only, no model call.
+  walkStep?: "q1" | "q2" | "result";
 }
 
 const INITIAL: ChatMsg[] = [
@@ -252,20 +262,28 @@ interface SignalsResultEntry {
   wildcards?: TestWildcardsResult;
 }
 
-// Matrix mode — fixed task menu, never freeform, same shape as Storyline/Narrative (no
-// ScenarioChatPanel): Step 4 (Rank forces) is closed-book, and you asked for 6 canned prompts,
-// not a chat. "explain_dot" and "check_independence" need page context (store.matrixAskAiContext,
+// Matrix mode — the six fixed tasks below, plus (since Matrix Phase 3, 2026-12) a grounded
+// "Ask anything…" chat and a guided "Walk me through ranking this force". This DELIBERATELY
+// REVERSES the earlier decision recorded here ("6 canned prompts, not a chat"): the user asked
+// for a chat. Step 4 stays closed-book and the chat may never place or rank a force — see
+// ai-matrix-chat.ts's header. "explain_dot" and "check_independence" need page context (store.matrixAskAiContext,
 // see needsDot/needsAxisPair below); the other four need only store.activeProjectId.
 type MatrixTaskId = "explain_dot" | "check_independence" | "coverage_gaps" | "alternate_axis_pair" | "predetermined_elements" | "wildcards";
 
 const MATRIX_TASKS: { id: MatrixTaskId; label: string; needsDot: boolean; needsAxisPair: boolean }[] = [
-  { id: "explain_dot", label: "Why is this signal a critical uncertainty?", needsDot: true, needsAxisPair: false },
+  { id: "explain_dot", label: "Why is this force where it is?", needsDot: true, needsAxisPair: false },
   { id: "check_independence", label: "Are my two selected axes truly independent?", needsDot: false, needsAxisPair: true },
   { id: "coverage_gaps", label: "What am I missing?", needsDot: false, needsAxisPair: false },
   { id: "alternate_axis_pair", label: "Suggest an alternate axis pair", needsDot: false, needsAxisPair: false },
   { id: "predetermined_elements", label: "Explain the predetermined elements", needsDot: false, needsAxisPair: false },
   { id: "wildcards", label: "Any wildcards I should know about?", needsDot: false, needsAxisPair: false },
 ];
+
+class MatrixTaskError extends Error {
+  constructor(public readonly userMessage: string | null) {
+    super(userMessage ?? "Matrix task failed");
+  }
+}
 
 interface MatrixResultEntry {
   task: MatrixTaskId;
@@ -353,6 +371,7 @@ function ScenarioChatPanel({
   onAddEvent,
   onAddSignal,
   activeProjectId,
+  renderExtra,
 }: {
   messages: ChatMsg[];
   input: string;
@@ -368,6 +387,9 @@ function ScenarioChatPanel({
   // Signals-only — mirrors onAddOption/onAddEvent's confirm-before-save contract.
   onAddSignal?: (index: number) => void;
   activeProjectId?: string | null;
+  // Matrix-only: extra content under a message (the reframe card, the ranking walkthrough's
+  // controls). Omitted everywhere else, so every other chat renders exactly as before.
+  renderExtra?: (m: ChatMsg, index: number) => React.ReactNode;
 }) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
@@ -486,6 +508,7 @@ function ScenarioChatPanel({
                   )}
                 </div>
               )}
+              {renderExtra?.(m, i)}
             </div>
           ))}
           {thinking && (
@@ -996,9 +1019,9 @@ export function AskAI({
     }
   };
 
-  // Matrix mode — fixed task menu, never freeform, same convention as Storyline/Narrative
-  // above (no ScenarioChatPanel — Step 4 is closed-book and this is 6 canned prompts, not a
-  // chat). Results are ephemeral diagnostics, same reasoning as Storyline's.
+  // Matrix mode's six fixed tasks. Results are ephemeral diagnostics, same reasoning as
+  // Storyline's. (The Matrix chat and ranking walkthrough below were added in Phase 3/4 — see
+  // the MATRIX_TASKS comment for why that reverses the earlier "no chat here" decision.)
   const [matrixResults, setMatrixResults] = React.useState<MatrixResultEntry[]>([]);
   const [runningMatrixTask, setRunningMatrixTask] = React.useState<MatrixTaskId | null>(null);
 
@@ -1022,7 +1045,12 @@ export function AskAI({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok) throw new Error(`Request failed (${res.status}).`);
+      if (!res.ok) {
+        // 400/403 messages are app-written (e.g. "Place this force on the Matrix first…") and
+        // safe to show; anything else stays generic.
+        const errBody = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new MatrixTaskError(res.status === 400 || res.status === 403 ? errBody?.error ?? null : null);
+      }
       const data = await res.json();
       const entry: MatrixResultEntry = { task: taskId, ts: Date.now(), ok: true };
       if (taskId === "explain_dot") entry.dotExplanation = data as ExplainDotResult;
@@ -1033,10 +1061,199 @@ export function AskAI({
       setMatrixResults((r) => [entry, ...r]);
     } catch (err) {
       console.error("[ask-ai] matrix task failed", err);
-      setMatrixResults((r) => [{ task: taskId, ts: Date.now(), ok: false, error: "Something went wrong running that task." }, ...r]);
+      const message = err instanceof MatrixTaskError && err.userMessage ? err.userMessage : "Something went wrong running that task.";
+      setMatrixResults((r) => [{ task: taskId, ts: Date.now(), ok: false, error: message }, ...r]);
     } finally {
       setRunningMatrixTask(null);
     }
+  };
+
+  // ── Matrix chat (Phase 3) ── grounded in the project's forces/choices/placements and the force
+  // selected on the Matrix (askMatrixChat). Resets on project change, same as the other chats.
+  const [matrixChatMessages, setMatrixChatMessages] = React.useState<ChatMsg[]>([]);
+  const [matrixChatInput, setMatrixChatInput] = React.useState("");
+  const [matrixChatThinking, setMatrixChatThinking] = React.useState(false);
+  React.useEffect(() => {
+    setMatrixChatMessages([]);
+  }, [store.activeProjectId]);
+
+  const sendMatrixChat = async (text?: string) => {
+    const t = (text || matrixChatInput).trim();
+    const projectId = store.activeProjectId;
+    if (!t || !projectId) return;
+    setMatrixChatMessages((m) => [...m, { role: "user", text: t }]);
+    setMatrixChatInput("");
+    setMatrixChatThinking(true);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/matrix/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: t, signalId: store.matrixAskAiContext?.selectedDot?.signalId ?? null }),
+      });
+      if (!res.ok) throw new Error(`Request failed (${res.status}).`);
+      const data: MatrixChatResult = await res.json();
+      setMatrixChatMessages((m) => [...m, { role: "ai", text: data.answer, cites: data.cites, suggestedReframe: data.suggestedReframe, suggestedForProjectId: projectId }]);
+    } catch (err) {
+      console.error("[ask-ai] matrix chat failed", err);
+      setMatrixChatMessages((m) => [...m, { role: "ai", text: "Something went wrong answering that — try again." }]);
+    } finally {
+      setMatrixChatThinking(false);
+    }
+  };
+
+  // "Use this wording" — the only write the chat can lead to, and only on this click. Same path
+  // as the force-check banner's reframe: an ordinary signal edit, then a fresh check.
+  const applyMatrixReframe = async (index: number) => {
+    const msg = matrixChatMessages[index];
+    const r = msg.suggestedReframe;
+    const projectId = store.activeProjectId;
+    if (!r || msg.added || msg.suggestedForProjectId !== projectId || !projectId) return;
+    try {
+      await store.updateSignal({ id: r.signalId, title: r.title, poleA: r.poleA, poleB: r.poleB });
+      setMatrixChatMessages((m) => m.map((x, i) => (i === index ? { ...x, added: true } : x)));
+      await store.qualifyForce(projectId, r.signalId);
+    } catch (err) {
+      console.error("[ask-ai] failed to apply reframe", err);
+    }
+  };
+
+  // ── "Walk me through ranking this force" (Phase 4) ── asks Q1 and Q2 in the chat with the
+  // SAME controls MXAssess uses (MxChoicePicker / MxBetPicker), then places the force through
+  // store.setMatrixPlacementV3 — the same write the Matrix panel makes. No model call; the
+  // questions use the force's drafted wording when fresh, else the generic v3 wording.
+  const [walk, setWalk] = React.useState<{
+    projectId: string;
+    sigId: string;
+    title: string;
+    poles: [string, string];
+    picked: string[] | null;
+    bet: number | null;
+    placing: boolean;
+    placed: boolean;
+    error: string | null;
+  } | null>(null);
+  React.useEffect(() => {
+    setWalk(null);
+  }, [store.activeProjectId]);
+  const walkForce = (() => {
+    const id = store.matrixAskAiContext?.selectedDot?.signalId;
+    const sig = id ? store.signals.find((x) => x.id === id) : undefined;
+    return sig && !arePolesWeak(sig.title, [sig.poleA, sig.poleB]) ? sig : undefined;
+  })();
+  const questionsFor = (sigId: string) => {
+    const sig = store.signals.find((x) => x.id === sigId);
+    const q = store.rankingQuestions[sigId];
+    const activeTitles = store.strategicChoices.filter((c) => !c.archived).map((c) => c.title);
+    const fresh = sig && q && !isRankingQuestionsStale(q, sig.title, sig.poleA, sig.poleB, activeTitles);
+    return { q1: fresh ? q!.q1 : GENERIC_Q1, q2: fresh ? q!.q2 : genericQ2(store.project.horizon) };
+  };
+  const startWalk = () => {
+    const projectId = store.activeProjectId;
+    if (!walkForce || !projectId) return;
+    setWalk({ projectId, sigId: walkForce.id, title: walkForce.title, poles: [walkForce.poleA, walkForce.poleB], picked: null, bet: null, placing: false, placed: false, error: null });
+    setMatrixChatMessages((m) => [
+      ...m,
+      { role: "user", text: `Walk me through ranking "${walkForce.title}".` },
+      { role: "ai", text: questionsFor(walkForce.id).q1, walkStep: "q1" },
+    ]);
+  };
+  const advanceWalk = (step: "q2" | "result") => {
+    if (!walk) return;
+    setMatrixChatMessages((m) => [
+      ...m,
+      step === "q2"
+        ? { role: "ai", text: questionsFor(walk.sigId).q2, walkStep: "q2" }
+        : { role: "ai", text: "Here's where your two answers put it.", walkStep: "result" },
+    ]);
+  };
+  const placeWalk = async () => {
+    if (!walk || walk.picked === null || walk.bet === null || walk.placed) return;
+    if (store.activeProjectId !== walk.projectId) return;
+    setWalk({ ...walk, placing: true, error: null });
+    try {
+      await store.setMatrixPlacementV3(walk.projectId, walk.sigId, walk.picked, walk.bet, []);
+      setWalk((w) => (w ? { ...w, placing: false, placed: true } : w));
+    } catch (err) {
+      console.error("[ask-ai] walkthrough placement failed", err);
+      setWalk((w) => (w ? { ...w, placing: false, error: "Couldn't place it — try again, or use the Matrix panel." } : w));
+    }
+  };
+  const lastWalkIndex = matrixChatMessages.reduce((last, m, i) => (m.walkStep ? i : last), -1);
+
+  const renderMatrixExtra = (m: ChatMsg, i: number): React.ReactNode => {
+    if (m.suggestedReframe) {
+      const r = m.suggestedReframe;
+      const stale = m.suggestedForProjectId !== store.activeProjectId;
+      return (
+        <div className="mt-2.5 rounded-[10px] border border-border bg-white p-3 text-brand-dark">
+          <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-3">Suggested wording</div>
+          <div className="text-[12px] text-muted-foreground line-through">
+            {r.currentTitle} ({r.currentPoles[0] || "?"} ↔ {r.currentPoles[1] || "?"})
+          </div>
+          <div className="mb-1.5 text-[12.5px] font-semibold">
+            {r.title} ({r.poleA} ↔ {r.poleB})
+          </div>
+          <div className="mb-2.5 text-[12px] italic leading-[1.5] text-muted-foreground">{r.rationale}</div>
+          <Button variant={m.added ? "ghost" : "soft"} size="sm" className="w-full" disabled={m.added || stale} onClick={() => applyMatrixReframe(i)}>
+            {m.added ? "Wording updated ✓" : stale ? "Switched projects — can't apply" : "Use this wording"}
+          </Button>
+        </div>
+      );
+    }
+    if (!m.walkStep || !walk) return null;
+    const live = i === lastWalkIndex && !walk.placed;
+    const choiceList = store.strategicChoices.map((c) => ({ id: c.id, title: c.title, detail: c.detail, archived: c.archived }));
+    if (m.walkStep === "q1") {
+      if (!live) {
+        const titles = (walk.picked ?? []).map((id) => store.strategicChoices.find((c) => c.id === id)?.title).filter(Boolean);
+        return <div className="mt-1.5 text-[11.5px] text-muted-foreground">{titles.length ? `Ticked: ${titles.join(", ")}` : "None of these."}</div>;
+      }
+      return (
+        <div className="mt-2.5 flex flex-col gap-2">
+          <MxChoicePicker
+            choices={choiceList}
+            picked={walk.picked}
+            onToggle={(id) => setWalk((w) => (w ? { ...w, picked: (w.picked ?? []).includes(id) ? (w.picked ?? []).filter((x) => x !== id) : [...(w.picked ?? []), id] } : w))}
+            onNone={() => setWalk((w) => (w ? { ...w, picked: [] } : w))}
+          />
+          <Button variant="soft" size="sm" className="self-start" disabled={walk.picked === null} onClick={() => advanceWalk("q2")}>
+            Next question →
+          </Button>
+        </div>
+      );
+    }
+    if (m.walkStep === "q2") {
+      if (!live) return <div className="mt-1.5 text-[11.5px] text-muted-foreground">Bet: {walk.bet ?? "—"} of 5</div>;
+      return (
+        <div className="mt-2.5 flex flex-col gap-2">
+          <div className="flex justify-between gap-2 text-[11px] text-muted-foreground">
+            <span>← {walk.poles[0]}</span>
+            <span>{walk.poles[1]} →</span>
+          </div>
+          <MxBetPicker value={walk.bet} onChange={(v) => setWalk((w) => (w ? { ...w, bet: v } : w))} />
+          <Button variant="soft" size="sm" className="self-start" disabled={walk.bet === null} onClick={() => advanceWalk("result")}>
+            See where it lands →
+          </Button>
+        </div>
+      );
+    }
+    // result
+    if (walk.picked === null || walk.bet === null) return null;
+    const quadrant = mxQuadrantOf(mxPlace2(walk.picked.length, walk.bet));
+    const already = store.matrixPlacements.some((p) => p.signalId === walk.sigId && p.confirmed);
+    return (
+      <div className="mt-2.5 flex flex-col gap-2 rounded-[10px] border border-border bg-white p-3 text-brand-dark">
+        <div className="font-mono text-[10.5px] uppercase tracking-[0.04em] text-brand-orange">{MX_QUADRANT_LABELS[quadrant]}</div>
+        <div className="text-[12px] leading-[1.5] text-muted-foreground">
+          {walk.picked.length === 0 ? "It changes none of your choices" : `It changes ${mxCnt(walk.picked.length)}`}, and your bet is{" "}
+          {walk.bet === 3 ? "a coin toss" : walk.bet === 1 || walk.bet === 5 ? `sure it ends at "${walk.poles[walk.bet === 1 ? 0 : 1]}"` : `a lean toward "${walk.poles[walk.bet < 3 ? 0 : 1]}"`}.
+        </div>
+        {walk.error && <div className="text-[12px] text-[#B91C1C]">{walk.error}</div>}
+        <Button variant={walk.placed ? "ghost" : "primary"} size="sm" disabled={walk.placed || walk.placing || store.activeProjectId !== walk.projectId} onClick={placeWalk}>
+          {walk.placed ? "Placed ✓" : walk.placing ? "Placing…" : already ? "Move on matrix" : "Place on matrix"}
+        </Button>
+      </div>
+    );
   };
 
   // Knowledge mode — fixed task menu, never freeform (freeform is knowledgeChatMessages below),
@@ -1890,9 +2107,9 @@ export function AskAI({
                 />
               </div>
             ) : context === "matrix" ? (
-              // Fixed task menu, never freeform — no input bar at all for this mode (Step 4 is
-              // closed-book; same shape as the Storyline branch above). Results render as cards
-              // below the menu, newest first.
+              // The six fixed tasks (results as cards, newest first), then — since Matrix Phase 3 —
+              // the guided ranking walkthrough and the grounded "Ask anything…" chat, same layout
+              // as Strategy/Monitoring. Still closed-book; the chat never places or ranks.
               <div className="scroll-y flex flex-1 flex-col gap-2.5 p-4">
                 <div className="flex flex-col gap-1.5">
                   <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">TASKS</div>
@@ -1930,7 +2147,7 @@ export function AskAI({
                           {r.ok && r.dotExplanation && (
                             <div className="text-[12.5px] leading-[1.5]">
                               <div className="mb-1 font-mono text-[10.5px] uppercase tracking-[0.04em] text-brand-orange">
-                                {r.dotExplanation.bucket.replace("_", " ")}
+                                {MX_QUADRANT_LABELS[r.dotExplanation.quadrant]}
                               </div>
                               <p className="m-0 text-muted-foreground">{r.dotExplanation.explanation}</p>
                             </div>
@@ -1987,6 +2204,25 @@ export function AskAI({
                     })}
                   </div>
                 )}
+
+                <button
+                  onClick={startWalk}
+                  disabled={!walkForce || !!(walk && !walk.placed && walk.sigId === walkForce?.id)}
+                  title={!walkForce ? "Select a force with both ends named on the Matrix first" : undefined}
+                  className="mt-1 rounded-[10px] border border-brand-orange100 bg-brand-orangeLight px-3 py-2.5 text-left text-[12.5px] font-medium text-brand-orange700 transition-[border,background] duration-[120ms] hover:bg-[#FEEBD2] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {walkForce ? `Walk me through ranking "${walkForce.title}"` : "Walk me through ranking this force"}
+                </button>
+
+                <ScenarioChatPanel
+                  messages={matrixChatMessages}
+                  input={matrixChatInput}
+                  setInput={setMatrixChatInput}
+                  thinking={matrixChatThinking}
+                  onSend={sendMatrixChat}
+                  activeProjectId={store.activeProjectId}
+                  renderExtra={renderMatrixExtra}
+                />
               </div>
             ) : context === "knowledge" ? (
               // Fixed task menu, never freeform, PLUS the real "Ask anything…" freeform panel

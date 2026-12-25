@@ -37,7 +37,8 @@ import type { SteepCategory } from "@/lib/types";
 import { arePolesWeak, isPoleOk } from "@/lib/poles";
 // Matrix v3's answer -> position mapping. Kept in lib (not inline here) so it can be unit
 // tested against the same table place_force_v3 implements server-side — see that module.
-import { mxPlace2, mxBetFrom, mxPlausibleFromBet, mxImpactAnsFrom, mxCnt } from "@/lib/matrix-v3-mapping";
+import { mxPlace2, mxBetFrom, mxPlausibleFromBet, mxImpactAnsFrom, mxCnt, groupForcesByChoice } from "@/lib/matrix-v3-mapping";
+import { GENERIC_Q1, genericQ2 } from "@/lib/ranking-questions";
 
 export interface MxForce {
   id: string;
@@ -121,6 +122,11 @@ export interface MxApi {
   // force's poles are too generic/duplicate/title-equal to compare (lib/poles.ts's
   // arePolesWeak).
   setPoles: (sigId: string, poles: [string, string]) => void | Promise<void>;
+  // Added for the Matrix copy pass (parked-work README Phase 2): "Draft two front pages →" on a
+  // force with no events drafts one event toward each end (ai-forces.ts generateForPole). These
+  // land as proposals the user accepts or dismisses in the Signals Library — never real events.
+  // Optional: without it the empty state links to Signals instead.
+  draftEvents?: (sigId: string) => Promise<{ drafted: number }>;
   // Matrix v3 — the whole choice list, diffed server-side (insert new as 'user', update edited,
   // archive removed). Optional: MXAssess hides "+ Add a choice" when the host doesn't supply it.
   setChoices?: (choices: MxChoice[]) => void | Promise<void>;
@@ -139,6 +145,9 @@ export interface MatrixV2Props {
   choices?: MxChoice[];
   /** Keyed by force id; sparse, since the gate runs on selection rather than up front. */
   forceChecks?: Record<string, MxForceCheck>;
+  /** Matrix Phase 4 — per-force question wording, keyed by force id. The host passes only fresh
+   *  (non-stale) entries; anything missing falls back to the generic v3 wording. */
+  rankingQuestions?: Record<string, { q1: string; q2: string }>;
   /** Added post-port: `selected` is this component's own state, and the host needs it to run
    *  the qualification gate for whichever force is on screen. Notification only — the host
    *  never drives the selection back. */
@@ -271,6 +280,87 @@ function MXMeta({ ev }: { ev: MxEvent }) {
     </span>
   );
 }
+// Choice chip style — module scope so MxChoicePicker (below) and anything else rendering the same
+// chips share one definition.
+const mxChip = (on: boolean): React.CSSProperties => ({
+  fontFamily: "inherit",
+  textAlign: "left",
+  cursor: "pointer",
+  borderRadius: 9,
+  padding: "7px 10px",
+  display: "flex",
+  flexDirection: "column",
+  gap: 2,
+  lineHeight: 1.3,
+  border: "1px solid " + (on ? "#1E1B2E" : "#E5E7EB"),
+  background: on ? "#1E1B2E" : "#fff",
+  color: on ? "#fff" : "#1E1B2E",
+});
+
+/**
+ * Question 1's answer control — the strategic-choice chips plus "None of these". Extracted (not
+ * copied) from MXAssess so Ask AI's "Walk me through ranking this force" renders the very same
+ * control (Matrix Phase 4). `picked` null = not answered yet; [] = "None of these".
+ */
+export function MxChoicePicker({
+  choices,
+  picked,
+  onToggle,
+  onNone,
+  loading,
+}: {
+  choices: MxChoice[];
+  picked: string[] | null;
+  onToggle: (id: string) => void;
+  onNone: () => void;
+  loading?: boolean;
+}) {
+  mxUseCss();
+  const active = choices.filter((c) => !c.archived);
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      {loading && !active.length
+        ? Array.from({ length: 6 }, (_, i) => <span key={i} className="mx-skel" style={{ height: 32, width: [132, 108, 150, 120, 96, 140][i] }} />)
+        : null}
+      {active.map((c) => {
+        const on = !!picked && picked.includes(c.id);
+        return (
+          <button key={c.id} type="button" aria-pressed={on} onClick={() => onToggle(c.id)} style={mxChip(on)}>
+            <span style={{ fontSize: 12.5, fontWeight: 500 }}>
+              {on ? "✓ " : ""}
+              {c.title}
+            </span>
+            {c.detail && <span style={{ fontSize: 11, color: on ? "#D1D5DB" : "#6B7280" }}>{c.detail}</span>}
+          </button>
+        );
+      })}
+      {!(loading && !active.length) && (
+        <button type="button" aria-pressed={!!picked && picked.length === 0} onClick={onNone} style={{ ...mxChip(!!picked && picked.length === 0), justifyContent: "center" }}>
+          <span style={{ fontSize: 12.5, fontWeight: 500 }}>None of these</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Question 2's answer control — the 5-step bet. Extracted from MXAssess for the same reason. */
+export function MxBetPicker({ value, onChange }: { value: number | null; onChange: (v: number) => void }) {
+  mxUseCss();
+  return (
+    <MXSeg
+      value={value}
+      onChange={onChange}
+      options={[
+        [1, "← Sure"],
+        [2, "← Lean"],
+        [3, "Coin toss"],
+        [4, "Lean →"],
+        [5, "Sure →"],
+      ]}
+    ></MXSeg>
+  );
+}
+
 function MXSeg<V extends string | number>({ value, options, onChange }: { value: V | null; options: [V, string][]; onChange: (v: V) => void }) {
   return (
     <div className="mx-seg">
@@ -307,7 +397,10 @@ function MXPoleEditor({ sig, onSave }: { sig: MxForce; onSave: (poles: [string, 
   const inputStyle: React.CSSProperties = { flex: 1, minWidth: 140, border: "1px solid #FDE68A", borderRadius: 7, padding: "7px 9px", fontSize: 12.5, fontFamily: "inherit", background: "#fff", color: "#1E1B2E" };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 10, padding: "9px 10px" }}>
-      <span style={{ fontSize: 12, fontWeight: 600, color: "#92400E" }}>Name both ends of this force</span>
+      <span style={{ fontSize: 12, fontWeight: 600, color: "#92400E" }}>Which way could this go? Name both ends</span>
+      <span style={{ fontSize: 11.5, color: "#92400E", lineHeight: 1.45 }}>
+        A force is a variable. Both ends are outcomes you could picture — never &ldquo;Doesn&apos;t happen&rdquo;.
+      </span>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <label style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1, minWidth: 140 }}>
           <span style={{ fontSize: 10.5, color: "#92400E" }}>← One end</span>
@@ -507,6 +600,7 @@ function MXAssess({
   choices = [],
   choicesLoading,
   forceCheck,
+  questions,
   pos,
   total,
   onPrev,
@@ -525,6 +619,8 @@ function MXAssess({
   choices?: MxChoice[];
   choicesLoading?: boolean;
   forceCheck?: MxForceCheck;
+  /** Matrix Phase 4 — this force's own wording for the two questions; absent = generic. */
+  questions?: { q1: string; q2: string };
   pos: number;
   total: number;
   onPrev: () => void;
@@ -611,6 +707,25 @@ function MXAssess({
       Add events in Signals Library →
     </button>
   ) : null;
+  const [drafting, setDrafting] = React.useState(false);
+  const [draftNote, setDraftNote] = React.useState<string | null>(null);
+  React.useEffect(() => setDraftNote(null), [sig.id]);
+  const draftFrontPages = async () => {
+    if (!api.draftEvents) return;
+    setDrafting(true);
+    try {
+      const { drafted } = await api.draftEvents(sig.id);
+      setDraftNote(
+        drafted > 0
+          ? `Drafted ${drafted} front page${drafted === 1 ? "" : "s"} for you to review.`
+          : "No credible event found toward either end within your horizon."
+      );
+    } catch {
+      setDraftNote("Couldn't draft front pages — try again from the Signals Library.");
+    } finally {
+      setDrafting(false);
+    }
+  };
   const toggleAxis = (replaceId?: string) => {
     if (lockAxes && onReaxis) {
       onReaxis();
@@ -628,20 +743,6 @@ function MXAssess({
       <span style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.35, textWrap: "pretty" }}>{t}</span>
     </span>
   );
-  const chip = (on: boolean): React.CSSProperties => ({
-    fontFamily: "inherit",
-    textAlign: "left",
-    cursor: "pointer",
-    borderRadius: 9,
-    padding: "7px 10px",
-    display: "flex",
-    flexDirection: "column",
-    gap: 2,
-    lineHeight: 1.3,
-    border: "1px solid " + (on ? "#1E1B2E" : "#E5E7EB"),
-    background: on ? "#1E1B2E" : "#fff",
-    color: on ? "#fff" : "#1E1B2E",
-  });
   const hint = n == null ? "Tick every choice it would change. None is a fine answer." : n === 0 ? "Changes none of your choices: low impact." : `${n} ticked: ${n <= 2 ? "medium" : "high"} impact.`;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -724,7 +825,7 @@ function MXAssess({
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {stepLab("1", "If this swung hard either way, which of these choices would you make differently?")}
+        {stepLab("1", questions?.q1 ?? GENERIC_Q1)}
         {lead ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={{ fontSize: 11.5, color: "#6B7280" }}>For example, picture this headline:</span>
@@ -737,30 +838,31 @@ function MXAssess({
             ></MXHeadline>
           </div>
         ) : (
-          <span style={{ fontSize: 12, color: "#6B7280", display: "flex", gap: 8, flexWrap: "wrap" }}>No events on this force yet. {addLink}</span>
+          <span style={{ fontSize: 12, color: "#6B7280", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "baseline" }}>
+            Nothing concrete to picture yet.{" "}
+            {api.draftEvents && !arePolesWeak(sig.title, sig.poles) ? (
+              drafting ? (
+                <span>Drafting two front pages…</span>
+              ) : draftNote ? (
+                <>
+                  <span>{draftNote}</span>
+                  {onNavigate && (
+                    <button className="mx-link" onClick={() => onNavigate("/signals")}>
+                      Review them in Signals Library →
+                    </button>
+                  )}
+                </>
+              ) : (
+                <button className="mx-link" onClick={draftFrontPages}>
+                  Draft two front pages →
+                </button>
+              )
+            ) : (
+              addLink
+            )}
+          </span>
         )}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-          {choicesLoading && !active.length
-            ? Array.from({ length: 6 }, (_, i) => <span key={i} className="mx-skel" style={{ height: 32, width: [132, 108, 150, 120, 96, 140][i] }} />)
-            : null}
-          {active.map((c) => {
-            const on = !!picked && picked.includes(c.id);
-            return (
-              <button key={c.id} type="button" aria-pressed={on} onClick={() => toggle(c.id)} style={chip(on)}>
-                <span style={{ fontSize: 12.5, fontWeight: 500 }}>
-                  {on ? "✓ " : ""}
-                  {c.title}
-                </span>
-                {c.detail && <span style={{ fontSize: 11, color: on ? "#D1D5DB" : "#6B7280" }}>{c.detail}</span>}
-              </button>
-            );
-          })}
-          {!(choicesLoading && !active.length) && (
-            <button type="button" aria-pressed={!!picked && picked.length === 0} onClick={() => setPicked([])} style={{ ...chip(!!picked && picked.length === 0), justifyContent: "center" }}>
-              <span style={{ fontSize: 12.5, fontWeight: 500 }}>None of these</span>
-            </button>
-          )}
-        </div>
+        <MxChoicePicker choices={choices} picked={picked} onToggle={toggle} onNone={() => setPicked([])} loading={choicesLoading} />
         {api.setChoices &&
           !(choicesLoading && !active.length) &&
           (adding ? (
@@ -794,23 +896,13 @@ function MXAssess({
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {stepLab("2", `If you had to bet today, which front page is more likely over the next ${horizon}?`)}
+        {stepLab("2", questions?.q2 ?? genericQ2(horizon))}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <MXHeadline ev={evA} pole={mxPole(sig, "a")} dir="a" count={A.length} onCycle={() => setIa((i) => i + 1)} emptyText="No event pulling this way yet. Picture the force moving here."></MXHeadline>
           <MXHeadline ev={evB} pole={mxPole(sig, "b")} dir="b" count={B.length} onCycle={() => setIb((i) => i + 1)} emptyText="No event pulling this way yet. Picture the force moving here."></MXHeadline>
         </div>
         {(!A.length || !B.length) && addLink && <span style={{ fontSize: 11.5, color: "#6B7280" }}>One side has no events. {addLink}</span>}
-        <MXSeg
-          value={bet}
-          onChange={setBet}
-          options={[
-            [1, "← Sure"],
-            [2, "← Lean"],
-            [3, "Coin toss"],
-            [4, "Lean →"],
-            [5, "Sure →"],
-          ]}
-        ></MXSeg>
+        <MxBetPicker value={bet} onChange={setBet} />
       </div>
 
       {ready && q && (
@@ -873,9 +965,8 @@ function MXStakes({
   onNavigate?: (path: string) => void;
 }) {
   if (!choices.length) return null;
-  const rows = choices
-    .map((c) => ({ c, f: signals.filter((s) => pBy[s.id] && pBy[s.id].confirmed && (pBy[s.id].choiceIds || []).includes(c.id)) }))
-    .sort((x, y) => y.f.length - x.f.length);
+  // Shared with Strategy › Decisions' "Choices at stake" (matrix-v3-mapping.ts), same rule.
+  const rows = groupForcesByChoice(choices, signals, pBy).map(({ choice, forces }) => ({ c: choice, f: forces }));
   const any = rows.some((r) => r.f.length);
   return (
     <div className="mx-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -928,7 +1019,7 @@ function MXStakes({
       ))}
       {any && onNavigate && (
         <button className="mx-link" style={{ alignSelf: "flex-start" }} onClick={() => onNavigate("/strategy?tab=decisions")}>
-          Prepare responses →
+          See choices at stake in Strategy →
         </button>
       )}
     </div>
@@ -1065,7 +1156,7 @@ function MXQueue({
   const status = (s: MxForce) => {
     const p = pBy[s.id];
     if (!p) return <span style={{ fontSize: 11, color: "#9CA3AF" }}>Not placed</span>;
-    if (!p.confirmed) return <span style={{ fontSize: 11, color: "#B45309" }}>Star rating</span>;
+    if (!p.confirmed) return <span style={{ fontSize: 11, color: "#B45309" }}>Needs re-answering</span>;
     return <MXQBadge q={mxQuad(p)}></MXQBadge>;
   };
   const pct = signals.length ? Math.round((placed.length / signals.length) * 100) : 0;
@@ -1073,7 +1164,7 @@ function MXQueue({
     <div className="mx-card" style={{ padding: 0, overflow: "hidden" }}>
       <div style={{ padding: "12px 12px 10px", display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 13, fontWeight: 600 }}>Forces</span>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>Driving forces</span>
           <span style={{ fontSize: 11.5, color: "#6B7280" }}>
             {placed.length} of {signals.length} placed by events
           </span>
@@ -1123,7 +1214,7 @@ function MXQueue({
   );
 }
 
-export function MatrixV2({ signals, events, placements, axes, headlines, choices = [], choicesLoading, forceChecks = {}, onSelectForce, focal, horizon, api, lockAxes, onBuildScenarios, buildLabel, onReaxis, onNavigate, initialSelected }: MatrixV2Props) {
+export function MatrixV2({ signals, events, placements, axes, headlines, choices = [], choicesLoading, forceChecks = {}, rankingQuestions = {}, onSelectForce, focal, horizon, api, lockAxes, onBuildScenarios, buildLabel, onReaxis, onNavigate, initialSelected }: MatrixV2Props) {
   mxUseCss();
   const pBy = Object.fromEntries(placements.map((p) => [p.sigId, p]));
   const firstOpen = (placements.find((p) => !p.confirmed) || {}).sigId || (signals.find((s) => !pBy[s.id]) || {}).id;
@@ -1207,6 +1298,7 @@ export function MatrixV2({ signals, events, placements, axes, headlines, choices
                 choices={choices}
                 choicesLoading={choicesLoading}
                 forceCheck={forceChecks[sig.id]}
+                questions={rankingQuestions[sig.id]}
                 pos={qi + 1}
                 total={qOrder.length}
                 onPrev={() => goQ(-1)}

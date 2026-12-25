@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MX_BET_X, mxBetFrom, mxCnt, mxImpactAnsFrom, mxImpactY, mxPlace2, mxPlausibleFromBet } from "./matrix-v3-mapping";
+import { MX_BET_X, groupForcesByChoice, mxBetFrom, mxCnt, mxImpactAnsFrom, mxImpactY, mxPlace2, mxPlausibleFromBet, mxQuadrantOf } from "./matrix-v3-mapping";
 
 // design/matrix_v3_handoff/CLAUDE_CODE_MATRIX_V3_PROMPTS.md's own mapping table, and QA
 // checklist items 2-3. The same mapping is implemented independently in SQL by place_force_v3
@@ -110,5 +110,37 @@ describe("mxCnt — the verdict's choice count", () => {
     expect(mxCnt(1)).toBe("1 of your choices");
     expect(mxCnt(2)).toBe("2 of your choices");
     expect(mxCnt(6)).toBe("6 of your choices");
+  });
+});
+
+describe("mxQuadrantOf — mirrors matrix_placements_v.quadrant", () => {
+  it("splits on y < 50 (high impact) and x > 50 (can't call it)", () => {
+    expect(mxQuadrantOf({ x: 86, y: 12 })).toBe("critical");
+    expect(mxQuadrantOf({ x: 16, y: 12 })).toBe("predetermined");
+    expect(mxQuadrantOf({ x: 86, y: 76 })).toBe("monitor");
+    expect(mxQuadrantOf({ x: 16, y: 76 })).toBe("background");
+  });
+  it("treats the exact midlines as low impact / callable, like the SQL", () => {
+    expect(mxQuadrantOf({ x: 50, y: 50 })).toBe("background");
+  });
+});
+
+describe("groupForcesByChoice", () => {
+  const choices = [{ id: "c1" }, { id: "c2" }];
+  const forces = [{ id: "f1" }, { id: "f2" }, { id: "f3" }];
+  it("counts only confirmed placements that ticked the choice, most exposed first", () => {
+    const rows = groupForcesByChoice(choices, forces, {
+      f1: { confirmed: true, choiceIds: ["c2"] },
+      f2: { confirmed: true, choiceIds: ["c1", "c2"] },
+      f3: { confirmed: false, choiceIds: ["c1"] },
+    });
+    expect(rows.map((r) => [r.choice.id, r.forces.map((f) => f.id)])).toEqual([
+      ["c2", ["f1", "f2"]],
+      ["c1", ["f2"]],
+    ]);
+  });
+  it("ignores pre-v3 placements with no choice answer", () => {
+    const rows = groupForcesByChoice(choices, forces, { f1: { confirmed: true, choiceIds: null } });
+    expect(rows.every((r) => r.forces.length === 0)).toBe(true);
   });
 });

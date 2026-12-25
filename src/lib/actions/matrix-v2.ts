@@ -10,6 +10,8 @@ import { createClient } from "@/lib/supabase/server";
 import { AXES_LOCKED } from "@/lib/matrix-mapping";
 import { listStrategicChoices, type StrategicChoice } from "./choices";
 import { listForceChecks } from "./force-checks";
+import { listRankingQuestions } from "./ai-ranking-questions";
+import type { RankingQuestions } from "@/lib/ranking-questions";
 import type { ForceCheck } from "@/lib/force-shape";
 import type { Database } from "@/lib/supabase/types";
 
@@ -37,6 +39,9 @@ export interface MatrixV2Data {
   /** The cached "is this actually a driving force?" verdict per force (0055). Absent for a
    *  force nobody has selected yet — the gate runs lazily, on selection. */
   forceChecks: ForceCheck[];
+  /** Matrix Phase 4 — cached per-force question wording (0059), keyed by signal id. May be stale;
+   *  callers check isRankingQuestionsStale before showing it. */
+  rankingQuestions: Record<string, RankingQuestions>;
   // [x_signal_id, y_signal_id] from the project's active `axes` row, nulls filtered out — so
   // a single picked axis comes back as a 1-element array, matching MatrixV2's `axes` prop shape.
   axisIds: string[];
@@ -48,12 +53,13 @@ export interface MatrixV2Data {
 export async function getMatrixV2Data(projectId: string): Promise<MatrixV2Data> {
   const supabase = createClient();
 
-  const [placementsRes, axesRes, headlinesRes, choices, forceChecks] = await Promise.all([
+  const [placementsRes, axesRes, headlinesRes, choices, forceChecks, rankingQuestions] = await Promise.all([
     supabase.from("matrix_placements_v").select("signal_id, x, y, impact_answer, plausible, confirmed, choice_ids, bet").eq("project_id", projectId),
     supabase.from("axes").select("x_signal_id, y_signal_id").eq("project_id", projectId).eq("is_active", true).maybeSingle(),
     supabase.from("axis_headlines").select("signal_id, side, event_id").eq("project_id", projectId),
     listStrategicChoices(projectId, { includeArchived: true }),
     listForceChecks(projectId),
+    listRankingQuestions(projectId),
   ]);
   if (placementsRes.error) throw placementsRes.error;
   if (axesRes.error) throw axesRes.error;
@@ -72,6 +78,7 @@ export async function getMatrixV2Data(projectId: string): Promise<MatrixV2Data> 
     })),
     choices,
     forceChecks,
+    rankingQuestions,
     axisIds: axesRes.data ? [axesRes.data.x_signal_id, axesRes.data.y_signal_id].filter((id): id is string => !!id) : [],
     headlines: Object.fromEntries(headlinesRes.data.map((h) => [`${h.signal_id}:${h.side}`, h.event_id])),
   };

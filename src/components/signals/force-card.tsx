@@ -41,7 +41,10 @@ function WeakPoleEditor({ sig, onSave }: { sig: Signal; onSave: (poles: [string,
   };
   return (
     <div className="flex flex-col gap-2 rounded-[10px] border border-[#FDE68A] bg-[#FFFBEB] p-2.5">
-      <span className="text-[12px] font-semibold text-[#92400E]">Name both ends of this force</span>
+      <span className="text-[12px] font-semibold text-[#92400E]">Which way could this go? Name both ends</span>
+      <span className="text-[11.5px] leading-[1.45] text-[#92400E]">
+        A force is a variable. Both ends are outcomes you could picture — never &ldquo;Doesn&apos;t happen&rdquo;.
+      </span>
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1">
           <span className="text-[10.5px] text-[#92400E]">← One end</span>

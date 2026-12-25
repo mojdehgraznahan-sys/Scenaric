@@ -11,78 +11,92 @@ import { runStructured } from "@/lib/ai/client";
 import { PERSONA_UNCERTAINTY_CARTOGRAPHER } from "@/lib/ai/personas";
 import { createClient } from "@/lib/supabase/server";
 import { listStrategicChoices } from "./choices";
-import type { MatrixBucket } from "@/lib/matrix-mapping";
+import { ValidationError } from "@/lib/ai/errors";
+import type { MxQuadrant } from "@/lib/matrix-v3-mapping";
 
 const STEEP_CATEGORIES = ["Social", "Technology", "Economic", "Ecological", "Political"] as const;
 const LOCAL_ACTOR_TYPES = ["competitor", "regulator", "customer", "supplier", "partner", "internal_capability"] as const;
 
 // ─────────────────────── "Why is this signal a critical uncertainty?" ───────────────────────
-// Scoped to the selected dot. Narrates the bucket/rationale classifyMatrixBuckets/
-// reclassifySignal (ai-matrix.ts) already computed and persisted — never re-derives a fresh
-// judgment, so this can never disagree with what the dot's own bucket actually is.
+// Scoped to the selected force. Narrates where the user's OWN two answers put it (Matrix v3:
+// which strategic choices it would change → impact; the bet on which way it goes → how callable),
+// read from matrix_placements_v. Never re-judges or moves the placement — the user ranks forces,
+// the AI only explains the consequence of their answers. (Until 2026-12 this read the pre-v2
+// matrix_dots.bucket, a classification the Matrix no longer shows.)
 
 const ExplainDotSchema = z.object({ explanation: z.string() });
 
 const EXPLAIN_DOT_TASK_PROMPT = `${PERSONA_UNCERTAINTY_CARTOGRAPHER}
 
-Task: Narrate, in 2-3 plain sentences, why this signal landed in
-its current Rank Forces bucket — grounded strictly in its already-computed impact/uncertainty
-scores and bucket_rationale below. Do not re-judge the bucket or second-guess it; your job is to
-explain the existing classification clearly, not produce a new one.
+Task: In 2-3 plain sentences, explain why this force sits in its
+current Matrix quadrant — as the direct consequence of the team's own two answers below. Do not
+re-judge the placement, suggest moving it, or second-guess the answers; explain what they mean.
 
-Input: { signal: {title, body, category}, bucket: "critical_uncertainty"|"predetermined"|
-  "background"|"wildcard", bucket_rationale: string, impact: number(1-5), uncertainty: "Low"|
-  "Medium"|"High" }
+How the quadrant follows from the answers:
+- Height (impact) comes from how many of the team's strategic choices this force would change.
+- Side comes from the bet on which way the force goes: bet 1 = confident it ends at pole_a,
+  5 = confident it ends at pole_b, 2/4 = leaning, 3 = a coin toss. A settled bet (1 or 5) is
+  "callable"; 2-4 is "can't call it".
+- critical = changes several choices AND can't be called → eligible as a scenario axis.
+- predetermined = changes choices but can be called → holds in every scenario; plan around it.
+- monitor = can't be called but changes little → worth watching, not an axis.
+- background = changes little and can be called.
+
+Input: { force: { title, body, category, pole_a, pole_b }, quadrant: "critical"|"predetermined"|
+  "monitor"|"background", choices_it_would_change: string[], answered_with_choices: boolean,
+  bet: number | null, settled_pole: string | null }
 
 Rules:
-- Reference the actual impact/uncertainty values and bucket_rationale content — never a generic
-  statement like "this signal seems important."
-- If the bucket is "critical_uncertainty", explicitly note it's eligible as a scenario axis; if
-  "predetermined", note it holds across all 4 scenarios; if "wildcard", note it's a shock and
-  never axis-eligible; if "background", note why it doesn't rise to critical/predetermined.
+- Name the actual choices it would change (or say it changes none) and what the bet says.
+- If answered_with_choices is false, say it was placed with the Matrix's older question and that
+  re-answering "which choices would this change?" would sharpen it.
+- If quadrant is "critical", note it's eligible as a scenario axis; if "predetermined", note it
+  holds across all scenarios (name settled_pole when given).
 
 Output schema: { explanation: string }`;
 
 export interface ExplainDotResult {
-  bucket: MatrixBucket;
+  quadrant: MxQuadrant;
   explanation: string;
 }
 
 export async function explainSelectedDot(projectId: string, signalId: string): Promise<ExplainDotResult> {
   const supabase = createClient();
 
-  const { data: signal, error: signalError } = await supabase
-    .from("signals")
-    .select("title, body, category, impact, uncertainty")
-    .eq("id", signalId)
-    .single();
+  const [{ data: signal, error: signalError }, { data: placement, error: placementError }, choices] = await Promise.all([
+    supabase.from("signals").select("title, body, category, pole_a, pole_b").eq("id", signalId).single(),
+    supabase
+      .from("matrix_placements_v")
+      .select("quadrant, confirmed, bet, choice_ids, settled_pole")
+      .eq("project_id", projectId)
+      .eq("signal_id", signalId)
+      .maybeSingle(),
+    listStrategicChoices(projectId, { includeArchived: true }),
+  ]);
   if (signalError) throw signalError;
+  if (placementError) throw placementError;
+  if (!placement || !placement.confirmed) {
+    throw new ValidationError("Place this force on the Matrix first — answer both questions, then ask again.");
+  }
 
-  const { data: dot, error: dotError } = await supabase
-    .from("matrix_dots")
-    .select("bucket, bucket_rationale")
-    .eq("project_id", projectId)
-    .eq("signal_id", signalId)
-    .single();
-  if (dotError) throw dotError;
-  if (!dot.bucket) throw new Error("This signal hasn't been classified into a Rank Forces bucket yet.");
-
+  const choiceTitleById = new Map(choices.map((c) => [c.id, c.title]));
   const output = await runStructured({
     step: "matrix_ask_ai.explain_dot",
     projectId,
     taskPrompt: EXPLAIN_DOT_TASK_PROMPT,
     input: {
-      signal: { title: signal.title, body: signal.body, category: signal.category },
-      bucket: dot.bucket,
-      bucket_rationale: dot.bucket_rationale,
-      impact: signal.impact,
-      uncertainty: signal.uncertainty,
+      force: { title: signal.title, body: signal.body, category: signal.category, pole_a: signal.pole_a, pole_b: signal.pole_b },
+      quadrant: placement.quadrant,
+      choices_it_would_change: (placement.choice_ids ?? []).map((id) => choiceTitleById.get(id)).filter((t): t is string => !!t),
+      answered_with_choices: placement.choice_ids != null,
+      bet: placement.bet,
+      settled_pole: placement.settled_pole,
     },
     schema: ExplainDotSchema,
     effort: "low",
   });
 
-  return { bucket: dot.bucket, explanation: output.explanation };
+  return { quadrant: placement.quadrant, explanation: output.explanation };
 }
 
 // ─────────────────────── "What am I missing?" ───────────────────────
@@ -174,9 +188,10 @@ export async function findCoverageGaps(projectId: string): Promise<CoverageGapsR
 }
 
 // ─────────────────────── "Suggest an alternate axis pair" ───────────────────────
-// Hard constraint (SCHWARTZ_METHODOLOGY_SKILL.md): axes must come from the critical_uncertainty
-// bucket only — this task's input is restricted to that bucket, server-side, before the model
-// ever sees a candidate list. Diagnostic-only: never writes/auto-applies an axis change —
+// Hard constraint (SCHWARTZ_METHODOLOGY_SKILL.md): axes must come from critical uncertainties
+// only — here, forces the team placed in the Matrix's critical quadrant (matrix_placements_v,
+// the same rule set_axes enforces). Restricted server-side before the model ever sees a
+// candidate list. Diagnostic-only: never writes/auto-applies an axis change —
 // changing axes stays the job of Matrix's own pick/Re-axis UI.
 
 const AlternateAxisPairSchema = z.object({
@@ -198,15 +213,15 @@ different from the current pick, that might be more decision-relevant to the foc
 
 Input: { focal_question: string, current_pair_titles: string[],
   candidates: [{ signal_id: string, title: string, body: string, category: string,
-    impact: number, uncertainty: "High",
+    poles: [string, string],
     changes_choices: string[] /* the team's own strategic choices this force would change,
       from the Matrix. Empty when the force hasn't been placed with that question yet. */ }]
-    /* every candidate is ALREADY critical_uncertainty-bucketed — never propose anything
+    /* every candidate is ALREADY in the critical-uncertainty quadrant — never propose anything
        outside this list */ }
 
 Rules:
 - pair.signal_a_id/signal_b_id MUST be two DIFFERENT real signal_ids copied verbatim from
-  \`candidates\` — never invented, never the current pair, never a signal from any other bucket.
+  \`candidates\` — never invented, never the current pair, never a signal from any other quadrant.
 - rationale must explain why this pairing could surface a more decision-relevant set of futures
   than the current pick for THIS focal question — not a generic "these are also important."
   Refer to signals by their title only in rationale — signal_id is only ever for the pair
@@ -240,21 +255,20 @@ export async function suggestAlternateAxisPair(projectId: string, excludeSignalI
     .single();
   if (projectError) throw projectError;
 
-  // Two separate queries + a JS-side join by signal_id — same convention matrix.ts's
-  // fetchScoredSignalsWithDots already uses, rather than a Supabase FK-embed select.
-  const { data: dots, error: dotsError } = await supabase
-    .from("matrix_dots")
-    .select("signal_id")
-    .eq("project_id", projectId)
-    .eq("bucket", "critical_uncertainty");
-  if (dotsError) throw dotsError;
+  // Confirmed critical-quadrant placements, then their signals — two queries joined in JS by
+  // signal_id, same convention as the rest of this file.
+  const [{ data: critical, error: criticalError }, choices] = await Promise.all([
+    supabase.from("matrix_placements_v").select("signal_id, choice_ids").eq("project_id", projectId).eq("confirmed", true).eq("quadrant", "critical"),
+    listStrategicChoices(projectId),
+  ]);
+  if (criticalError) throw criticalError;
 
   const { data: signals, error: signalsError } = await supabase
     .from("signals")
-    .select("id, title, body, category, impact, uncertainty")
+    .select("id, title, body, category, pole_a, pole_b")
     .in(
       "id",
-      dots.map((d) => d.signal_id)
+      critical.map((p) => p.signal_id)
     );
   if (signalsError) throw signalsError;
 
@@ -262,18 +276,12 @@ export async function suggestAlternateAxisPair(projectId: string, excludeSignalI
   // candidate would change, so the model can break a tie toward the pair that covers more of
   // the decision space. Resolved to titles here — a prompt never sees a raw id it could echo
   // back into prose.
-  const [choices, choicePlacements] = await Promise.all([
-    listStrategicChoices(projectId),
-    supabase.from("matrix_placements").select("signal_id, choice_ids").eq("project_id", projectId).eq("confirmed", true),
-  ]);
-  if (choicePlacements.error) throw choicePlacements.error;
   const choiceTitleById = new Map(choices.map((c) => [c.id, c.title]));
   const choicesBySignal = new Map(
-    choicePlacements.data.map((p) => [p.signal_id, (p.choice_ids ?? []).map((id) => choiceTitleById.get(id)).filter((t): t is string => !!t)])
+    critical.map((p) => [p.signal_id, (p.choice_ids ?? []).map((id) => choiceTitleById.get(id)).filter((t): t is string => !!t)])
   );
 
-  type CandidateRow = { id: string; title: string; body: string; category: string; impact: number; uncertainty: string };
-  const criticalUncertaintySignals = signals as CandidateRow[];
+  const criticalUncertaintySignals = signals;
   const candidates = criticalUncertaintySignals.filter((s) => !excludeSignalIds.includes(s.id));
 
   if (candidates.length < 2) {
@@ -299,8 +307,7 @@ export async function suggestAlternateAxisPair(projectId: string, excludeSignalI
         title: c.title,
         body: c.body,
         category: c.category,
-        impact: c.impact,
-        uncertainty: c.uncertainty,
+        poles: [c.pole_a ?? "", c.pole_b ?? ""],
         changes_choices: choicesBySignal.get(c.id) ?? [],
       })),
     },
@@ -334,91 +341,127 @@ export async function suggestAlternateAxisPair(projectId: string, excludeSignalI
 }
 
 // ─────────────────────── "Explain the predetermined elements" / "Any wildcards?" ───────────
-// Shared fetch + summarize helper — same shape, different bucket and framing. Empty bucket
-// short-circuits to a plain "none yet" result without an AI call at all, rather than fabricating
-// content to look complete.
+// Matrix v3: predetermined elements are forces the team placed in the predetermined quadrant
+// (they change choices, and the team can call which way they go); wildcards are EVENTS flagged
+// is_wildcard, not a class of force. An empty set short-circuits to a plain "none yet" result
+// without an AI call, rather than fabricating content to look complete.
 
 export interface BucketSummaryResult {
   count: number;
   summary: string;
 }
 
-async function summarizeBucket(projectId: string, bucket: "predetermined" | "wildcard", taskStep: string, taskPrompt: string): Promise<BucketSummaryResult> {
+const SummarySchema = z.object({ summary: z.string() });
+
+async function summarizePredetermined(projectId: string): Promise<BucketSummaryResult> {
   const supabase = createClient();
 
-  const { data: dots, error: dotsError } = await supabase
-    .from("matrix_dots")
-    .select("signal_id, bucket_rationale")
-    .eq("project_id", projectId)
-    .eq("bucket", bucket);
-  if (dotsError) throw dotsError;
-
-  if (dots.length === 0) {
-    return { count: 0, summary: bucket === "predetermined" ? "No predetermined forces yet." : "No wildcards yet." };
-  }
+  const [{ data: placements, error: placementsError }, choices] = await Promise.all([
+    supabase
+      .from("matrix_placements_v")
+      .select("signal_id, settled_pole, choice_ids")
+      .eq("project_id", projectId)
+      .eq("confirmed", true)
+      .eq("quadrant", "predetermined"),
+    listStrategicChoices(projectId, { includeArchived: true }),
+  ]);
+  if (placementsError) throw placementsError;
+  if (placements.length === 0) return { count: 0, summary: "No predetermined forces yet." };
 
   const { data: signals, error: signalsError } = await supabase
     .from("signals")
     .select("id, title, category, body")
     .in(
       "id",
-      dots.map((d) => d.signal_id)
+      placements.map((p) => p.signal_id)
     );
   if (signalsError) throw signalsError;
 
-  const rationaleBySignalId = new Map(dots.map((d) => [d.signal_id, d.bucket_rationale]));
-  const items = signals.map((s) => ({ signal: s, bucket_rationale: rationaleBySignalId.get(s.id) ?? null }));
-
-  const SummarySchema = z.object({ summary: z.string() });
+  const choiceTitleById = new Map(choices.map((c) => [c.id, c.title]));
+  const placementBySignal = new Map(placements.map((p) => [p.signal_id, p]));
   const output = await runStructured({
-    step: taskStep,
+    step: "matrix_ask_ai.predetermined_elements",
     projectId,
-    taskPrompt,
+    taskPrompt: PREDETERMINED_TASK_PROMPT,
     input: {
-      signals: items.map((i) => ({ title: i.signal.title, category: i.signal.category, body: i.signal.body, bucket_rationale: i.bucket_rationale })),
+      forces: signals.map((s) => {
+        const p = placementBySignal.get(s.id);
+        return {
+          title: s.title,
+          category: s.category,
+          body: s.body,
+          settles_toward: p?.settled_pole ?? null,
+          changes_choices: (p?.choice_ids ?? []).map((id) => choiceTitleById.get(id)).filter((t): t is string => !!t),
+        };
+      }),
     },
     schema: SummarySchema,
     effort: "medium",
   });
 
-  return { count: items.length, summary: output.summary };
+  return { count: signals.length, summary: output.summary };
+}
+
+async function summarizeWildcards(projectId: string): Promise<BucketSummaryResult> {
+  const supabase = createClient();
+
+  const { data: events, error } = await supabase
+    .from("events")
+    .select("title, description, category, status")
+    .eq("project_id", projectId)
+    .eq("is_wildcard", true);
+  if (error) throw error;
+  if (events.length === 0) return { count: 0, summary: "No wildcard events yet." };
+
+  const output = await runStructured({
+    step: "matrix_ask_ai.wildcards",
+    projectId,
+    taskPrompt: WILDCARD_TASK_PROMPT,
+    input: { events: events.map((e) => ({ title: e.title, description: e.description, category: e.category, status: e.status })) },
+    schema: SummarySchema,
+    effort: "medium",
+  });
+
+  return { count: events.length, summary: output.summary };
 }
 
 const PREDETERMINED_TASK_PROMPT = `${PERSONA_UNCERTAINTY_CARTOGRAPHER}
 
-Task: Summarize this project's predetermined-bucketed signals
-in 2-4 sentences, grounded strictly in the given signals and their bucket_rationale — explain
-WHY each will hold constant across all 4 scenarios regardless of which axis pair is chosen
-(Schwartz's hard constraint: predetermined elements must never contradict any one scenario's
-logic).
+Task: Summarize this project's predetermined elements in 2-4
+sentences — the forces the team placed as high-impact but callable. Explain, grounded strictly in
+the given forces, why each holds constant across all 4 scenarios regardless of which axis pair is
+chosen (Schwartz's hard constraint: predetermined elements must never contradict any one
+scenario's logic), and what it means for the choices it would change.
 
-Input: { signals: [{ title, category, body, bucket_rationale }] }
+Input: { forces: [{ title, category, body, settles_toward: string | null,
+  changes_choices: string[] }] }
 
 Rules:
-- Reference the actual signal titles and their bucket_rationale — never a generic statement.
-- Never invent a signal not in the list.
+- Reference the actual force titles, the direction each settles toward, and the choices named —
+  never a generic statement.
+- Never invent a force or a choice not in the input.
 
 Output schema: { summary: string }`;
 
 const WILDCARD_TASK_PROMPT = `${PERSONA_UNCERTAINTY_CARTOGRAPHER}
 
-Task: Summarize this project's wildcard-bucketed signals in 2-4
-sentences, grounded strictly in the given signals and their bucket_rationale — for each, surface
-the discrete shock mechanism (the sudden, low-probability, high-consequence event) that makes it
-a wildcard rather than a continuous trend.
+Task: Summarize this project's wildcard events in 2-4 sentences,
+grounded strictly in the given events — for each, surface the discrete shock mechanism (the
+sudden, low-probability, high-consequence event) that makes it a wildcard rather than part of a
+continuous trend, and why it sits outside the scenario axes.
 
-Input: { signals: [{ title, category, body, bucket_rationale }] }
+Input: { events: [{ title, description, category, status: "observed"|"possible" }] }
 
 Rules:
-- Reference the actual signal titles and their bucket_rationale — never a generic statement.
-- Never invent a signal not in the list.
+- Reference the actual event titles — never a generic statement.
+- Never invent an event not in the list.
 
 Output schema: { summary: string }`;
 
 export async function explainPredeterminedElements(projectId: string): Promise<BucketSummaryResult> {
-  return summarizeBucket(projectId, "predetermined", "matrix_ask_ai.predetermined_elements", PREDETERMINED_TASK_PROMPT);
+  return summarizePredetermined(projectId);
 }
 
 export async function explainWildcards(projectId: string): Promise<BucketSummaryResult> {
-  return summarizeBucket(projectId, "wildcard", "matrix_ask_ai.wildcards", WILDCARD_TASK_PROMPT);
+  return summarizeWildcards(projectId);
 }

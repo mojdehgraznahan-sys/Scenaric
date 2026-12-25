@@ -29,7 +29,10 @@ import { checkAxisIndependence, type IndependenceResult } from "@/lib/actions/ai
 import { AXES_LOCKED } from "@/lib/matrix-mapping";
 import { eventCategory } from "@/components/signals/pole";
 import { draftStrategicChoices } from "@/lib/actions/ai-choices";
+import { generateForPole, type GenerateForPoleResult } from "@/lib/actions/ai-forces";
 import { isForceCheckStale } from "@/lib/force-shape";
+import { mxQuadrantOf } from "@/lib/matrix-v3-mapping";
+import { isRankingQuestionsStale } from "@/lib/ranking-questions";
 import { MatrixV2, type MxForce, type MxEvent, type MxPlacement, type MxApi, type MxChoice, type MxForceCheck } from "./MatrixV2";
 import { BuildScenariosModal, ReAxisModal } from "./modals";
 import { ScenarioContextHeader } from "../storyline/scenario-context-header";
@@ -120,6 +123,44 @@ export function PageMatrix({ navigate }: { navigate: Navigate }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store.activeProjectId, selectedForceId, store.matrixPlacementsLoading, forceChecks, signals]);
 
+  // Matrix Phase 4: the two ranking questions in each force's own words. Only entries still
+  // matching the force's current wording and the active choice list are shown; anything else
+  // falls back to MXAssess's generic wording.
+  const activeChoiceTitles = React.useMemo(
+    () => store.strategicChoices.filter((c) => !c.archived).map((c) => c.title),
+    [store.strategicChoices]
+  );
+  const rankingQuestions = React.useMemo(() => {
+    const out: Record<string, { q1: string; q2: string }> = {};
+    for (const f of signals) {
+      const q = store.rankingQuestions[f.id];
+      if (q && !isRankingQuestionsStale(q, f.title, f.poles[0] ?? "", f.poles[1] ?? "", activeChoiceTitles)) out[f.id] = { q1: q.q1, q2: q.q2 };
+    }
+    return out;
+  }, [store.rankingQuestions, signals, activeChoiceTitles]);
+
+  // Draft them lazily, for the selected force only, and only once the force check has called it
+  // a force — never spend a call wording ranking questions for something that's really an event.
+  // A cache hit server-side costs no tokens; null (weak ends, no choices, failed validation)
+  // leaves the generic wording in place.
+  // `attempted` remembers the exact wording each force was last tried with, so a draft that came
+  // back empty (failed validation = two model calls) isn't retried on every re-render — only
+  // after the force or the choice list actually changes.
+  const attemptedQuestionsRef = React.useRef<Map<string, string>>(new Map());
+  React.useEffect(() => {
+    const projectId = store.activeProjectId;
+    if (!projectId || !selectedForceId) return;
+    if (forceChecks[selectedForceId]?.verdict !== "force") return;
+    if (rankingQuestions[selectedForceId]) return;
+    const force = signals.find((f) => f.id === selectedForceId);
+    if (!force) return;
+    const wording = [force.title, force.poles[0] ?? "", force.poles[1] ?? "", ...activeChoiceTitles].join("\u241f");
+    if (attemptedQuestionsRef.current.get(selectedForceId) === wording) return;
+    attemptedQuestionsRef.current.set(selectedForceId, wording);
+    store.draftRankingQuestions(projectId, selectedForceId).catch((err) => console.error("[matrix] ranking-question draft failed", err));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store.activeProjectId, selectedForceId, forceChecks, rankingQuestions]);
+
   // Matrix v3 (Prompt 3): the first time this page opens for a project with no choices, draft
   // them. draftStrategicChoices is itself a no-op when the project already has active rows, and
   // 0054's partial unique index makes a concurrent second draft fail rather than duplicate — so
@@ -164,6 +205,16 @@ export function PageMatrix({ navigate }: { navigate: Navigate }) {
         if (!store.activeProjectId) return;
         await store.updateSignal({ id: sigId, title: wording.title, poleA: wording.poleA, poleB: wording.poleB });
         await store.qualifyForce(store.activeProjectId, sigId);
+      },
+      // "Draft two front pages →" — one generateForPole call per end. Results are proposals,
+      // reviewed in the Signals Library; nothing is written as a real event here.
+      draftEvents: async (sigId) => {
+        if (!store.activeProjectId) return { drafted: 0 };
+        const projectId = store.activeProjectId;
+        const results = await Promise.allSettled([generateForPole(projectId, sigId, "a"), generateForPole(projectId, sigId, "b")]);
+        const ok = results.filter((r): r is PromiseFulfilledResult<GenerateForPoleResult> => r.status === "fulfilled");
+        if (ok.length === 0) throw new Error("Both drafts failed.");
+        return { drafted: ok.reduce((n, r) => n + (r.value.sufficientEvidence ? r.value.proposals.length : 0), 0) };
       },
       dismissForceCheck: async (sigId) => {
         if (!store.activeProjectId) return;
@@ -249,6 +300,27 @@ export function PageMatrix({ navigate }: { navigate: Navigate }) {
   // routes any change through Re-axis) rather than whatever's currently staged in `axes`.
   const displayedAxes = hasScenarios && builtAxisIds ? builtAxisIds : store.scenarioAxisIds;
 
+  // Ask AI's Matrix scoping (store.matrixAskAiContext). Without this, "Why is this signal a
+  // critical uncertainty?" and "Are my two selected axes truly independent?" stay greyed out
+  // forever — same select/clear contract page-monitoring.tsx uses for its own context.
+  const { setMatrixAskAiContext } = store;
+  const selectedTitle = signals.find((f) => f.id === selectedForceId)?.title ?? null;
+  const selectedPlacement = store.matrixPlacements.find((p) => p.signalId === selectedForceId);
+  const selectedQuadrant = selectedPlacement?.confirmed ? mxQuadrantOf(selectedPlacement) : null;
+  const axisPairKey = displayedAxes.map((id) => `${id}:${signals.find((f) => f.id === id)?.title ?? ""}`).join("|");
+  React.useEffect(() => {
+    setMatrixAskAiContext({
+      selectedDot: selectedForceId && selectedTitle ? { signalId: selectedForceId, title: selectedTitle, quadrant: selectedQuadrant } : null,
+      topAxisPair: displayedAxes
+        .map((id) => ({ signalId: id, title: signals.find((f) => f.id === id)?.title ?? "" }))
+        .filter((a) => a.title),
+      axesLocked: hasScenarios,
+    });
+    // Keyed on values, not the arrays/objects themselves, which are fresh on most renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setMatrixAskAiContext, selectedForceId, selectedTitle, selectedQuadrant, axisPairKey, hasScenarios]);
+  React.useEffect(() => () => setMatrixAskAiContext(null), [setMatrixAskAiContext]);
+
   const effectiveFocal = store.project.focal_question;
 
   return (
@@ -262,6 +334,7 @@ export function PageMatrix({ navigate }: { navigate: Navigate }) {
           choices={choices}
           choicesLoading={draftingChoices}
           forceChecks={forceChecks}
+          rankingQuestions={rankingQuestions}
           onSelectForce={setSelectedForceId}
           axes={displayedAxes}
           headlines={store.axisHeadlines}
