@@ -15,6 +15,7 @@ import { getNarrative } from "./narrative";
 import { getLatestIndustryResearch, type IndustryResearch } from "./ai-industry-research";
 import { ANSWER_KEYS, DEFAULT_HORIZON, isHorizon, isIndustry, MIN_FOCAL_LENGTH, type Answers, type Horizon, type Industry } from "@/lib/onboarding/config";
 import type { StoredNarrative } from "@/lib/onboarding/narrative-store";
+import { assertProjectNameAvailable, assertProjectRenameAvailable, duplicateNameError } from "@/lib/projects/name-guard";
 
 export interface ProjectBasics {
   id: string;
@@ -71,13 +72,14 @@ export async function createSetupProject(input: { name: string; horizon: string;
   const [{ data: auth }, { data: orgId, error: orgError }] = await Promise.all([supabase.auth.getUser(), supabase.rpc("current_org_id")]);
   if (orgError) throw orgError;
   if (!orgId) throw new Error("No organization for the current user.");
+  await assertProjectNameAvailable(supabase, orgId, name);
 
   const { data: project, error } = await supabase
     .from("projects")
     .insert({ org_id: orgId, name, horizon, industry: input.industry, company, focal_question: "", summary: "", created_by: auth.user?.id })
     .select("id, name, horizon, company, industry, focal_question")
     .single();
-  if (error) throw error;
+  if (error) throw duplicateNameError(error);
 
   const { error: answersError } = await supabase
     .from("onboarding_answers")
@@ -118,8 +120,9 @@ export async function updateProjectBasics(
   }
 
   const supabase = createClient();
+  if (update.name !== undefined) await assertProjectRenameAvailable(supabase, projectId, update.name);
   const { data, error } = await supabase.from("projects").update(update).eq("id", projectId).select("id, name, horizon, company, industry, focal_question").single();
-  if (error) throw error;
+  if (error) throw duplicateNameError(error);
 
   // Older AI prompts read the company from onboarding_answers.company_name — keep it in step.
   if (patch.company !== undefined) {

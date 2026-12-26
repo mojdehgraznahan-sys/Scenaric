@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { ValidationError } from "@/lib/ai/errors";
 import type { Database } from "@/lib/supabase/types";
+import { assertProjectRenameAvailable, duplicateNameError } from "@/lib/projects/name-guard";
 
 export type ProjectSettings = Pick<
   Database["public"]["Tables"]["projects"]["Row"],
@@ -54,13 +55,19 @@ export async function updateProjectSettings(projectId: string, patch: ProjectSet
     throw new ValidationError("Focal question can't be emptied without a refined replacement — Step 1 and every AI prompt in this project depend on it.");
   }
 
+  if (patch.name !== undefined) {
+    patch = { ...patch, name: patch.name.trim() };
+    if (!patch.name) throw new ValidationError("Give the project a name.");
+    await assertProjectRenameAvailable(supabase, projectId, patch.name);
+  }
+
   const { data, error } = await supabase
     .from("projects")
     .update({ ...patch, updated_at: new Date().toISOString() })
     .eq("id", projectId)
     .select("id, name, focal_question, refined_focal_question, horizon, industry, summary")
     .single();
-  if (error) throw error;
+  if (error) throw duplicateNameError(error);
 
   revalidatePath("/settings");
   return data;

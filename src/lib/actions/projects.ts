@@ -8,6 +8,9 @@ import { validateOnboardingAnswerPatch } from "@/lib/onboarding/validate";
 import { toOnboardingAnswers } from "@/lib/onboarding/answers";
 import { DEFAULT_HORIZON, isHorizon, isIndustry } from "@/lib/onboarding/config";
 import type { Database } from "@/lib/supabase/types";
+import { ValidationError } from "@/lib/ai/errors";
+import { nextCopyName } from "@/lib/projects/name";
+import { assertProjectNameAvailable, assertProjectRenameAvailable, duplicateNameError, orgProjectNames } from "@/lib/projects/name-guard";
 
 // company (0060) is omitted: list_projects_with_progress returns a fixed column list without it.
 export type ProjectRow = Omit<Database["public"]["Tables"]["projects"]["Row"], "company">;
@@ -69,11 +72,14 @@ export async function createProject(input: {
     data: { user },
   } = await supabase.auth.getUser();
   const org_id = await currentOrgId();
+  const name = (input.name ?? "").trim();
+  if (!name) throw new ValidationError("Give the project a name.");
+  await assertProjectNameAvailable(supabase, org_id, name);
   const { data, error } = await supabase
     .from("projects")
     .insert({
       org_id,
-      name: input.name,
+      name,
       focal_question: input.focal_question || "",
       refined_focal_question: input.refined_focal_question ?? null,
       // 0060 constrains both columns: anything outside the v3 lists becomes the default horizon /
@@ -85,7 +91,7 @@ export async function createProject(input: {
     })
     .select()
     .single();
-  if (error) throw error;
+  if (error) throw duplicateNameError(error);
 
   const a = input.onboardingAnswers;
   if (a) {
@@ -190,15 +196,18 @@ export async function getOnboardingAnswers(projectId: string): Promise<Onboardin
   return toOnboardingAnswers(data);
 }
 
-export async function renameProject(id: string, name: string): Promise<ProjectRow> {
+export async function renameProject(id: string, rawName: string): Promise<ProjectRow> {
+  const name = (rawName ?? "").trim();
+  if (!name) throw new ValidationError("Give the project a name.");
   const supabase = createClient();
+  await assertProjectRenameAvailable(supabase, id, name);
   const { data, error } = await supabase
     .from("projects")
     .update({ name, updated_at: new Date().toISOString() })
     .eq("id", id)
     .select()
     .single();
-  if (error) throw error;
+  if (error) throw duplicateNameError(error);
   revalidatePath("/projects");
   return data;
 }
@@ -216,7 +225,8 @@ export async function duplicateProject(id: string): Promise<ProjectRow> {
     .from("projects")
     .insert({
       org_id: source.org_id,
-      name: source.name + " (Copy)",
+      // "X (Copy)", or "X (Copy 2)", … when an earlier copy already has that name.
+      name: nextCopyName(source.name, (await orgProjectNames(supabase, source.org_id)).map((p) => p.name)),
       focal_question: source.focal_question,
       horizon: source.horizon,
       industry: source.industry,
@@ -225,7 +235,7 @@ export async function duplicateProject(id: string): Promise<ProjectRow> {
     })
     .select()
     .single();
-  if (error) throw error;
+  if (error) throw duplicateNameError(error);
   revalidatePath("/projects");
   return data;
 }

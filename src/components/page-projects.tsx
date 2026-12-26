@@ -20,6 +20,7 @@ import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
 import { listUnfinishedSetups } from "@/lib/actions/onboarding-v3";
 import type { ProjectSummary } from "@/lib/types";
+import { DUPLICATE_PROJECT_NAME_MESSAGE, isProjectNameTaken } from "@/lib/projects/name";
 
 const STEP_LABELS = ["Focal question", "Driving forces", "Rank forces", "Scenarios", "Narrative", "Implications", "Monitoring", "Strategy"];
 const TOTAL_STEPS = STEP_LABELS.length;
@@ -44,6 +45,7 @@ export function PageProjects() {
   const [menuFor, setMenuFor] = React.useState<string | null>(null);
   const [renaming, setRenaming] = React.useState<string | null>(null);
   const [renameValue, setRenameValue] = React.useState("");
+  const [renameError, setRenameError] = React.useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = React.useState<string | null>(null);
 
   const active = allProjects.filter((p) => !p.archived);
@@ -94,13 +96,21 @@ export function PageProjects() {
   const startRename = (proj: ProjectSummary) => {
     setRenaming(proj.id);
     setRenameValue(proj.name);
+    setRenameError(null);
     setMenuFor(null);
   };
   const commitRename = () => {
+    // Names are unique within the org (archived projects included): keep the field open with a
+    // message rather than sending a rename the server will refuse.
+    if (renaming && isProjectNameTaken(allProjects, renameValue, renaming)) {
+      setRenameError(DUPLICATE_PROJECT_NAME_MESSAGE);
+      return;
+    }
     if (renaming && renameValue.trim()) {
       store.renameProject(renaming, renameValue.trim()).catch((err) => console.error("[page-projects] rename failed", err));
     }
     setRenaming(null);
+    setRenameError(null);
   };
 
   // "+ New Project" starts a fresh onboarding. An earlier, unfinished one is resumed from its own
@@ -145,9 +155,16 @@ export function PageProjects() {
                 onDelete={() => setConfirmDelete(proj.id)}
                 renaming={renaming === proj.id}
                 renameValue={renameValue}
-                setRenameValue={setRenameValue}
+                renameError={renameError}
+                setRenameValue={(v) => {
+                  setRenameValue(v);
+                  setRenameError(null);
+                }}
                 onCommitRename={commitRename}
-                onCancelRename={() => setRenaming(null)}
+                onCancelRename={() => {
+                  setRenaming(null);
+                  setRenameError(null);
+                }}
                 confirmingDelete={confirmDelete === proj.id}
                 onConfirmDelete={() => deleteProject(proj.id)}
                 onCancelDelete={() => setConfirmDelete(null)}
@@ -224,6 +241,7 @@ function ProjectCard({
   onDelete,
   renaming,
   renameValue,
+  renameError,
   setRenameValue,
   onCommitRename,
   onCancelRename,
@@ -244,6 +262,7 @@ function ProjectCard({
   onDelete: () => void;
   renaming: boolean;
   renameValue: string;
+  renameError?: string | null;
   setRenameValue: (v: string) => void;
   onCommitRename: () => void;
   onCancelRename: () => void;
@@ -278,18 +297,29 @@ function ProjectCard({
       {/* Title row + kebab */}
       <div className="flex items-start justify-between gap-2">
         {renaming ? (
-          <Input
-            autoFocus
-            value={renameValue}
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) => setRenameValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") onCommitRename();
-              if (e.key === "Escape") onCancelRename();
-            }}
-            onBlur={onCommitRename}
-            className="h-auto flex-1 border-brand-orange px-[7px] py-[3px] text-[15px] font-semibold text-brand-dark"
-          />
+          <div className="min-w-0 flex-1">
+            <Input
+              autoFocus
+              value={renameValue}
+              aria-invalid={!!renameError}
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => setRenameValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") onCommitRename();
+                if (e.key === "Escape") onCancelRename();
+              }}
+              onBlur={onCommitRename}
+              className={cn(
+                "h-auto w-full px-[7px] py-[3px] text-[15px] font-semibold text-brand-dark",
+                renameError ? "border-[#DC2626]" : "border-brand-orange"
+              )}
+            />
+            {renameError && (
+              <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
+                {renameError}
+              </span>
+            )}
+          </div>
         ) : (
           <div className="min-w-0 flex-1 text-[15px] font-semibold leading-[1.3] tracking-[-0.008em] text-brand-dark">{proj.name}</div>
         )}

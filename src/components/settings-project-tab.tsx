@@ -13,6 +13,7 @@ import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
+import { DUPLICATE_PROJECT_NAME_MESSAGE, isProjectNameTaken } from "@/lib/projects/name";
 import { FIELD_LABEL, HorizonCards, INPUT_CLASS, IndustrySelect } from "@/components/project-setup/basics";
 import { ResearchPanel } from "@/components/project-setup/research-panel";
 import { NarrativeEditor } from "@/components/project-setup/narrative-editor";
@@ -36,6 +37,8 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
   const [loadError, setLoadError] = React.useState<string | null>(null);
 
   const [name, setName] = React.useState("");
+  // Names are unique within the org (archived projects included); this project's own name is fine.
+  const nameTaken = isProjectNameTaken(store.projects || [], name, projectId);
   const [horizon, setHorizon] = React.useState<Horizon>("5-10 years");
   const [company, setCompany] = React.useState("");
   const [industry, setIndustry] = React.useState<string | null>(null);
@@ -89,7 +92,7 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
       lastSaved.current = snapshot; // the values just loaded — nothing to save
       return;
     }
-    if (snapshot === lastSaved.current || name.trim().length < 2) return;
+    if (snapshot === lastSaved.current || name.trim().length < 2 || nameTaken) return;
     const t = setTimeout(async () => {
       try {
         await updateProjectBasics(projectId, {
@@ -108,7 +111,7 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
       }
     }, SAVE_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [projectId, readOnly, name, horizon, company, industry, store, toast, state]);
+  }, [projectId, readOnly, name, horizon, company, industry, nameTaken, store, toast, state]);
   React.useEffect(() => {
     lastSaved.current = "";
   }, [projectId]);
@@ -192,6 +195,11 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
         {name.trim().length < 2 && (
           <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
             Give the project a name.
+          </span>
+        )}
+        {nameTaken && (
+          <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
+            {DUPLICATE_PROJECT_NAME_MESSAGE}
           </span>
         )}
       </label>

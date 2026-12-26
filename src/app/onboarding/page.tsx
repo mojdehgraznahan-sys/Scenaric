@@ -40,6 +40,7 @@ import {
   type Answers,
   type Horizon,
 } from "@/lib/onboarding/config";
+import { DUPLICATE_PROJECT_NAME_MESSAGE, isProjectNameTaken } from "@/lib/projects/name";
 import { completeOnboarding, createSetupProject, getSetupState, saveAnswers, updateProjectBasics } from "@/lib/actions/onboarding-v3";
 import { draftStrategicChoices } from "@/lib/actions/ai-choices";
 import { suggestForces } from "@/lib/actions/ai-suggest-forces";
@@ -128,7 +129,9 @@ function Onboarding() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumeId]);
 
-  const projectOk = name.trim().length >= 2 && isIndustry(industry);
+  // Names are unique within the org; once created, this setup's own project doesn't count.
+  const nameTaken = isProjectNameTaken(store.projects || [], name, projectId);
+  const projectOk = name.trim().length >= 2 && !nameTaken && isIndustry(industry);
   const ctx = fillContext(horizon);
 
   // ── Create the project (at "Start the story", or when research is asked for first) ──
@@ -136,7 +139,7 @@ function Onboarding() {
   const ensureProject = React.useCallback(async (): Promise<string | null> => {
     if (projectId) return projectId;
     setTouched(true);
-    if (!(name.trim().length >= 2 && isIndustry(industry))) return null;
+    if (!(name.trim().length >= 2 && !nameTaken && isIndustry(industry))) return null;
     if (!creatingRef.current) {
       creatingRef.current = createSetupProject({ name, horizon, company, industry: industry! })
         .then((p) => {
@@ -151,7 +154,7 @@ function Onboarding() {
         });
     }
     return creatingRef.current;
-  }, [projectId, name, horizon, company, industry, store]);
+  }, [projectId, name, nameTaken, horizon, company, industry, store]);
 
   // ── Basics autosave, once the project exists ──
   const basicsLoaded = React.useRef(false);
@@ -161,12 +164,12 @@ function Onboarding() {
       basicsLoaded.current = true; // skip the save triggered by loading/creating itself
       return;
     }
-    if (name.trim().length < 2 || !isIndustry(industry)) return;
+    if (name.trim().length < 2 || nameTaken || !isIndustry(industry)) return;
     const t = setTimeout(() => {
       updateProjectBasics(projectId, { name, horizon, company, industry: industry! }).catch((err) => setError(errorText(err, "Couldn't save the project basics.")));
     }, SAVE_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [projectId, loading, name, horizon, company, industry]);
+  }, [projectId, loading, name, nameTaken, horizon, company, industry]);
 
   // ── Answers autosave (500 ms after the last keystroke) ──
   const pending = React.useRef<Answers>({});
@@ -313,8 +316,8 @@ function Onboarding() {
                 <label className="block">
                   <span className={FIELD_LABEL}>Project name</span>
                   <input
-                    className={cn(INPUT_CLASS, touched && name.trim().length < 2 && "border-[#DC2626]")}
-                    aria-invalid={touched && name.trim().length < 2}
+                    className={cn(INPUT_CLASS, ((touched && name.trim().length < 2) || nameTaken) && "border-[#DC2626]")}
+                    aria-invalid={(touched && name.trim().length < 2) || nameTaken}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. APAC Expansion 2030"
@@ -322,6 +325,11 @@ function Onboarding() {
                   {touched && name.trim().length < 2 && (
                     <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
                       Give the project a name.
+                    </span>
+                  )}
+                  {nameTaken && (
+                    <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
+                      {DUPLICATE_PROJECT_NAME_MESSAGE}
                     </span>
                   )}
                 </label>
