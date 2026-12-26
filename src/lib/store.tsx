@@ -129,109 +129,13 @@ interface User {
 }
 
 const EMPTY_USER: User = { id: "", name: "", email: "", role: "", initials: "?", avatarColor: "", orgRole: "", isSuperAdmin: false, viewingOrg: null };
-type FocalInterviewBlockStatus = "pending" | "active" | "answered" | "skipped";
-
-interface FocalInterviewBlockA {
-  keepsAwake: string;
-  decision5to10yr: string;
-  ownerAndDeadline: string;
-  ifWrongBreaks: string;
-}
-interface FocalInterviewBlockB {
-  oracleQ1: string;
-  oracleQ2: string;
-  oracleQ3: string;
-}
-interface FocalInterviewBlockC {
-  bestCaseAndPath: string;
-  worstCaseAndPivots: string;
-  turningPoints: string;
-}
-interface FocalInterviewBlockD {
-  inevitable: string;
-  genuinelyUncertain: string;
-  dependencies: string;
-}
-
-interface OnboardingResearchState {
-  status: "idle" | "loading" | "ready" | "error";
-  data: {
-    competitors: string | null;
-    regulatory: string | null;
-    market: string | null;
-    macro: string | null;
-    recentNews: string | null;
-    citations: { title: string; url: string }[];
-  } | null;
-  error: string | null;
-}
-
-interface FocalQuestionCandidateState {
-  question: string;
-  criteria: { id: string; label: string; ok: boolean; reason: string }[];
-}
-
-interface OnboardingState {
-  step: number;
-  // Step 1a — interview intro card.
-  companyName: string;
-  industry: string;
-  companySubmitted: boolean;
-  // Step 1b — research panel (onboarding.research_context, ai-focal-question.ts).
-  research: OnboardingResearchState;
-  // Step 1c — the 4-block interview.
-  blockStatus: { A: FocalInterviewBlockStatus; B: FocalInterviewBlockStatus; C: FocalInterviewBlockStatus; D: FocalInterviewBlockStatus };
-  activeBlock: "A" | "B" | "C" | "D" | null;
-  blockA: FocalInterviewBlockA;
-  blockB: FocalInterviewBlockB;
-  blockC: FocalInterviewBlockC;
-  blockD: FocalInterviewBlockD;
-  // Step 1d/1e — AI-drafted candidates + the picked one.
-  candidates: FocalQuestionCandidateState[] | null;
-  candidatesGap: string | null;
-  pickedFocal: string | null;
-  // Feeds Step 2/3 exactly as before the interview rebuild.
-  focal: string;
-  refined: string | null; // no longer set by the new flow — always null; kept only because
-  // launch()'s createProject({refined_focal_question: refined}) call still passes it through.
-  horizon: string;
-  name: string;
-  summary: string;
-  complete: boolean;
-  suggestedHorizon: { horizon: string; rationale: string } | null;
-}
-
-export const DEFAULT_ONBOARDING_STATE: OnboardingState = {
-  step: 1,
-  companyName: "",
-  industry: "Technology",
-  companySubmitted: false,
-  research: { status: "idle", data: null, error: null },
-  blockStatus: { A: "active", B: "pending", C: "pending", D: "pending" },
-  activeBlock: "A",
-  blockA: { keepsAwake: "", decision5to10yr: "", ownerAndDeadline: "", ifWrongBreaks: "" },
-  blockB: { oracleQ1: "", oracleQ2: "", oracleQ3: "" },
-  blockC: { bestCaseAndPath: "", worstCaseAndPivots: "", turningPoints: "" },
-  blockD: { inevitable: "", genuinelyUncertain: "", dependencies: "" },
-  candidates: null,
-  candidatesGap: null,
-  pickedFocal: null,
-  focal: "",
-  refined: null,
-  horizon: "5-10 years",
-  name: "",
-  summary: "",
-  complete: false,
-  suggestedHorizon: null,
-};
-
 function toProjectSummary(row: ProjectRow): ProjectSummary {
   return {
     id: row.id,
     name: row.name,
     focal_question: row.focal_question,
     horizon: row.horizon,
-    industry: row.industry,
+    industry: row.industry ?? "", // "" = not chosen yet (0060)
     summary: row.summary,
     created: row.created_at,
     stepsComplete: row.steps_complete,
@@ -331,16 +235,12 @@ export interface Store {
   accountType: string;
   setAccountType: (v: string) => void;
   user: User;
-  onboarding: OnboardingState;
-  setOnboarding: (v: OnboardingState) => void;
-  // Resets to DEFAULT_ONBOARDING_STATE — called before starting a genuinely new attempt (a
-  // prior one's `complete: true`) rather than resuming an in-progress one. See
-  // onboarding/page.tsx's mount-time self-heal and page-projects.tsx's "+ New Project".
-  resetOnboarding: () => void;
   project: Project;
   setProject: (v: Project) => void;
   projects: ProjectSummary[];
   projectsLoading: boolean;
+  /** Re-reads the project list (e.g. after onboarding creates or completes a project). */
+  refreshProjects: () => Promise<void>;
   createProject: (input: {
     name: string;
     focal_question?: string;
@@ -653,19 +553,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const [accountType, setAccountType] = usePersistentState("fm.accountType", "self");
 
-  // Onboarding — "fm.onb.v2" (not "fm.onb"): the interview rebuild changed this shape
-  // entirely, and usePersistentState does zero shape validation on load, so a returning
-  // browser's old-shape blob under the old key would crash the new interview reading
-  // e.g. onboarding.blockA.keepsAwake off an object that never had a blockA key. Renaming the
-  // key orphans old data harmlessly rather than needing real migration logic for what's
-  // inherently short-lived, in-progress-wizard scratch state.
-  //
-  // DEFAULT_ONBOARDING_STATE is also resetOnboarding()'s target — "+ New Project"
-  // (page-projects.tsx) and onboarding/page.tsx's own mount-time self-heal both reset back to
-  // this exact shape once a prior attempt's `complete: true` blob is stale, now that
-  // /onboarding is reachable repeatedly (not just once, right after signup).
-  const [onboarding, setOnboarding] = usePersistentState<OnboardingState>("fm.onb.v2", DEFAULT_ONBOARDING_STATE);
-  const resetOnboarding = useCallback(() => setOnboarding(DEFAULT_ONBOARDING_STATE), [setOnboarding]);
+  // Onboarding v3 keeps its state server-side (the project, its answers and story are saved as
+  // the user goes — actions/onboarding-v3.ts), so there's no client-side onboarding blob here.
 
   // ---- Projects (real, Supabase) ----
   const [projects, setProjectsState] = useState<ProjectSummary[]>([]);
@@ -1310,9 +1199,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     accountType,
     setAccountType,
     user,
-    onboarding,
-    setOnboarding,
-    resetOnboarding,
+    refreshProjects: async () => {
+      await refreshProjects();
+    },
     project,
     setProject,
     projects,

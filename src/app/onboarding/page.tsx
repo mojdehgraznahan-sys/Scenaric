@@ -1,347 +1,458 @@
 "use client";
 
-// Onboarding wizard — 3 steps. Faithful Tailwind/shadcn port of the handoff onboarding.jsx,
-// with Step 1 rebuilt into a multi-block AI interview (focal-interview.tsx) — see that file
-// and ai-focal-question.ts for the real backend wiring. Step 2/3 below are unchanged from the
-// original single-textarea flow.
+// Onboarding v3 (design/handoff/2026-12-25/prototype/components/v3-onboarding.jsx), ported for
+// layout, order and copy:
+//   1. "Let's set up your project" — name → time horizon → company (optional) → industry
+//      (required, no default).
+//   2–5. Four question sets told as one story, answers autosaved as the user types.
+//   6. "Your story" — the AI-written, editable narrative (NarrativeEditor).
+// The industry research panel sits beside every step.
+//
+// The project is created at "Start the story", and everything is saved server-side as the user
+// goes (actions/onboarding-v3.ts), so /onboarding?project=<id> resumes after a refresh, and
+// Projects lists an unfinished setup as "Finish setup".
+//
+// Deliberate departure from the prototype (decided 2026-12-25): the last button is "Draft my
+// driving forces", not "Build my four futures". The team ranks forces themselves, so onboarding
+// ends by saving the project and handing the story's uncertainties to the Signals page as
+// suggested forces to review (suggestForces) — never by ranking forces or building futures
+// automatically.
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { useStore, DEFAULT_ONBOARDING_STATE } from "@/lib/store";
+import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
-import { suggestFocalHorizon, draftProjectSummary } from "@/lib/actions/ai-focal-question";
-import FocalInterview, { type FocalInterviewCompleteResult } from "./focal-interview";
-import { EYEBROW, INDUSTRIES } from "./focal-interview-blocks";
+import { Bubble, FIELD_LABEL, HorizonCards, INPUT_CLASS, IndustrySelect } from "@/components/project-setup/basics";
+import { ResearchPanel } from "@/components/project-setup/research-panel";
+import { NarrativeEditor } from "@/components/project-setup/narrative-editor";
+import {
+  DEFAULT_HORIZON,
+  EXAMPLE_ANSWERS,
+  EXAMPLE_PROJECT,
+  fill,
+  fillContext,
+  isIndustry,
+  isQuestionSetComplete,
+  QUESTION_SETS,
+  type AnswerKey,
+  type Answers,
+  type Horizon,
+} from "@/lib/onboarding/config";
+import { completeOnboarding, createSetupProject, getSetupState, saveAnswers, updateProjectBasics } from "@/lib/actions/onboarding-v3";
 import { draftStrategicChoices } from "@/lib/actions/ai-choices";
+import { suggestForces } from "@/lib/actions/ai-suggest-forces";
+import type { IndustryResearch } from "@/lib/actions/ai-industry-research";
+import type { StoredNarrative } from "@/lib/onboarding/narrative-store";
 
-const TOTAL_STEPS = 3;
+// "Use the example project" / "Fill with example answers" — demo builds only.
+const DEMO = process.env.NEXT_PUBLIC_DEMO === "1";
+const SAVE_DEBOUNCE_MS = 500;
 
-// Horizon: stable ids (used by step-2 cards + step-3 select), en-dash display labels.
-const HORIZONS = [
-  { id: "1-2 years", label: "1–2 years", body: "Tactical · operational" },
-  { id: "3-5 years", label: "3–5 years", body: "Strategic planning cycle" },
-  { id: "5-10 years", label: "5–10 years", body: "Long view — recommended" },
-  { id: "10+ years", label: "10+ years", body: "Transformative · directional" },
-];
+type Phase = "project" | "story" | "narrative";
+
+function errorText(err: unknown, fallback: string): string {
+  const m = err instanceof Error ? err.message : "";
+  return m && m.length < 200 && !/internal|fetch/i.test(m) ? m : fallback;
+}
 
 export default function OnboardingPage() {
+  // useSearchParams needs a Suspense boundary in the App Router.
+  return (
+    <React.Suspense fallback={null}>
+      <Onboarding />
+    </React.Suspense>
+  );
+}
+
+function Onboarding() {
   const store = useStore();
   const navigate = useNavigate();
+  const params = useSearchParams();
+  const resumeId = params.get("project");
 
-  // /onboarding is reachable repeatedly now (every "+ New Project", not just once after
-  // signup) — if the persisted blob is from an already-launched attempt (`complete: true`),
-  // seed local state fresh instead of resuming it. page-projects.tsx also resets proactively
-  // before navigating here (avoids even the brief flash this fallback would otherwise show);
-  // this is the defense-in-depth path for direct/back navigation landing here with stale state.
-  const seed = store.onboarding.complete ? DEFAULT_ONBOARDING_STATE : store.onboarding;
+  const [projectId, setProjectId] = React.useState<string | null>(resumeId);
+  const [loading, setLoading] = React.useState(!!resumeId);
+  const [name, setName] = React.useState("");
+  const [horizon, setHorizon] = React.useState<Horizon>(DEFAULT_HORIZON);
+  const [company, setCompany] = React.useState("");
+  const [industry, setIndustry] = React.useState<string | null>(null);
+  const [answers, setAnswers] = React.useState<Answers>({});
+  const [research, setResearch] = React.useState<IndustryResearch | null>(null);
+  const [narrative, setNarrative] = React.useState<StoredNarrative | null>(null);
+  const [narrativeKey, setNarrativeKey] = React.useState(0);
+  const [phase, setPhase] = React.useState<Phase>("project");
+  const [ci, setCi] = React.useState(0);
+  const [touched, setTouched] = React.useState(false);
+  const [working, setWorking] = React.useState(false);
+  const [draftingForces, setDraftingForces] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  // ── Resume ──
   React.useEffect(() => {
-    if (store.onboarding.complete) store.resetOnboarding();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const [step, setStep] = React.useState(seed.step || 1);
-  const [focal, setFocal] = React.useState(seed.focal || "");
-  const [horizon, setHorizon] = React.useState(seed.horizon || "5-10 years");
-  const [name, setName] = React.useState(seed.name || "");
-  const [summary, setSummary] = React.useState(seed.summary || "");
-  const [industry, setIndustry] = React.useState(seed.industry || "Technology");
-
-  // Mirrors focal-interview.tsx's onboardingRef pattern — draftProjectSummary resolves
-  // asynchronously, possibly after the user has already reached Step 3 and started typing;
-  // reading this ref (not the render-time `summary` closure) at resolution time is how the
-  // "never overwrite what the user already typed" check below stays correct regardless of
-  // timing.
-  const summaryRef = React.useRef(summary);
-  summaryRef.current = summary;
-  const [draftingSummary, setDraftingSummary] = React.useState(false);
-  const [summaryAiDrafted, setSummaryAiDrafted] = React.useState(false);
-
-  // Fires once FocalInterview's own multi-block interview is complete (a candidate picked, or
-  // "Use my wording"). refined stays permanently null going forward — the old flow's separate
-  // "refine one raw string" step is superseded by the interview drafting candidates directly.
-  const [suggestedHorizon, setSuggestedHorizon] = React.useState<{ horizon: string; rationale: string } | null>(seed.suggestedHorizon);
-  const [continuingStep1, setContinuingStep1] = React.useState(false);
-
-  const persist = (patch: Partial<typeof store.onboarding>) => {
-    store.setOnboarding({ ...store.onboarding, ...patch });
-  };
-
-  const onFocalInterviewComplete = async ({ focal: pickedFocal, industry: pickedIndustry, companyName }: FocalInterviewCompleteResult) => {
-    setFocal(pickedFocal);
-    setIndustry(pickedIndustry);
-    setName((prev) => prev || companyName);
-    setContinuingStep1(true);
-
-    // Fires in true parallel with the horizon suggestion below — never awaited before that
-    // block's `finally`, so it adds no latency to the Step 1→2 transition. Resolves in the
-    // background while the user reads Step 2's horizon card; by the time they reach Step 3
-    // the summary is normally already sitting in the field.
-    setDraftingSummary(true);
-    draftProjectSummary({
-      companyName,
-      industry: pickedIndustry,
-      focalQuestion: pickedFocal,
-      blockA: store.onboarding.blockA,
-      blockB: store.onboarding.blockB,
-      blockC: store.onboarding.blockC,
-      blockD: store.onboarding.blockD,
-      research:
-        store.onboarding.research.status === "ready" && store.onboarding.research.data
-          ? { sufficientEvidence: true, gap: null, ...store.onboarding.research.data }
-          : null,
-    })
-      .then((result) => {
-        if (summaryRef.current) return; // user already typed something — never overwrite
-        setSummary(result.summary);
-        setSummaryAiDrafted(true);
+    if (!resumeId) return;
+    let cancelled = false;
+    getSetupState(resumeId)
+      .then((s) => {
+        if (cancelled) return;
+        if (s.completedAt) {
+          // Already set up — onboarding isn't the place to edit it any more.
+          store.setActiveProjectId(resumeId);
+          navigate("/settings");
+          return;
+        }
+        setName(s.basics.name);
+        setHorizon(s.basics.horizon);
+        setCompany(s.basics.company ?? "");
+        setIndustry(s.basics.industry);
+        setAnswers(s.answers);
+        setResearch(s.research);
+        setNarrative(s.narrative);
+        if (s.narrative) setPhase("narrative");
+        else if (Object.keys(s.answers).length > 0) {
+          const firstOpen = QUESTION_SETS.findIndex((set) => !isQuestionSetComplete(set, s.answers));
+          setCi(firstOpen === -1 ? QUESTION_SETS.length - 1 : firstOpen);
+          setPhase("story");
+        } else setPhase("story");
       })
-      .catch((err) => console.error("[onboarding] summary draft failed", err))
-      .finally(() => setDraftingSummary(false));
-
-    let nextHorizon = horizon;
-    let nextSuggestedHorizon = suggestedHorizon;
-    try {
-      const result = await suggestFocalHorizon({ focalQuestion: pickedFocal });
-      nextHorizon = result.suggestedHorizon;
-      nextSuggestedHorizon = { horizon: result.suggestedHorizon, rationale: result.rationale };
-      setHorizon(nextHorizon);
-      setSuggestedHorizon(nextSuggestedHorizon);
-    } catch (err) {
-      console.error("[onboarding] horizon suggestion failed", err);
-    } finally {
-      persist({ focal: pickedFocal, refined: null, industry: pickedIndustry, horizon: nextHorizon, suggestedHorizon: nextSuggestedHorizon, step: 2 });
-      setContinuingStep1(false);
-      setStep(2);
-    }
-  };
-
-  const [launching, setLaunching] = React.useState(false);
-
-  const launch = async () => {
-    persist({ step: 3, focal, refined: null, horizon, name, summary, industry, complete: true });
-    setLaunching(true);
-    try {
-      const proj = await store.createProject({
-        name,
-        focal_question: focal,
-        refined_focal_question: null,
-        horizon,
-        industry,
-        summary,
-        onboardingAnswers: {
-          companyName: store.onboarding.companyName,
-          blockA: store.onboarding.blockA,
-          blockB: store.onboarding.blockB,
-          blockC: store.onboarding.blockC,
-          blockD: store.onboarding.blockD,
-        },
+      .catch((err) => {
+        if (!cancelled) setError(errorText(err, "Couldn't load this setup."));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
-      store.setActiveProjectId(proj.id);
-      // Matrix v3 (design/matrix_v3_handoff, Prompt 3): draft the project's strategic choices as
-      // soon as it exists, so the Matrix already has its six chips the first time it's opened.
-      // Deliberately not awaited — the user goes to Home now, and the Matrix's own first-open
-      // call (page-matrix.tsx) covers the case where this one failed or hadn't finished.
-      draftStrategicChoices(proj.id).catch((err) => console.error("[onboarding] failed to draft strategic choices", err));
-      navigate("/home");
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resumeId]);
+
+  const projectOk = name.trim().length >= 2 && isIndustry(industry);
+  const ctx = fillContext(horizon);
+
+  // ── Create the project (at "Start the story", or when research is asked for first) ──
+  const creatingRef = React.useRef<Promise<string | null> | null>(null);
+  const ensureProject = React.useCallback(async (): Promise<string | null> => {
+    if (projectId) return projectId;
+    setTouched(true);
+    if (!(name.trim().length >= 2 && isIndustry(industry))) return null;
+    if (!creatingRef.current) {
+      creatingRef.current = createSetupProject({ name, horizon, company, industry: industry! })
+        .then((p) => {
+          setProjectId(p.id);
+          // Put the id in the URL so a refresh resumes this setup instead of starting a new one.
+          window.history.replaceState(null, "", `/onboarding?project=${p.id}`);
+          store.refreshProjects().catch(() => {});
+          return p.id;
+        })
+        .finally(() => {
+          creatingRef.current = null;
+        });
+    }
+    return creatingRef.current;
+  }, [projectId, name, horizon, company, industry, store]);
+
+  // ── Basics autosave, once the project exists ──
+  const basicsLoaded = React.useRef(false);
+  React.useEffect(() => {
+    if (!projectId || loading) return;
+    if (!basicsLoaded.current) {
+      basicsLoaded.current = true; // skip the save triggered by loading/creating itself
+      return;
+    }
+    if (name.trim().length < 2 || !isIndustry(industry)) return;
+    const t = setTimeout(() => {
+      updateProjectBasics(projectId, { name, horizon, company, industry: industry! }).catch((err) => setError(errorText(err, "Couldn't save the project basics.")));
+    }, SAVE_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [projectId, loading, name, horizon, company, industry]);
+
+  // ── Answers autosave (500 ms after the last keystroke) ──
+  const pending = React.useRef<Answers>({});
+  const flushTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flush = React.useCallback(async () => {
+    if (flushTimer.current) clearTimeout(flushTimer.current);
+    flushTimer.current = null;
+    const patch = pending.current;
+    pending.current = {};
+    if (!projectId || Object.keys(patch).length === 0) return;
+    try {
+      await saveAnswers(projectId, patch);
     } catch (err) {
-      console.error("[onboarding] failed to create project", err);
-      setLaunching(false);
+      pending.current = { ...patch, ...pending.current };
+      setError(errorText(err, "Couldn't save your last answer — it'll retry as you type."));
+    }
+  }, [projectId]);
+  const setAnswer = (id: AnswerKey, value: string) => {
+    setAnswers((a) => ({ ...a, [id]: value }));
+    pending.current[id] = value;
+    if (flushTimer.current) clearTimeout(flushTimer.current);
+    flushTimer.current = setTimeout(flush, SAVE_DEBOUNCE_MS);
+  };
+  React.useEffect(() => () => void flush(), [flush]);
+
+  // ── Navigation between steps ──
+  const startStory = async () => {
+    setTouched(true);
+    if (!projectOk) return;
+    setWorking(true);
+    setError(null);
+    try {
+      const id = await ensureProject();
+      if (id) setPhase("story");
+    } catch (err) {
+      setError(errorText(err, "Couldn't create the project — try again."));
+    } finally {
+      setWorking(false);
     }
   };
+  const next = async () => {
+    if (ci < QUESTION_SETS.length - 1) {
+      setCi(ci + 1);
+      return;
+    }
+    await flush();
+    // "Write my narrative": always a fresh draft from the latest answers (the prototype clears
+    // the old one). The editor snapshots any previous story first, so it can still be undone.
+    setNarrative(null);
+    setNarrativeKey((k) => k + 1);
+    setPhase("narrative");
+  };
+
+  const fillProject = () => {
+    setName(EXAMPLE_PROJECT.name);
+    setCompany(EXAMPLE_PROJECT.company);
+    setIndustry(EXAMPLE_PROJECT.industry);
+  };
+  const fillSet = (i: number) => QUESTION_SETS[i].questions.forEach((q) => setAnswer(q.id, EXAMPLE_ANSWERS[q.id]));
+
+  const draftForces = async () => {
+    if (!projectId) return;
+    setWorking(true);
+    setError(null);
+    try {
+      await completeOnboarding(projectId);
+      await store.refreshProjects();
+      store.setActiveProjectId(projectId);
+      // Not awaited, same as the old onboarding: the Matrix's own first-open call covers a
+      // draft that fails or hasn't finished.
+      draftStrategicChoices(projectId).catch((err) => console.error("[onboarding] failed to draft strategic choices", err));
+      // The story's (and Knowledge Base's) driving forces, as proposals to review on Signals.
+      // Awaited so they're there when Signals opens; a failure still lets the user in — Signals'
+      // own "✦ Suggest forces" can run it again.
+      setDraftingForces(true);
+      try {
+        await suggestForces(projectId);
+      } catch (err) {
+        console.error("[onboarding] failed to suggest forces", err);
+      }
+      navigate("/signals");
+    } catch (err) {
+      setError(errorText(err, "Couldn't finish setting up — try again."));
+      setWorking(false);
+    }
+  };
+
+  // ── Layout ──
+  const steps = ["Project", ...QUESTION_SETS.map((s) => fill(s.title, ctx)), "Your story"];
+  const stepNo = phase === "project" ? 0 : phase === "story" ? ci + 1 : steps.length - 1;
+  const set = QUESTION_SETS[ci];
+  const story = QUESTION_SETS.slice(0, phase === "story" ? ci : QUESTION_SETS.length).map((s) => ({
+    s,
+    said: s.questions.map((q) => (answers[q.id] ?? "").trim()).filter(Boolean),
+  }));
 
   return (
-    <div data-screen-label={`Onboarding step ${step}`} className="flex min-h-screen flex-col bg-bg">
-      {/* Header */}
+    <div data-screen-label="Onboarding v3" className="flex min-h-screen flex-col bg-[#F5F5F5]">
       <div className="flex items-center border-b border-border bg-white px-8 py-3.5">
         <div className="flex items-center gap-2.5">
           <Icons.Logo size={26} />
           <span className="text-sm font-semibold">Scenaric.ai</span>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate("/projects")}
-          className="ml-auto mr-4 border-0 bg-transparent text-[13px] text-muted-foreground hover:text-brand-dark"
-        >
-          Cancel
+        <button type="button" onClick={() => navigate("/projects")} className="ml-auto mr-4 border-0 bg-transparent text-[13px] text-muted-foreground hover:text-brand-dark">
+          {projectId ? "Finish later" : "Cancel"}
         </button>
         <div className="font-mono text-[13px] text-muted-foreground">
-          Step {step} of {TOTAL_STEPS}
+          About 8 minutes · {stepNo + 1} of {steps.length}
         </div>
       </div>
-      {/* Progress */}
-      <div className="h-1 bg-border">
-        <div
-          className="h-full bg-brand-orange transition-[width] duration-[350ms]"
-          style={{ width: `${(step / TOTAL_STEPS) * 100}%` }}
-        />
+      <div className="h-1 bg-[#E5E7EB]">
+        <div className="h-full bg-brand-orange transition-[width] duration-300" style={{ width: `${((stepNo + 1) / steps.length) * 100}%` }} />
       </div>
 
-      {/* Body */}
-      <div className="flex flex-1 items-start justify-center px-6 py-14">
-        <div
-          key={step}
-          className={cn(
-            "slide-up w-full rounded-2xl border border-border bg-card p-9 shadow-card",
-            step === 1 && store.onboarding.companySubmitted ? "max-w-[980px]" : "max-w-[640px]"
-          )}
-        >
-          {step === 1 && <FocalInterview onComplete={onFocalInterviewComplete} submitting={continuingStep1} />}
+      <div className="flex flex-1 justify-center px-6 py-9">
+        <div className="grid w-full max-w-[1000px] items-start gap-[26px] rounded-[20px] border border-border bg-white p-8 shadow-card lg:grid-cols-[minmax(0,1fr)_280px]">
+          <div className="flex min-w-0 flex-col gap-3.5">
+            <ol aria-label="Progress" className="m-0 flex list-none gap-1.5 p-0">
+              {steps.map((s, i) => (
+                <li key={s} aria-current={i === stepNo ? "step" : undefined} className="flex min-w-0 flex-1 flex-col gap-1">
+                  <div className={cn("h-[3px] rounded-sm", i < stepNo ? "bg-[#15803D]" : i === stepNo ? "bg-brand-orange" : "bg-[#E5E7EB]")} />
+                  <div
+                    className={cn(
+                      "truncate font-mono text-[9.5px] tracking-[0.04em]",
+                      i === stepNo ? "text-brand-orange700" : i < stepNo ? "text-[#15803D]" : "text-muted-foreground"
+                    )}
+                  >
+                    {s.toUpperCase()}
+                  </div>
+                </li>
+              ))}
+            </ol>
 
-          {step === 2 && (
-            <>
-              <div className={EYEBROW}>STEP 2 OF 3 · TIME HORIZON</div>
-              <h1 className="mb-2 text-[28px] font-semibold tracking-[-0.02em]">How far ahead?</h1>
-              <p className="mb-[22px] text-sm text-muted-foreground">
-                Choose a horizon that gives your scenarios room to diverge meaningfully.
-              </p>
-              <div className="mb-3 grid grid-cols-2 gap-3">
-                {HORIZONS.map((h) => {
-                  const selected = horizon === h.id;
-                  return (
-                    <button
-                      key={h.id}
-                      type="button"
-                      onClick={() => setHorizon(h.id)}
-                      className={cn(
-                        "rounded-xl text-left transition-[border,background] duration-150",
-                        selected
-                          ? "border-2 border-brand-orange bg-brand-orangeLight px-[15px] py-[13px]"
-                          : "border border-border bg-white px-4 py-3.5 hover:border-border-strong"
-                      )}
-                    >
-                      <div className="mb-[3px] text-base font-semibold">{h.label}</div>
-                      <div className="text-xs text-muted-foreground">{h.body}</div>
-                    </button>
-                  );
-                })}
-              </div>
-              {suggestedHorizon && suggestedHorizon.horizon === horizon && (
-                <div className="mb-[22px] flex items-start gap-1.5 rounded-[10px] bg-brand-orangeLight px-3 py-2 text-[11.5px] leading-[1.5] text-brand-orange700">
-                  <Icons.Sparkle size={12} stroke="#C2410C" className="mt-0.5 flex-shrink-0" />
-                  <span>AI suggested this horizon — {suggestedHorizon.rationale}</span>
-                </div>
-              )}
-              <div className={cn("flex gap-2.5", !suggestedHorizon || suggestedHorizon.horizon !== horizon ? "mt-[19px]" : undefined)}>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setStep(1);
-                    persist({ step: 1 });
-                  }}
-                >
-                  <Icons.ArrowLeft size={14} /> Back
-                </Button>
-                <Button
-                  variant="primary"
-                  className="flex-1 rounded-[14px] px-4 py-3"
-                  onClick={() => {
-                    persist({ horizon, step: 3 });
-                    setStep(3);
-                  }}
-                >
-                  Continue <Icons.ArrowRight size={14} />
-                </Button>
-              </div>
-            </>
-          )}
+            {loading && <p className="text-sm text-muted-foreground">Loading your setup…</p>}
 
-          {step === 3 && (
-            <>
-              <div className={EYEBROW}>STEP 3 OF 3 · PROJECT</div>
-              <h1 className="mb-2 text-[28px] font-semibold tracking-[-0.02em]">Name your project</h1>
-              <p className="mb-[22px] text-sm text-muted-foreground">
-                Give it a memorable name so the team can find it later.
-              </p>
-
-              <div className="flex flex-col gap-3.5">
+            {!loading && phase === "project" && (
+              <>
                 <div>
-                  <Label htmlFor="proj-name" className="mb-1.5 block text-[13px]">
-                    Project name
-                  </Label>
-                  <Input id="proj-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="APAC Expansion 2030" />
+                  <h1 className="mb-1.5 text-[25px] font-semibold tracking-[-0.02em]">Let&apos;s set up your project</h1>
+                  <p className="m-0 text-sm leading-[1.5] text-muted-foreground">
+                    A few basics first. Then we&apos;ll walk through your situation as a short story, and the AI will turn it into a narrative you can edit.
+                  </p>
                 </div>
-                <div>
-                  <Label htmlFor="proj-summary" className="mb-1.5 block text-[13px]">
-                    Summary <span className="font-normal text-text-3">· optional</span>
-                  </Label>
-                  <Textarea
-                    id="proj-summary"
-                    rows={3}
-                    value={summary}
-                    onChange={(e) => {
-                      setSummary(e.target.value);
-                      setSummaryAiDrafted(false);
-                    }}
-                    placeholder={draftingSummary ? "Drafting a summary from your answers…" : "Your project summary..."}
-                    className={cn("min-h-[80px]", draftingSummary && !summary && "pulse")}
+                <label className="block">
+                  <span className={FIELD_LABEL}>Project name</span>
+                  <input
+                    className={cn(INPUT_CLASS, touched && name.trim().length < 2 && "border-[#DC2626]")}
+                    aria-invalid={touched && name.trim().length < 2}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. APAC Expansion 2030"
                   />
-                  {summaryAiDrafted && (
-                    <div className="mt-1.5 flex items-start gap-1.5 text-[11.5px] leading-[1.5] text-brand-orange700">
-                      <Icons.Sparkle size={12} stroke="#C2410C" className="mt-0.5 flex-shrink-0" />
-                      <span>AI drafted this from your interview answers — edit freely.</span>
+                  {touched && name.trim().length < 2 && (
+                    <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
+                      Give the project a name.
+                    </span>
+                  )}
+                </label>
+                <HorizonCards
+                  value={horizon}
+                  onChange={setHorizon}
+                  legend="How far ahead should your scenarios look?"
+                  note={(span) => <>Your scenarios will run to {span}. Long enough for things to change; short enough to act on.</>}
+                />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="block">
+                    <span className={FIELD_LABEL}>
+                      Company <span className="font-normal text-muted-foreground">· optional</span>
+                    </span>
+                    <input className={INPUT_CLASS} value={company} onChange={(e) => setCompany(e.target.value)} placeholder="e.g. Helios Grid" />
+                  </label>
+                  <IndustrySelect value={industry} onChange={setIndustry} invalid={touched && !industry} error="Choose an industry to continue." />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="primary" aria-disabled={!projectOk} className={cn(!projectOk && "opacity-50")} disabled={working} onClick={startStory}>
+                    {working ? "Saving…" : "Start the story"} <Icons.ArrowRight size={12} />
+                  </Button>
+                  {DEMO && (
+                    <Button variant="ghost" size="sm" onClick={fillProject}>
+                      Use the example project
+                    </Button>
+                  )}
+                  {!projectOk && <span className="text-xs text-muted-foreground">Project name and industry are required.</span>}
+                </div>
+              </>
+            )}
+
+            {!loading && phase !== "project" && story.length > 0 && (
+              <details open={phase === "story"} className="rounded-xl border border-[#F3F4F6] bg-[#FCFCFB] px-3 py-2.5">
+                <summary className="cursor-pointer text-[12.5px] font-semibold text-[#4B5563]">Your story so far</summary>
+                <div className="mt-2.5 flex flex-col gap-2.5">
+                  {story.map(({ s, said }) => (
+                    <div key={s.id} className="flex flex-col gap-0.5">
+                      <span className="font-mono text-[11px] tracking-[0.04em] text-[#9A3412]">{fill(s.title, ctx).toUpperCase()}</span>
+                      <span className="text-[12.5px] leading-[1.5] text-[#374151]">{said.join(" · ") || "Skipped"}</span>
                     </div>
+                  ))}
+                </div>
+              </details>
+            )}
+
+            {!loading && phase === "story" && set && (
+              <Bubble from="ai">
+                <div className="mb-1 font-mono text-[11px] tracking-[0.06em] text-brand-orange700">
+                  {ci + 1} OF {QUESTION_SETS.length} · {fill(set.title, ctx).toUpperCase()}
+                </div>
+                <div className="mb-1 leading-[1.55]">{fill(set.intro, ctx)}</div>
+                <div className="mb-3 text-[11.5px] text-[#9A3412]">Feeds: {set.feeds}</div>
+                <div className="flex flex-col gap-3">
+                  {set.questions.map((q) => (
+                    <label key={q.id} className="block">
+                      <span className="mb-1 block text-[13px] font-medium leading-[1.45] text-[#7C2D12]">
+                        {fill(q.q, ctx)}
+                        {q.opt && <span className="font-normal text-[#78716C]"> · optional</span>}
+                      </span>
+                      {q.big ? (
+                        <textarea
+                          rows={2}
+                          className={cn(INPUT_CLASS, "min-h-[62px] rounded-xl p-[11px] leading-[1.55]")}
+                          placeholder={q.ph}
+                          value={answers[q.id] ?? ""}
+                          onChange={(e) => setAnswer(q.id, e.target.value)}
+                        />
+                      ) : (
+                        <input className={INPUT_CLASS} placeholder={q.ph} value={answers[q.id] ?? ""} onChange={(e) => setAnswer(q.id, e.target.value)} />
+                      )}
+                    </label>
+                  ))}
+                </div>
+                <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => (ci ? setCi(ci - 1) : setPhase("project"))}>
+                    ← Back
+                  </Button>
+                  <Button variant="primary" size="sm" disabled={!isQuestionSetComplete(set, answers)} onClick={next}>
+                    {ci < QUESTION_SETS.length - 1 ? "Continue" : "Write my narrative"} <Icons.ArrowRight size={12} />
+                  </Button>
+                  {DEMO && (
+                    <Button variant="ghost" size="sm" onClick={() => fillSet(ci)}>
+                      Fill with example answers
+                    </Button>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <Label className="mb-1.5 block text-[13px]">Horizon</Label>
-                    <Select value={horizon} onValueChange={setHorizon}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {HORIZONS.map((h) => (
-                          <SelectItem key={h.id} value={h.id}>
-                            {h.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label className="mb-1.5 block text-[13px]">Industry</Label>
-                    <Select value={industry} onValueChange={setIndustry}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {INDUSTRIES.map((opt) => (
-                          <SelectItem key={opt} value={opt}>
-                            {opt}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              </div>
+              </Bubble>
+            )}
 
-              <div className="mt-[22px] flex gap-2.5">
+            {!loading && phase === "narrative" && projectId && (
+              <>
                 <Button
                   variant="ghost"
+                  size="sm"
+                  className="self-start"
                   onClick={() => {
-                    setStep(2);
-                    persist({ step: 2 });
+                    setCi(QUESTION_SETS.length - 1);
+                    setPhase("story");
                   }}
                 >
-                  <Icons.ArrowLeft size={14} /> Back
+                  ← Change my answers
                 </Button>
-                <Button
-                  variant="primary"
-                  className="flex-1 rounded-[14px] px-4 py-3"
-                  onClick={launch}
-                  disabled={!name.trim() || launching}
-                >
-                  <Icons.Rocket size={14} /> {launching ? "Launching…" : "Launch project"}
-                </Button>
-              </div>
-            </>
-          )}
+                <NarrativeEditor
+                  key={narrativeKey}
+                  projectId={projectId}
+                  horizon={horizon}
+                  answers={answers}
+                  initial={narrative}
+                  autoGenerate
+                  hasResearch={!!research}
+                  onSaved={setNarrative}
+                  build={{
+                    label: "Draft my driving forces",
+                    body: "The AI turns what you can't yet know into driving forces for you to review. You then rank them yourself and build your four futures from them.",
+                    busy: working,
+                    busyLabel: draftingForces ? "Drafting your driving forces…" : undefined,
+                    onBuild: draftForces,
+                  }}
+                />
+              </>
+            )}
+
+            {error && (
+              <span role="alert" className="text-[12.5px] text-[#B91C1C]">
+                {error}
+              </span>
+            )}
+          </div>
+
+          <ResearchPanel projectId={projectId} industry={industry} research={research} onResearch={setResearch} ensureProject={ensureProject} />
         </div>
       </div>
     </div>

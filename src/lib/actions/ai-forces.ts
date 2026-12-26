@@ -18,7 +18,8 @@ import { PERSONA_MACRO_SCOUT, PERSONA_EVIDENCE_DRAFTER } from "@/lib/ai/personas
 import { createSignal } from "./signals";
 import { scoreOneSignal } from "./ai-signals";
 import { createEvent, linkEvent } from "./events";
-import { deriveEventsForForce } from "./ai-signals-derive";
+import { draftEventsForForce } from "./ai-draft-events";
+import { eventSourceText } from "@/lib/event-shape";
 import type { Database } from "@/lib/supabase/types";
 
 export type ForceProposalRow = Database["public"]["Tables"]["force_proposals"]["Row"];
@@ -282,33 +283,38 @@ export async function confirmForceProposal(projectId: string, id: string): Promi
   if (proposal.status === "confirmed") return { proposal, createdSignalId: proposal.created_signal_id };
 
   if (proposal.kind === "new_force") {
-    // grounded_insight_ids is only ever set by deriveForcesFromInsights (ai-signals-derive.ts)
-    // — a "Group into forces" proposal (ai-forces.ts) always has an empty array here.
-    const fromKnowledgeBase = proposal.grounded_insight_ids.length > 0;
+    // Where the proposal came from: `source` (0060) when set — suggestForces' story /
+    // knowledge_base / wider_view — else the older rule: grounded insights mean the Knowledge
+    // Base (deriveForcesFromInsights), none means "Group into forces" from the inbox.
+    const origin = proposal.source ?? (proposal.grounded_insight_ids.length > 0 ? "knowledge_base" : "inbox");
+    const SIGNAL_SOURCE: Record<typeof origin, { source: string; origin: "insight" | "user" | "ai" }> = {
+      knowledge_base: { source: "Knowledge Base", origin: "insight" },
+      story: { source: "Your onboarding story", origin: "user" },
+      wider_view: { source: "AI wider view: not from your answers or sources", origin: "ai" },
+      inbox: { source: "Grouped from inbox", origin: "ai" },
+    };
     const signal = await createSignal({
       projectId,
       category: proposal.category ?? "Social",
-      source: fromKnowledgeBase ? "Knowledge Base" : "Grouped from inbox",
+      source: SIGNAL_SOURCE[origin].source,
       title: proposal.title,
       poleA: proposal.pole_a ?? "Doesn't happen",
       poleB: proposal.pole_b ?? proposal.title,
-      origin: fromKnowledgeBase ? "insight" : "ai",
+      origin: SIGNAL_SOURCE[origin].origin,
       groundedInsightIds: proposal.grounded_insight_ids,
     });
     await scoreOneSignal(projectId, signal.id);
     for (const link of proposal.member_links) {
       await linkEvent({ projectId, eventId: link.event_id, signalId: signal.id, side: link.side });
     }
-    if (fromKnowledgeBase) {
-      // Draft events for this force now that it has a real signal_id to attach them to —
-      // event_proposals.signal_id is a required FK, so this couldn't happen any earlier
-      // (deriveForcesFromInsights only ever staged the force itself). Best-effort: a draft
-      // failure here shouldn't block confirming the force.
-      try {
-        await deriveEventsForForce(projectId, signal.id, proposal.grounded_insight_ids);
-      } catch (err) {
-        console.error("[forces] failed to derive events for confirmed KB force", signal.id, err);
-      }
+    // Every confirmed force gets suggested events (onboarding v3, Stage 4) — grounded in its
+    // insights or the team's story, plus at most one imagined event per end, all labelled.
+    // It needs the real signal_id (event_proposals.signal_id is a required FK), so it runs here.
+    // Best-effort: a draft failure shouldn't block confirming the force.
+    try {
+      await draftEventsForForce(projectId, signal.id);
+    } catch (err) {
+      console.error("[forces] failed to draft events for confirmed force", signal.id, err);
     }
     const { data: updated, error } = await supabase
       .from("force_proposals")
@@ -486,6 +492,7 @@ export async function generateForPole(projectId: string, signalId: string, side:
         precursor: d.precursor,
         citation_title: d.citation_title,
         citation_url: d.citation_url,
+        basis: "source" as const,
       }))
     )
     .select();
@@ -539,7 +546,7 @@ export async function confirmEventProposal(projectId: string, id: string): Promi
           status: "observed",
           occurredOn: proposal.occurred_on,
           precursor: proposal.precursor,
-          source: proposal.citation_title,
+          source: eventSourceText(proposal.basis, { title: proposal.citation_title, url: proposal.citation_url }),
           createdVia: "insight",
           insightId: proposal.insight_id,
           links: [{ signalId: proposal.signal_id, side: proposal.side }],
@@ -555,7 +562,8 @@ export async function confirmEventProposal(projectId: string, id: string): Promi
           likelihood: proposal.likelihood,
           impact: proposal.impact,
           precursor: proposal.precursor,
-          source: proposal.citation_url ? `${proposal.citation_title} — ${proposal.citation_url}` : proposal.citation_title,
+          // Keeps the basis visible after confirmation — an imagined event stays imagined.
+          source: eventSourceText(proposal.basis, { title: proposal.citation_title, url: proposal.citation_url }),
           createdVia: proposal.insight_id ? "insight" : "ai",
           insightId: proposal.insight_id,
           links: [{ signalId: proposal.signal_id, side: proposal.side }],

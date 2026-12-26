@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
+import { listUnfinishedSetups } from "@/lib/actions/onboarding-v3";
 import type { ProjectSummary } from "@/lib/types";
 
 const STEP_LABELS = ["Focal question", "Driving forces", "Rank forces", "Scenarios", "Narrative", "Implications", "Monitoring", "Strategy"];
@@ -54,7 +55,20 @@ export function PageProjects() {
   const userDomain = userEmail.includes("@") ? userEmail.split("@")[1] : "";
   const companyLabel = userDomain ? userDomain.split(".")[0].replace(/^\w/, (c) => c.toUpperCase()) : "Acme Co.";
 
+  // Onboarding v3 creates the project at "Start the story"; until the user finishes, opening it
+  // resumes the setup instead of landing on an empty Home.
+  const [unfinished, setUnfinished] = React.useState<Set<string>>(new Set());
+  React.useEffect(() => {
+    listUnfinishedSetups()
+      .then((ids) => setUnfinished(new Set(ids)))
+      .catch((err) => console.error("[page-projects] couldn't check unfinished setups", err));
+  }, [allProjects.length]);
+
   const openProject = (proj: ProjectSummary) => {
+    if (unfinished.has(proj.id)) {
+      navigate(`/onboarding?project=${proj.id}`);
+      return;
+    }
     store.setActiveProjectId(proj.id);
     navigate("/home");
   };
@@ -89,16 +103,9 @@ export function PageProjects() {
     setRenaming(null);
   };
 
-  // "+ New Project" routes into the same rich multi-block AI interview every signup already
-  // goes through (/onboarding) instead of the old name-only quick-create modal. store.onboarding
-  // is a single global blob (not scoped per attempt) — reset it first only if the persisted
-  // state is from an already-launched attempt (`complete: true`); otherwise leave it alone so
-  // a genuinely in-progress, not-yet-finished attempt (e.g. the user clicked Cancel mid-way
-  // last time) resumes instead of being wiped.
-  const startNewProject = () => {
-    if (store.onboarding.complete) store.resetOnboarding();
-    navigate("/onboarding");
-  };
+  // "+ New Project" starts a fresh onboarding. An earlier, unfinished one is resumed from its own
+  // card ("Finish setup"), since each setup is now its own saved project.
+  const startNewProject = () => navigate("/onboarding");
 
   return (
     <div className="scroll-y flex-1 overflow-y-auto p-6">
@@ -128,6 +135,7 @@ export function PageProjects() {
                 key={proj.id}
                 proj={proj}
                 onOpen={() => openProject(proj)}
+                setupPending={unfinished.has(proj.id)}
                 menuOpen={menuFor === proj.id}
                 onToggleMenu={() => setMenuFor(menuFor === proj.id ? null : proj.id)}
                 onCloseMenu={() => setMenuFor(null)}
@@ -205,6 +213,7 @@ export function PageProjects() {
 
 function ProjectCard({
   proj,
+  setupPending,
   onOpen,
   menuOpen,
   onToggleMenu,
@@ -228,6 +237,8 @@ function ProjectCard({
   onToggleMenu: () => void;
   onCloseMenu: () => void;
   onRename: () => void;
+  /** Onboarding started but not finished — the card offers "Finish setup". */
+  setupPending?: boolean;
   onDuplicate: () => void;
   onArchive: () => void;
   onDelete: () => void;
@@ -331,14 +342,14 @@ function ProjectCard({
 
       {/* Focal question */}
       <div className="line-clamp-2 min-h-[36px] text-[12.5px] leading-[1.5] text-muted-foreground [text-wrap:pretty]">
-        {proj.focal_question || "No focal question set yet."}
+        {setupPending ? "Setup isn't finished yet. Pick up where you left off." : proj.focal_question || "No focal question set yet."}
       </div>
 
       {/* Progress */}
       <div>
         <div className="mb-[5px] flex items-center justify-between">
-          <span className={cn("text-[11.5px]", isNew ? "font-semibold text-brand-orange" : "font-medium text-muted-foreground")}>
-            {isNew ? "Not started" : `${n} of ${TOTAL_STEPS} steps complete`}
+          <span className={cn("text-[11.5px]", isNew || setupPending ? "font-semibold text-brand-orange" : "font-medium text-muted-foreground")}>
+            {setupPending ? "Finish setup →" : isNew ? "Not started" : `${n} of ${TOTAL_STEPS} steps complete`}
           </span>
           {!isNew && <span className="font-mono text-[11px] text-text-3">{pct}%</span>}
         </div>

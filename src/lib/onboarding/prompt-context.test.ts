@@ -4,6 +4,9 @@ import type { OnboardingAnswers } from "@/lib/actions/projects";
 
 const BLANK: OnboardingAnswers = {
   companyName: null,
+  uncert: null,
+  know: null,
+  completedAt: null,
   awake: null,
   decision: null,
   owner: null,

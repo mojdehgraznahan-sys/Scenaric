@@ -11,6 +11,7 @@ import { Chip } from "@/components/chip";
 import { Stars } from "@/lib/icons";
 import type { EventItem, Signal } from "@/lib/types";
 import type { EventProposalRow } from "@/lib/actions/ai-forces";
+import { EVENT_BASIS_LABELS, type EventBasis } from "@/lib/event-shape";
 import { isPoleOk, arePolesWeak } from "@/lib/poles";
 import { slPole } from "./pole";
 import { Spectrum, EventRow } from "./spectrum";
@@ -68,11 +69,31 @@ const LIKELIHOOD_BADGE: Record<"Low" | "Medium" | "High", string> = {
   Low: "bg-[#ECFDF5] text-[#065F46]",
 };
 
+// What each AI-drafted event rests on (event_proposals.basis, 0060) — always shown, so an
+// imagined event is never mistaken for evidence.
+const BASIS_BADGE: Record<EventBasis, string> = {
+  source: "bg-[#EFF6FF] text-[#1D4ED8]",
+  knowledge_base: "bg-[#ECFDF5] text-[#065F46]",
+  story: "bg-brand-orangeLight text-brand-orange700",
+  imagined: "bg-[#F5F3FF] text-[#6D28D9]",
+};
+
 function DraftRow({ d, onAccept, onDismiss }: { d: EventProposalRow; onAccept: () => void; onDismiss: () => void }) {
+  const imagined = d.basis === "imagined";
   return (
-    <div className="flex flex-col gap-1.5 rounded-lg border border-dashed border-[#FDBA74] bg-[#FFFBF5] p-2.5">
-      <span className="font-mono text-[9px] tracking-[0.06em] text-brand-orange700">AI SUGGESTION · {(d.window_label ?? "").toUpperCase()}</span>
+    <div className={cn("flex flex-col gap-1.5 rounded-lg border border-dashed p-2.5", imagined ? "border-[#C4B5FD] bg-[#FAF5FF]" : "border-[#FDBA74] bg-[#FFFBF5]")}>
+      <span className="flex flex-wrap items-center gap-1.5">
+        <span className="font-mono text-[9px] tracking-[0.06em] text-brand-orange700">AI SUGGESTION{d.window_label ? ` · ${d.window_label.toUpperCase()}` : ""}</span>
+        {d.basis && (
+          <span className={cn("rounded px-1.5 py-px text-[9.5px] font-semibold uppercase tracking-[0.04em]", BASIS_BADGE[d.basis])}>
+            {EVENT_BASIS_LABELS[d.basis]}
+          </span>
+        )}
+      </span>
       <span className="text-[12.5px] font-medium leading-[1.35]">{d.title}</span>
+      {imagined && <span className="text-[11px] leading-[1.4] text-[#6D28D9]">No source: a prompt to think wider.</span>}
+      {d.rationale && <span className="text-[11px] leading-[1.4] text-muted-foreground">{d.rationale}</span>}
+      {imagined && d.precursor && <span className="text-[11px] leading-[1.4] text-muted-foreground">Watch for: {d.precursor}</span>}
       <span className="flex items-center gap-1.5">
         {d.likelihood && <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium", LIKELIHOOD_BADGE[d.likelihood])}>{d.likelihood}</span>}
         <Button variant="primary" size="sm" className="ml-auto px-2.5 py-1" onClick={onAccept}>
@@ -98,9 +119,12 @@ export interface ForceCardProps {
   onDismissProposal: (p: EventProposalRow) => void;
   onMatrix?: () => void;
   onSavePoles: (poles: [string, string]) => Promise<void>;
+  /** "✦ Suggest events" for both ends at once (draftEventsForForce) — grounded plus imagined, labelled. */
+  onSuggestEvents?: () => void;
+  suggestingEvents?: boolean;
 }
 
-export function ForceCard({ sig, events, proposals, busySide, onOpen, onAdd, onGenerate, onAcceptProposal, onDismissProposal, onMatrix, onSavePoles }: ForceCardProps) {
+export function ForceCard({ sig, events, proposals, busySide, onOpen, onAdd, onGenerate, onAcceptProposal, onDismissProposal, onMatrix, onSavePoles, onSuggestEvents, suggestingEvents }: ForceCardProps) {
   const [more, setMore] = React.useState(false);
   const mine = events.filter((e) => e.links.some((l) => l.signalId === sig.id));
   const order = (list: EventItem[]) => [...list.filter((e) => e.status === "observed"), ...list.filter((e) => e.status !== "observed")];
@@ -177,6 +201,18 @@ export function ForceCard({ sig, events, proposals, busySide, onOpen, onAdd, onG
           {observed ? ` · ${observed} happened` : ""}
         </span>
         <span className="ml-auto flex items-center gap-2">
+          {onSuggestEvents && !arePolesWeak(sig.title, [sig.poleA, sig.poleB]) && (
+            <Button
+              variant="soft"
+              size="sm"
+              className={cn("px-2.5 py-1", suggestingEvents && "animate-pulse")}
+              disabled={suggestingEvents}
+              title="Draft events toward both ends: grounded in your story or Knowledge Base, plus one imagined idea per end"
+              onClick={onSuggestEvents}
+            >
+              {suggestingEvents ? "Thinking…" : "✦ Suggest events"}
+            </Button>
+          )}
           <Button variant="ghost" size="sm" className="px-2.5 py-1" onClick={() => onAdd(null)}>
             + Add event
           </Button>

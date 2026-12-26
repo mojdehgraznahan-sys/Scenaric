@@ -5,9 +5,12 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { validateOnboardingAnswerPatch } from "@/lib/onboarding/validate";
+import { toOnboardingAnswers } from "@/lib/onboarding/answers";
+import { DEFAULT_HORIZON, isHorizon, isIndustry } from "@/lib/onboarding/config";
 import type { Database } from "@/lib/supabase/types";
 
-export type ProjectRow = Database["public"]["Tables"]["projects"]["Row"];
+// company (0060) is omitted: list_projects_with_progress returns a fixed column list without it.
+export type ProjectRow = Omit<Database["public"]["Tables"]["projects"]["Row"], "company">;
 
 // steps_complete is server-derived (§13 / build order §14 item 2) — list_projects_with_progress
 // (supabase/migrations/0005_steps_complete_gate.sql) computes it fresh from real child-table
@@ -73,8 +76,10 @@ export async function createProject(input: {
       name: input.name,
       focal_question: input.focal_question || "",
       refined_focal_question: input.refined_focal_question ?? null,
-      horizon: input.horizon || "",
-      industry: input.industry || "",
+      // 0060 constrains both columns: anything outside the v3 lists becomes the default horizon /
+      // no industry (Settings › Project then asks for it), never an invalid value.
+      horizon: isHorizon(input.horizon) ? input.horizon : DEFAULT_HORIZON,
+      industry: isIndustry(input.industry) ? input.industry : null,
       summary: input.summary || "",
       created_by: user?.id,
     })
@@ -127,6 +132,12 @@ export interface OnboardingAnswers {
   given: string | null;
   open: string | null;
   actors: string | null;
+  // Onboarding v3 (0060): "most unsure about" and "need to know today". Older projects had
+  // their second/third future questions and "genuinely uncertain" folded into `uncert`.
+  uncert: string | null;
+  know: string | null;
+  /** Null while an onboarding v3 setup is still in progress. */
+  completedAt: string | null;
 }
 
 // Only ever touches onboarding_answers — never projects.focal_question/refined_focal_question,
@@ -157,27 +168,18 @@ export async function updateOnboardingAnswers(projectId: string, patch: Record<s
   if ("given" in clean) row.inevitable = clean.given;
   if ("open" in clean) row.genuinely_uncertain = clean.open;
   if ("actors" in clean) row.dependencies = clean.actors;
+  if ("uncert" in clean) row.uncertain_most = clean.uncert;
+  if ("know" in clean) row.need_to_know = clean.know;
+
+  const { data: auth } = await supabase.auth.getUser();
+  row.updated_at = new Date().toISOString();
+  row.updated_by = auth.user?.id ?? null;
 
   const { data, error } = await supabase.from("onboarding_answers").upsert(row, { onConflict: "project_id" }).select("*").single();
   if (error) throw error;
 
   revalidatePath("/settings");
-  return {
-    companyName: data.company_name,
-    awake: data.keeps_awake,
-    decision: data.decision_5to10yr,
-    owner: data.owner_and_deadline,
-    stakes: data.if_wrong_breaks,
-    o1: data.oracle_q1,
-    o2: data.oracle_q2,
-    o3: data.oracle_q3,
-    good: data.best_case_and_path,
-    bad: data.worst_case_and_pivots,
-    turns: data.turning_points,
-    given: data.inevitable,
-    open: data.genuinely_uncertain,
-    actors: data.dependencies,
-  };
+  return toOnboardingAnswers(data);
 }
 
 export async function getOnboardingAnswers(projectId: string): Promise<OnboardingAnswers | null> {
@@ -185,22 +187,7 @@ export async function getOnboardingAnswers(projectId: string): Promise<Onboardin
   const { data, error } = await supabase.from("onboarding_answers").select("*").eq("project_id", projectId).maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  return {
-    companyName: data.company_name,
-    awake: data.keeps_awake,
-    decision: data.decision_5to10yr,
-    owner: data.owner_and_deadline,
-    stakes: data.if_wrong_breaks,
-    o1: data.oracle_q1,
-    o2: data.oracle_q2,
-    o3: data.oracle_q3,
-    good: data.best_case_and_path,
-    bad: data.worst_case_and_pivots,
-    turns: data.turning_points,
-    given: data.inevitable,
-    open: data.genuinely_uncertain,
-    actors: data.dependencies,
-  };
+  return toOnboardingAnswers(data);
 }
 
 export async function renameProject(id: string, name: string): Promise<ProjectRow> {

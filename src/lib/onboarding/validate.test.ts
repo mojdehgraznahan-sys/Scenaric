@@ -22,16 +22,20 @@ describe("validateOnboardingAnswerPatch", () => {
   });
 
   it("maps an empty (or whitespace-only) string to null, clearing the answer", () => {
-    const { clean } = validateOnboardingAnswerPatch({ owner: "", stakes: "   " });
+    const { clean } = validateOnboardingAnswerPatch({ owner: "", know: "   " });
     expect(clean.owner).toBeNull();
-    expect(clean.stakes).toBeNull();
+    expect(clean.know).toBeNull();
   });
 
-  it("accepts every real question id", () => {
-    const patch = Object.fromEntries(
-      ["awake", "decision", "owner", "stakes", "o1", "o2", "o3", "good", "bad", "turns", "given", "open", "actors"].map((id) => [id, "answer"])
-    );
+  it("accepts every onboarding v3 question id", () => {
+    const patch = Object.fromEntries(["awake", "decision", "owner", "uncert", "o1", "know", "given", "actors", "good", "bad"].map((id) => [id, "answer"]));
     const { clean } = validateOnboardingAnswerPatch(patch);
-    expect(Object.keys(clean)).toHaveLength(13);
+    expect(Object.keys(clean)).toHaveLength(10);
+  });
+
+  it("rejects the older interview's retired ids", () => {
+    for (const id of ["stakes", "o2", "o3", "turns", "open"]) {
+      expect(() => validateOnboardingAnswerPatch({ [id]: "answer" })).toThrow(ValidationError);
+    }
   });
 });

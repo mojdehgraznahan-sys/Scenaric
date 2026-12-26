@@ -45,6 +45,8 @@ import { eventCategory, slPole } from "@/components/signals/pole";
 import { EventDot } from "@/components/signals/spectrum";
 import { ForceCard } from "@/components/signals/force-card";
 import { Inbox, GroupProposals } from "@/components/signals/inbox";
+import { suggestForces } from "@/lib/actions/ai-suggest-forces";
+import { draftEventsForForce } from "@/lib/actions/ai-draft-events";
 import { AddEventModal, type AddEventModalPreset, type AddEventInput } from "@/components/signals/add-event-modal";
 import { AddForceModal } from "@/components/signals/add-force-modal";
 import { EventDrawer } from "@/components/signals/event-drawer";
@@ -307,7 +309,11 @@ export function PageSignals() {
   // deriveForcesFromInsights (ai-signals-derive.ts) always sets grounded_insight_ids on a
   // Knowledge-Base-sourced force proposal; "Group into forces" (groupInboxIntoForces) never
   // does — that's the one signal distinguishing the two origins client-side.
-  const kbForceProposals = React.useMemo(() => forceProposals.filter((p) => p.grounded_insight_ids.length > 0), [forceProposals]);
+  // `source` (0060) says so directly; older rows fall back to "has grounding insights".
+  const kbForceProposals = React.useMemo(
+    () => forceProposals.filter((p) => p.source === "knowledge_base" || (p.source == null && p.grounded_insight_ids.length > 0)),
+    [forceProposals]
+  );
   const kbGroundedInsightIds = React.useMemo(
     () => new Set(kbForceProposals.flatMap((p) => p.grounded_insight_ids)),
     [kbForceProposals]
@@ -340,7 +346,8 @@ export function PageSignals() {
     try {
       await confirmForceProposal(store.activeProjectId, p.id);
       setForceProposals((prev) => prev.filter((x) => x.id !== p.id));
-      await Promise.all([store.refreshSignals(store.activeProjectId), store.refreshEvents(store.activeProjectId)]);
+      // Confirming drafts the force's suggested events (draftEventsForForce) — show them too.
+      await Promise.all([store.refreshSignals(store.activeProjectId), store.refreshEvents(store.activeProjectId), refreshEventProposals()]);
     } catch (err) {
       console.error("[signals] confirm force proposal failed", err);
       showToast("Couldn't confirm that proposal — try again.");
@@ -359,6 +366,48 @@ export function PageSignals() {
       console.error("[signals] dismiss force proposal failed", err);
     } finally {
       setGroupWorkingId(null);
+    }
+  };
+
+  /* ─────────────── "✦ Suggest forces" + per-force "✦ Suggest events" (onboarding v3, Stage 4) ─────────────── */
+  // Forces from the team's story and Knowledge Base together (plus at most two labelled
+  // "wider view" ones), and events for a force — grounded or imagined, every one labelled. All
+  // land as proposals below; nothing is ranked or placed.
+  const [suggestingForces, setSuggestingForces] = React.useState(false);
+  const onSuggestForces = async () => {
+    const projectId = store.activeProjectId;
+    if (!projectId) return;
+    setSuggestingForces(true);
+    try {
+      const r = await suggestForces(projectId);
+      await refreshForceProposals();
+      if (r.created === 0) showToast("No new forces to suggest right now.");
+      else {
+        const parts = [r.fromStory && `${r.fromStory} from your story`, r.fromKnowledgeBase && `${r.fromKnowledgeBase} from your Knowledge Base`, r.widerView && `${r.widerView} wider view`].filter(Boolean);
+        showToast(`${r.created} suggested force${r.created === 1 ? "" : "s"} to review (${parts.join(", ")}).`);
+      }
+    } catch (err) {
+      console.error("[signals] suggest forces failed", err);
+      showToast("Couldn't suggest forces — try again.");
+    } finally {
+      setSuggestingForces(false);
+    }
+  };
+
+  const [suggestingEventsFor, setSuggestingEventsFor] = React.useState<string | null>(null);
+  const onSuggestEvents = async (sig: Signal) => {
+    const projectId = store.activeProjectId;
+    if (!projectId) return;
+    setSuggestingEventsFor(sig.id);
+    try {
+      const r = await draftEventsForForce(projectId, sig.id);
+      await refreshEventProposals();
+      if (r.created === 0) showToast("Nothing new to suggest for this force right now.");
+    } catch (err) {
+      console.error("[signals] suggest events failed", err);
+      showToast("Couldn't suggest events — try again.");
+    } finally {
+      setSuggestingEventsFor(null);
     }
   };
 
@@ -518,6 +567,9 @@ export function PageSignals() {
             </div>
           </div>
           <div className="flex flex-shrink-0 gap-2">
+            <Button variant="soft" size="sm" disabled={suggestingForces} className={cn(suggestingForces && "animate-pulse")} onClick={onSuggestForces}>
+              {suggestingForces ? "Suggesting…" : "✦ Suggest forces"}
+            </Button>
             <Button variant="ghost" size="sm" onClick={() => setAddingForce(true)}>
               Add force
             </Button>
@@ -623,6 +675,8 @@ export function PageSignals() {
               onSavePoles={async (poles) => {
                 await store.updateSignal({ id: s.id, poleA: poles[0], poleB: poles[1] });
               }}
+              onSuggestEvents={() => onSuggestEvents(s)}
+              suggestingEvents={suggestingEventsFor === s.id}
             />
           ))}
         </div>

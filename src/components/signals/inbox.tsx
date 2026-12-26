@@ -105,7 +105,20 @@ export function GroupProposals({
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-[10px] text-brand-orange700">PROPOSED FORCE</span>
               {p.category && <Chip category={p.category} className="px-[7px] py-px text-[10.5px]" />}
+              {p.source && p.source !== "inbox" && (
+                <span
+                  className={cn(
+                    "rounded px-1.5 py-px text-[9.5px] font-semibold uppercase tracking-[0.04em]",
+                    p.source === "wider_view" ? "bg-[#F5F3FF] text-[#6D28D9]" : p.source === "story" ? "bg-brand-orangeLight text-brand-orange700" : "bg-[#ECFDF5] text-[#065F46]"
+                  )}
+                >
+                  {p.source === "wider_view" ? "Wider view" : p.source === "story" ? "From your story" : "From your Knowledge Base"}
+                </span>
+              )}
             </div>
+            {p.source === "wider_view" && (
+              <div className="text-[11.5px] leading-[1.45] text-[#6D28D9]">Not from your answers or sources: something you might be missing. Why it matters is below.</div>
+            )}
             <div className="text-[15px] font-semibold leading-[1.3]">{p.title}</div>
             <div className="flex items-center justify-between gap-2.5 text-xs font-semibold">
               <span>← {p.pole_a}</span>

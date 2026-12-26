@@ -1,7 +1,7 @@
 "use server";
 
 // Knowledge Base -> Signals (design/06-kb-to-signals): groups a project's own insights into
-// driving forces, then drafts events for each one, so a user who's uploaded sources doesn't
+// driving forces (events follow when a force is confirmed), so a user who's uploaded sources doesn't
 // land on a blank Signals page. Same closed-book, "never invent, only organize what's given"
 // discipline as ai-forces.ts's groupInboxIntoForces/generateForPole — and, like those, this
 // stages into force_proposals/event_proposals rather than writing signals/events directly.
@@ -14,8 +14,8 @@ import { z } from "zod";
 import { runStructured } from "@/lib/ai/client";
 import { createClient } from "@/lib/supabase/server";
 import { getOnboardingAnswers } from "./projects";
-import { FORCE_FRAMING_RULES, sharesVerbatimPhrase, validateForceCandidate } from "./force-writing-rules";
-import { PERSONA_MACRO_SCOUT, PERSONA_EVIDENCE_DRAFTER } from "@/lib/ai/personas";
+import { FORCE_FRAMING_RULES, validateForceCandidate } from "./force-writing-rules";
+import { PERSONA_MACRO_SCOUT } from "@/lib/ai/personas";
 
 const STEEP = ["Social", "Technology", "Economic", "Ecological", "Political"] as const;
 
@@ -128,7 +128,7 @@ export async function deriveForcesFromInsights(projectId: string): Promise<Deriv
         horizon: project.horizon,
         industry: project.industry,
         onboarding: onboarding
-          ? { awake: onboarding.awake, decision: onboarding.decision, given: onboarding.given, open: onboarding.open, actors: onboarding.actors }
+          ? { awake: onboarding.awake, decision: onboarding.decision, given: onboarding.given, open: onboarding.uncert ?? onboarding.open, actors: onboarding.actors }
           : null,
         insights: insights.map((i) => ({
           id: i.id,
@@ -196,6 +196,7 @@ export async function deriveForcesFromInsights(projectId: string): Promise<Deriv
     rationale: f.rationale,
     batch_id: batchId,
     grounded_insight_ids: f.from_insight_ids,
+    source: "knowledge_base" as const,
   }));
 
   const { data: inserted, error: insertError } = await supabase.from("force_proposals").insert(rows).select();
@@ -205,189 +206,5 @@ export async function deriveForcesFromInsights(projectId: string): Promise<Deriv
   return { proposalBatchId: batchId, proposalCount: inserted.length };
 }
 
-/* ─────────────────────────── deriveEventsForForce ─────────────────────────── */
-
-const DeriveEventsSchema = z.object({
-  events: z
-    .array(
-      z.object({
-        title: z.string(),
-        status: z.enum(["observed", "possible"]),
-        side: z.enum(["a", "b"]),
-        from_insight_id: z.string().nullable(),
-        occurred_on: z.string().nullable(),
-        window_label: z.string().nullable(),
-        likelihood: z.enum(["Low", "Medium", "High"]).nullable(),
-        impact: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
-        wildcard: z.boolean(),
-        precursor: z.string().nullable(),
-      })
-    )
-    .max(4),
-});
-
-const DERIVE_EVENTS_TASK_PROMPT = `${PERSONA_EVIDENCE_DRAFTER}
-
-Task: You are helping a CEO see how this one force could play
-out — the point is what happens NEXT, not a recap of what your evidence already says. An event
-is ONE occurrence: who did what, where, and when. Someone reading the news must be able to say
-"that happened" or "it hasn't happened yet".
-
-Input: { focal_question, force: { title, pole_a, pole_b, body },
-         insights: [{ id, text, source_name }] /* only insights this force is grounded in */,
-         existing_event_titles: string[],
-         sibling_forces: [{title, pole_a, pole_b, category}] /* the rest of this project's force
-         landscape — context only, so you don't draft an event that actually belongs to a
-         different force's territory; every event you name must still pull on THIS force alone */ }
-
-Two kinds — weight toward (2): this tool is for mapping the future, not logging the past.
-
-1. Observed (grounded in the Knowledge Base) — the minority of events, not the default. Only
-   turn an insight into an observed event if it marks a genuine, discrete inflection point for
-   this force — not routine supporting detail every grounding insight happens to contain. Write
-   the title as a headline naming what happened, in your own words — never a reworded restatement
-   of the insight's own sentence or numbers. Full sentence, actor + verb, past or present tense,
-   18 words or fewer. Set status:"observed", from_insight_id to that insight's id, occurred_on to
-   a real or approximate date if implied (else null), side to whichever pole it pulls toward.
-   Skip insights that are opinion with no occurrence behind them, and skip any that don't meet
-   this bar — it is fine to return zero observed events for a thin or routine insight set.
-2. Possible (inferred) — at least 2 of these, covering both poles. This is the real point: given
-   the pattern these insights point to, name the next concrete, dated thing a CEO would see
-   happen if this pole continues — a filing, a contract award, a departure, a product launch, a
-   policy change, a competitor move. It must be a genuinely new occurrence that has not happened
-   yet, never a restatement of present evidence. Title: specific actor + action, 18 words or
-   fewer, no hedging words ("may", "could", "increasingly"). Set status:"possible",
-   from_insight_id: null, window_label to a coarse future period, likelihood (Low/Medium/High),
-   impact 1-5.
-
-Rules:
-- At most 4 events per force in total, across both kinds; at least 2 must be "possible".
-- No trends ("rising pressure on…"), and no restating the force.
-- Don't duplicate an existing event, even if worded differently.
-- Flag anything that would break the whole scenario frame as wildcard:true, with a precursor.
-
-Output schema:
-{ events: [{ title, status: "observed"|"possible", side: "a"|"b", from_insight_id: string|null,
-             occurred_on: string|null, window_label: string|null,
-             likelihood: "Low"|"Medium"|"High"|null, impact: 1-5, wildcard: boolean,
-             precursor: string|null }] }`;
-
-const HEDGE_WORDS = ["may", "could", "might", "increasingly", "trend"];
-
-function isValidEventTitle(title: string): boolean {
-  const words = title.trim().split(/\s+/);
-  if (words.length === 0 || words.length > 18) return false;
-  const lower = title.toLowerCase();
-  if (HEDGE_WORDS.some((w) => new RegExp(`\\b${w}\\b`).test(lower))) return false;
-  // Crude subject+verb check: at least two words, one of them not purely punctuation.
-  return words.length >= 2;
-}
-
-export interface DeriveEventsResult {
-  proposalCount: number;
-}
-
-export async function deriveEventsForForce(projectId: string, signalId: string, insightIds: string[]): Promise<DeriveEventsResult> {
-  const supabase = createClient();
-  if (insightIds.length === 0) return { proposalCount: 0 };
-
-  const focalQuestion = await getProjectFocalQuestion(projectId);
-
-  const { data: signal, error: signalError } = await supabase.from("signals").select("title, body, pole_a, pole_b").eq("id", signalId).single();
-  if (signalError) throw signalError;
-
-  const { data: insights, error: insightsError } = await supabase
-    .from("insights")
-    .select("id, text, source_id")
-    .in("id", insightIds);
-  if (insightsError) throw insightsError;
-
-  const sourceIds = Array.from(new Set(insights.map((i) => i.source_id).filter((id): id is string => id != null)));
-  const sourceNameById = new Map<string, string>();
-  if (sourceIds.length > 0) {
-    const { data: sources, error: sourcesError } = await supabase.from("sources").select("id, name").in("id", sourceIds);
-    if (sourcesError) throw sourcesError;
-    for (const s of sources) sourceNameById.set(s.id, s.name);
-  }
-
-  const { data: linkRows, error: linksError } = await supabase.from("event_signal_links").select("event_id").eq("signal_id", signalId);
-  if (linksError) throw linksError;
-  let existingEventTitles: string[] = [];
-  if (linkRows.length > 0) {
-    const { data: linkedEvents, error: linkedEventsError } = await supabase
-      .from("events")
-      .select("title")
-      .in("id", linkRows.map((l) => l.event_id));
-    if (linkedEventsError) throw linkedEventsError;
-    existingEventTitles = linkedEvents.map((e) => e.title);
-  }
-
-  // Context only — the rest of this project's force landscape, so drafts aren't written in
-  // total isolation from sibling forces (unlike deriveForcesFromInsights one level up, which is
-  // already project-wide). No quadrant join here — this runs right after a KB force is
-  // confirmed, typically before any matrix placement exists yet.
-  const { data: siblingSignals, error: siblingSignalsError } = await supabase
-    .from("signals")
-    .select("title, pole_a, pole_b, category")
-    .eq("project_id", projectId)
-    .neq("id", signalId);
-  if (siblingSignalsError) throw siblingSignalsError;
-
-  const runOnce = () =>
-    runStructured({
-      step: "signals.derive.events",
-      projectId,
-      taskPrompt: DERIVE_EVENTS_TASK_PROMPT,
-      input: {
-        focal_question: focalQuestion,
-        force: { title: signal.title, pole_a: signal.pole_a, pole_b: signal.pole_b, body: signal.body },
-        insights: insights.map((i) => ({ id: i.id, text: i.text, source_name: i.source_id ? sourceNameById.get(i.source_id) ?? null : null })),
-        existing_event_titles: existingEventTitles,
-        sibling_forces: siblingSignals,
-      },
-      schema: DeriveEventsSchema,
-      effort: "medium",
-      maxTokens: 4096,
-    });
-
-  const insightTextIds = new Set(insights.map((i) => i.id));
-  const insightTexts = insights.map((i) => i.text);
-  // A possible event overlapping an insight's own wording is never legitimate (it hasn't
-  // happened — there's nothing to quote); an observed event overlapping is the "restated the
-  // Knowledge Base instead of naming what happened" failure this prompt is written against.
-  const isValidEvent = (e: z.infer<typeof DeriveEventsSchema>["events"][number]) =>
-    isValidEventTitle(e.title) && (e.from_insight_id === null || insightTextIds.has(e.from_insight_id)) && !sharesVerbatimPhrase(e.title, insightTexts);
-
-  let output = await runOnce();
-  let valid = output.events.filter(isValidEvent);
-  if (valid.length < output.events.length) {
-    output = await runOnce();
-    valid = output.events.filter(isValidEvent);
-  }
-
-  if (valid.length === 0) return { proposalCount: 0 };
-
-  const rows = valid.map((e) => ({
-    project_id: projectId,
-    signal_id: signalId,
-    side: e.side,
-    title: e.title,
-    body: null,
-    window_label: e.status === "possible" ? e.window_label : null,
-    likelihood: e.status === "possible" ? e.likelihood : null,
-    impact: e.impact,
-    precursor: e.precursor,
-    citation_title: e.from_insight_id ? sourceNameById.get(insights.find((i) => i.id === e.from_insight_id)?.source_id ?? "") ?? null : null,
-    citation_url: null,
-    event_status: e.status,
-    occurred_on: e.status === "observed" ? e.occurred_on : null,
-    insight_id: e.from_insight_id,
-    wildcard: e.wildcard,
-  }));
-
-  const { error: insertError } = await supabase.from("event_proposals").insert(rows);
-  if (insertError) throw insertError;
-
-  revalidatePath("/signals");
-  return { proposalCount: rows.length };
-}
+// Events for a confirmed force are now drafted by draftEventsForForce (ai-draft-events.ts) for
+// every confirmed force — Knowledge Base, story or wider view — with a basis label on each.

@@ -1,9 +1,11 @@
 // Pure validation for updateOnboardingAnswers (src/lib/actions/projects.ts) — kept separate and
 // dependency-free so it's unit-testable without a Supabase client, same split as lib/poles.ts.
 import { ValidationError } from "@/lib/ai/errors";
-import { INTERVIEW } from "./interview";
+import { ANSWER_KEYS } from "./config";
 
-export const ONBOARDING_ANSWER_IDS = new Set(INTERVIEW.flatMap((b) => b.qs.map((q) => q.id)));
+// Onboarding v3's ten questions (config.ts). The older interview's extra answers (stakes, o2,
+// o3, turns, open) stay stored for old projects but can no longer be edited.
+export const ONBOARDING_ANSWER_IDS = new Set<string>(ANSWER_KEYS);
 
 const MAX_ANSWER_LENGTH = 4000;
 

@@ -1,0 +1,185 @@
+"use server";
+
+// "Suggest forces" (onboarding v3, Stage 4): driving forces drawn from the team's own story AND
+// their Knowledge Base together, plus at most two "wider view" forces the team didn't mention.
+// Called by onboarding's "Draft my driving forces" and by Signals' "✦ Suggest forces".
+//
+// Closed-book — no webSearch. Everything lands in force_proposals for the user to create or
+// dismiss on Signals; nothing becomes a signal here, and nothing is ever ranked or placed (Step 4
+// stays the team's judgment). "Wider view" forces are the one creative allowance
+// (SCHWARTZ_METHODOLOGY_SKILL.md, "Creative suggestions"): always labelled, always with a why.
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { runStructured } from "@/lib/ai/client";
+import { PERSONA_MACRO_SCOUT } from "@/lib/ai/personas";
+import { FORCE_FRAMING_RULES } from "./force-writing-rules";
+import { forceShapeProblem } from "@/lib/force-shape";
+import { getOnboardingAnswers } from "./projects";
+import { getNarrative } from "./narrative";
+import { horizonLabel } from "@/lib/onboarding/config";
+
+const STEEP = ["Social", "Technology", "Economic", "Ecological", "Political"] as const;
+const MAX_FORCES = 8;
+const MAX_WIDER_VIEW = 2;
+const INSIGHT_LIMIT = 60;
+
+const SuggestSchema = z.object({
+  forces: z
+    .array(
+      z.object({
+        title: z.string(),
+        pole_a: z.string(),
+        pole_b: z.string(),
+        category: z.enum(STEEP),
+        basis: z.enum(["story", "knowledge_base", "wider_view"]),
+        from_insight_ids: z.array(z.string()),
+        rationale: z.string(),
+      })
+    )
+    .max(12),
+});
+
+const SUGGEST_FORCES_TASK_PROMPT = `${PERSONA_MACRO_SCOUT}
+
+Task: Suggest the driving forces this team should map: forward-looking
+variables that matter to their decision and could still go two different ways by the horizon.
+The team will review each one; they rank forces themselves, so never judge importance or
+likelihood.
+
+Input: { focal_question, horizon, industry, company,
+  answers: { awake, decision, owner, uncert, o1, know, given, actors, good, bad },
+  story: { worry, uncertainties, motion, hope } | null /* their edited narrative */,
+  insights: [{ id, category, text }] /* from their Knowledge Base */,
+  existing_forces: string[] /* titles already on their Signals page or awaiting review */ }
+
+Three kinds of suggestion — set \`basis\` accordingly:
+1. "story": a force named or clearly implied by the team's own answers or story (their
+   uncertainties first). from_insight_ids may also list insights that support it.
+2. "knowledge_base": a force the insights point to that the story doesn't cover.
+   from_insight_ids must list at least one real insight id.
+3. "wider_view": AT MOST ${MAX_WIDER_VIEW}. A force the team did NOT mention and no insight covers,
+   but that plausibly bears on this decision in this industry over this horizon — something a
+   seasoned outsider would raise. rationale must say, in one sentence, why it matters to THEIR
+   decision. from_insight_ids is empty.
+
+${FORCE_FRAMING_RULES}
+
+Rules:
+- ${MAX_FORCES} forces at most in total, most decision-relevant first. Prefer the team's own
+  uncertainties.
+- Never duplicate an existing force or each other (compare meaning, not wording).
+- rationale: one plain sentence on where the force comes from (quote the answer or insight
+  briefly) — never a raw id.
+- Never mention a methodology or book.
+
+Output: { forces: [{ title, pole_a, pole_b, category, basis, from_insight_ids, rationale }] }`;
+
+export interface SuggestForcesResult {
+  created: number;
+  fromStory: number;
+  fromKnowledgeBase: number;
+  widerView: number;
+}
+
+const norm = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ");
+
+export async function suggestForces(projectId: string): Promise<SuggestForcesResult> {
+  const supabase = createClient();
+
+  const [projectRes, answers, narrative, insightsRes, signalsRes, pendingRes] = await Promise.all([
+    supabase.from("projects").select("focal_question, refined_focal_question, horizon, industry, company").eq("id", projectId).single(),
+    getOnboardingAnswers(projectId),
+    getNarrative(projectId),
+    supabase.from("insights").select("id, category, text").eq("project_id", projectId).order("created_at", { ascending: false }).limit(INSIGHT_LIMIT),
+    supabase.from("signals").select("title").eq("project_id", projectId),
+    supabase.from("force_proposals").select("title").eq("project_id", projectId).eq("status", "proposed"),
+  ]);
+  if (projectRes.error) throw projectRes.error;
+  if (insightsRes.error) throw insightsRes.error;
+  if (signalsRes.error) throw signalsRes.error;
+  if (pendingRes.error) throw pendingRes.error;
+  const project = projectRes.data;
+
+  const existing = [...signalsRes.data.map((s) => s.title), ...pendingRes.data.map((p) => p.title)];
+  const insightIds = new Set(insightsRes.data.map((i) => i.id));
+
+  const input = {
+    focal_question: project.refined_focal_question ?? project.focal_question,
+    horizon: horizonLabel(project.horizon),
+    industry: project.industry,
+    company: project.company ?? answers?.companyName ?? null,
+    answers: {
+      awake: answers?.awake ?? null,
+      decision: answers?.decision ?? null,
+      owner: answers?.owner ?? null,
+      uncert: answers?.uncert ?? answers?.open ?? null,
+      o1: answers?.o1 ?? null,
+      know: answers?.know ?? null,
+      given: answers?.given ?? null,
+      actors: answers?.actors ?? null,
+      good: answers?.good ?? null,
+      bad: answers?.bad ?? null,
+    },
+    story: narrative
+      ? { worry: narrative.sections.worry, uncertainties: narrative.sections.uncertainties, motion: narrative.sections.motion, hope: narrative.sections.hope }
+      : null,
+    insights: insightsRes.data.map((i) => ({ id: i.id, category: i.category, text: i.text })),
+    existing_forces: existing,
+  };
+
+  const output = await runStructured({
+    step: "signals.suggest_forces",
+    projectId,
+    taskPrompt: SUGGEST_FORCES_TASK_PROMPT,
+    input,
+    schema: SuggestSchema,
+    effort: "medium",
+    maxTokens: 6000,
+  });
+
+  // Keep only well-shaped, non-duplicate forces; cap wider-view and the total server-side.
+  const seen = new Set(existing.map(norm));
+  let widerView = 0;
+  const kept = output.forces
+    .map((f) => ({ ...f, title: f.title.trim(), pole_a: f.pole_a.trim(), pole_b: f.pole_b.trim(), from_insight_ids: f.from_insight_ids.filter((id) => insightIds.has(id)) }))
+    .filter((f) => {
+      if (forceShapeProblem(f.title, f.pole_a, f.pole_b)) return false;
+      if (f.basis === "knowledge_base" && f.from_insight_ids.length === 0) return false;
+      if (f.basis === "wider_view") {
+        if (widerView >= MAX_WIDER_VIEW) return false;
+        widerView++;
+      }
+      const key = norm(f.title);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, MAX_FORCES);
+
+  if (kept.length === 0) return { created: 0, fromStory: 0, fromKnowledgeBase: 0, widerView: 0 };
+
+  const batchId = crypto.randomUUID();
+  const { error } = await supabase.from("force_proposals").insert(
+    kept.map((f) => ({
+      project_id: projectId,
+      kind: "new_force" as const,
+      title: f.title,
+      category: f.category,
+      pole_a: f.pole_a,
+      pole_b: f.pole_b,
+      member_links: [],
+      rationale: f.rationale,
+      batch_id: batchId,
+      // A wider-view force never carries insights: it's by definition not from the team's sources.
+      grounded_insight_ids: f.basis === "wider_view" ? [] : f.from_insight_ids,
+      source: f.basis,
+      wider_view: f.basis === "wider_view",
+    }))
+  );
+  if (error) throw error;
+
+  revalidatePath("/signals");
+  const count = (b: string) => kept.filter((f) => f.basis === b).length;
+  return { created: kept.length, fromStory: count("story"), fromKnowledgeBase: count("knowledge_base"), widerView: count("wider_view") };
+}

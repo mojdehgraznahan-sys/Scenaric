@@ -1,0 +1,62 @@
+"use server";
+
+// Onboarding v3 narrative ("Your story") — read, autosave and undo. Generation lives in
+// ai-narrative.ts. Every write goes through lib/onboarding/narrative-store.ts, which also keeps
+// projects.focal_question in step with the narrative's focal question.
+import { createClient } from "@/lib/supabase/server";
+import { ValidationError } from "@/lib/ai/errors";
+import { MAX_FOCAL_LENGTH } from "@/lib/onboarding/config";
+import { pickSections, readNarrative, writeNarrative, type StoredNarrative } from "@/lib/onboarding/narrative-store";
+
+const MAX_SECTION_LENGTH = 4000;
+// Autosave fires ~700 ms after typing stops; recording a version on every save would flush the
+// 20-version history (and with it the pre-regenerate version "Undo regenerate" needs) within a
+// minute of typing. So an autosave records a version at most this often.
+const AUTOSAVE_VERSION_INTERVAL_MS = 5 * 60 * 1000;
+
+export async function getNarrative(projectId: string): Promise<StoredNarrative | null> {
+  return readNarrative(createClient(), projectId);
+}
+
+export async function saveNarrative(projectId: string, sections: Record<string, string>): Promise<StoredNarrative> {
+  const clean = pickSections(sections);
+  for (const [k, v] of Object.entries(clean)) {
+    if (v.length > MAX_SECTION_LENGTH) throw new ValidationError(`"${k}" is too long (max ${MAX_SECTION_LENGTH} characters).`);
+  }
+  if (clean.focal.trim().length > MAX_FOCAL_LENGTH) throw new ValidationError(`The focal question can be at most ${MAX_FOCAL_LENGTH} characters.`);
+
+  const supabase = createClient();
+  const current = await readNarrative(supabase, projectId);
+  const { data: last } = await supabase
+    .from("project_narrative_versions")
+    .select("created_at")
+    .eq("project_id", projectId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const recordVersion = !last || Date.now() - new Date(last.created_at).getTime() > AUTOSAVE_VERSION_INTERVAL_MS;
+
+  return writeNarrative(supabase, projectId, clean, { edited: true, source: current?.source ?? "ai", reason: "autosave", recordVersion });
+}
+
+/**
+ * "Undo regenerate": restore the narrative as it was just before the most recent regenerate.
+ * generateNarrative snapshots the outgoing text as a version right before it overwrites it, so
+ * that snapshot is the version immediately preceding the latest 'regenerated' one.
+ */
+export async function undoRegenerate(projectId: string): Promise<StoredNarrative> {
+  const supabase = createClient();
+  const { data: versions, error } = await supabase
+    .from("project_narrative_versions")
+    .select("sections, reason, created_at")
+    .eq("project_id", projectId)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (error) throw error;
+  const i = versions.findIndex((v) => v.reason === "regenerated");
+  const before = i >= 0 ? versions[i + 1] : undefined;
+  if (!before) throw new ValidationError("There's no earlier version to go back to.");
+
+  const current = await readNarrative(supabase, projectId);
+  return writeNarrative(supabase, projectId, pickSections(before.sections), { edited: true, source: current?.source ?? "ai", reason: "undo" });
+}

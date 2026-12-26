@@ -14,6 +14,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { runStructured } from "@/lib/ai/client";
 import { PERSONA_DECISION_CLARIFIER } from "@/lib/ai/personas";
 import { decisionFraming, bothEndings, theUnknowns } from "@/lib/onboarding/prompt-context";
+import { toOnboardingAnswers } from "@/lib/onboarding/answers";
 import type { OnboardingAnswers } from "@/lib/actions/projects";
 import type { Database } from "@/lib/supabase/types";
 
@@ -162,24 +163,7 @@ export async function draftChoicesWith(supabase: Client, projectId: string): Pro
   // is deliberately client-injected so the admin backfill can reuse it.
   const { data: answerRow, error: answersError } = await supabase.from("onboarding_answers").select("*").eq("project_id", projectId).maybeSingle();
   if (answersError) throw answersError;
-  const answers: OnboardingAnswers | null = answerRow
-    ? {
-        companyName: answerRow.company_name,
-        awake: answerRow.keeps_awake,
-        decision: answerRow.decision_5to10yr,
-        owner: answerRow.owner_and_deadline,
-        stakes: answerRow.if_wrong_breaks,
-        o1: answerRow.oracle_q1,
-        o2: answerRow.oracle_q2,
-        o3: answerRow.oracle_q3,
-        good: answerRow.best_case_and_path,
-        bad: answerRow.worst_case_and_pivots,
-        turns: answerRow.turning_points,
-        given: answerRow.inevitable,
-        open: answerRow.genuinely_uncertain,
-        actors: answerRow.dependencies,
-      }
-    : null;
+  const answers: OnboardingAnswers | null = answerRow ? toOnboardingAnswers(answerRow) : null;
 
   const input = {
     focal_question: project.refined_focal_question ?? project.focal_question,
@@ -195,7 +179,8 @@ export async function draftChoicesWith(supabase: Client, projectId: string): Pro
       the_unknowns: theUnknowns(answers),
       both_endings: bothEndings(answers),
       taken_as_given: answers?.given ?? null,
-      genuinely_uncertain: answers?.open ?? null,
+      // Onboarding v3's "most unsure about" (older projects had "genuinely uncertain" folded in).
+      genuinely_uncertain: answers?.uncert ?? answers?.open ?? null,
       dependencies: answers?.actors ?? null,
     },
     knowledge_base_insights: insightRows.map((i) => ({ text: i.text, category: i.category })),

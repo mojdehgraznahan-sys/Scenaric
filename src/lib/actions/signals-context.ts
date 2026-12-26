@@ -80,7 +80,8 @@ export async function buildSignalsContext(projectId: string): Promise<SignalsCon
     projectId,
     focalQuestion: project.refined_focal_question ?? project.focal_question,
     horizon: project.horizon,
-    industry: project.industry,
+    // "" = not chosen yet (nullable since 0060); prompts treat an empty industry as unknown.
+    industry: project.industry ?? "",
     company: onboarding?.companyName ?? project.name,
     onboarding,
     signals,

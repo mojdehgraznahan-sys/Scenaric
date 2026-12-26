@@ -13,7 +13,9 @@ type ProjectRowShape = {
   focal_question: string;
   refined_focal_question: string | null;
   horizon: string;
-  industry: string;
+  // Nullable since 0060: required in the app, but a pre-v3 project the user never chose one for
+  // has none, and Settings › Project asks for it.
+  industry: string | null;
   summary: string;
   steps_complete: number;
   archived: boolean;
@@ -66,7 +68,8 @@ export interface Database {
         Relationships: [];
       };
       projects: {
-        Row: ProjectRowShape;
+        // company added by 0060 — not part of list_projects_with_progress's fixed return shape.
+        Row: ProjectRowShape & { company: string | null };
         Insert: {
           id?: string;
           org_id: string;
@@ -74,7 +77,8 @@ export interface Database {
           focal_question?: string;
           refined_focal_question?: string | null;
           horizon?: string;
-          industry?: string;
+          industry?: string | null;
+          company?: string | null;
           summary?: string;
           steps_complete?: number;
           archived?: boolean;
@@ -90,7 +94,8 @@ export interface Database {
           focal_question?: string;
           refined_focal_question?: string | null;
           horizon?: string;
-          industry?: string;
+          industry?: string | null;
+          company?: string | null;
           summary?: string;
           steps_complete?: number;
           archived?: boolean;
@@ -347,6 +352,9 @@ export interface Database {
           batch_id: string;
           created_signal_id: string | null;
           grounded_insight_ids: string[];
+          // 0060: where the proposal came from; wider_view = not from the team's answers or sources.
+          wider_view: boolean;
+          source: "inbox" | "knowledge_base" | "story" | "wider_view" | null;
           created_at: string;
         };
         Insert: {
@@ -366,6 +374,8 @@ export interface Database {
           batch_id: string;
           created_signal_id?: string | null;
           grounded_insight_ids?: string[];
+          wider_view?: boolean;
+          source?: "inbox" | "knowledge_base" | "story" | "wider_view" | null;
           created_at?: string;
         };
         Update: {
@@ -385,6 +395,8 @@ export interface Database {
           batch_id?: string;
           created_signal_id?: string | null;
           grounded_insight_ids?: string[];
+          wider_view?: boolean;
+          source?: "inbox" | "knowledge_base" | "story" | "wider_view" | null;
           created_at?: string;
         };
         Relationships: [];
@@ -409,6 +421,9 @@ export interface Database {
           occurred_on: string | null;
           insight_id: string | null;
           wildcard: boolean;
+          // 0060: what the draft rests on — shown as a badge; 'imagined' has no source.
+          basis: "source" | "knowledge_base" | "story" | "imagined" | null;
+          rationale: string | null;
           created_at: string;
         };
         Insert: {
@@ -430,6 +445,8 @@ export interface Database {
           occurred_on?: string | null;
           insight_id?: string | null;
           wildcard?: boolean;
+          basis?: "source" | "knowledge_base" | "story" | "imagined" | null;
+          rationale?: string | null;
           created_at?: string;
         };
         Update: {
@@ -451,6 +468,8 @@ export interface Database {
           occurred_on?: string | null;
           insight_id?: string | null;
           wildcard?: boolean;
+          basis?: "source" | "knowledge_base" | "story" | "imagined" | null;
+          rationale?: string | null;
           created_at?: string;
         };
         Relationships: [];
@@ -1564,6 +1583,12 @@ export interface Database {
           inevitable: string | null;
           genuinely_uncertain: string | null;
           dependencies: string | null;
+          // 0060 (onboarding v3): "most unsure about" and "need to know today" + setup status.
+          uncertain_most: string | null;
+          need_to_know: string | null;
+          completed_at: string | null;
+          updated_at: string;
+          updated_by: string | null;
           created_at: string;
         };
         Insert: {
@@ -1582,6 +1607,11 @@ export interface Database {
           inevitable?: string | null;
           genuinely_uncertain?: string | null;
           dependencies?: string | null;
+          uncertain_most?: string | null;
+          need_to_know?: string | null;
+          completed_at?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
           created_at?: string;
         };
         Update: {
@@ -1600,6 +1630,11 @@ export interface Database {
           inevitable?: string | null;
           genuinely_uncertain?: string | null;
           dependencies?: string | null;
+          uncertain_most?: string | null;
+          need_to_know?: string | null;
+          completed_at?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
           created_at?: string;
         };
         Relationships: [];
@@ -2386,6 +2421,119 @@ export interface Database {
         Row: { id: string; admin_id: string; org_id: string; entered_at: string; exited_at: string | null };
         Insert: never;
         Update: never;
+        Relationships: [];
+      };
+      // 0060 — onboarding v3 narrative, one row per project, plus its version history (last 20).
+      project_narratives: {
+        Row: {
+          project_id: string;
+          situation: string;
+          worry: string;
+          uncertainties: string;
+          motion: string;
+          hope: string;
+          focal: string;
+          edited: boolean;
+          source: "ai" | "template";
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          project_id: string;
+          situation: string;
+          worry: string;
+          uncertainties: string;
+          motion: string;
+          hope: string;
+          focal: string;
+          edited?: boolean;
+          source?: "ai" | "template";
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          situation?: string;
+          worry?: string;
+          uncertainties?: string;
+          motion?: string;
+          hope?: string;
+          focal?: string;
+          edited?: boolean;
+          source?: "ai" | "template";
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [];
+      };
+      project_narrative_versions: {
+        Row: {
+          id: string;
+          project_id: string;
+          sections: { situation: string; worry: string; uncertainties: string; motion: string; hope: string; focal: string };
+          reason: "generated" | "regenerated" | "autosave" | "undo";
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          sections: { situation: string; worry: string; uncertainties: string; motion: string; hope: string; focal: string };
+          reason: "generated" | "regenerated" | "autosave" | "undo";
+          created_at?: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
+      // 0060 — industry research (the one web-search step in onboarding/Settings).
+      research_runs: {
+        Row: {
+          id: string;
+          project_id: string;
+          industry: string;
+          status: "running" | "done" | "failed";
+          error: string | null;
+          started_at: string;
+          finished_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          industry: string;
+          status?: "running" | "done" | "failed";
+          error?: string | null;
+          started_at?: string;
+          finished_at?: string | null;
+        };
+        Update: {
+          status?: "running" | "done" | "failed";
+          error?: string | null;
+          finished_at?: string | null;
+        };
+        Relationships: [];
+      };
+      research_findings: {
+        Row: {
+          id: string;
+          run_id: string;
+          project_id: string;
+          category: string;
+          text: string;
+          source_url: string;
+          source_title: string | null;
+          published_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          run_id: string;
+          project_id: string;
+          category: string;
+          text: string;
+          source_url: string;
+          source_title?: string | null;
+          published_at?: string | null;
+          created_at?: string;
+        };
+        Update: Record<string, never>;
         Relationships: [];
       };
     };

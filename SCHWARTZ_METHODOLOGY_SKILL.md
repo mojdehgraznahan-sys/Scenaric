@@ -81,7 +81,7 @@ the project's own already-grounded data.
 
 | Step | Research allowed? | What it does here |
 |---|---|---|
-| 1. Focal question | No, except one narrow onboarding exception* | Closed-book drafting/scoring from the user's own interview answers only; see exception below for the one live-research carve-out |
+| 1. Focal question | No, except one narrow onboarding exception* | Closed-book: the narrative and focal question are written from the user's own onboarding answers (plus any industry research the user explicitly ran); see the industry-research exception below |
 | 2. Key forces (local) | **Yes — exploratory** | Scans for local-actor forces (customers/suppliers/competitors/regulators) the user hasn't uploaded anything about; lands as unconfirmed suggestions only |
 | 3. Driving forces (macro/STEEP) | **Yes — exploratory** | Broad macro-trend sweep across STEEP categories; same unconfirmed-suggestion path as step 2. The Signals Library's per-pole "✦ Suggest" (events.generate_for_pole) is the same shape, one level down: drafts cited events for one pole of an existing signal into event_proposals, never written to `events` until the user confirms |
 | 4. Rank forces | No | Deterministic scoring/bucketing over existing signals, temp=0 |
@@ -97,7 +97,7 @@ Rules that apply wherever research is allowed (steps 2, 3, 8):
 - Step 8's ingestion job may update indicator status automatically, but every status change must cite the specific news item that triggered it (grounded_in on the reading row) — never an ungrounded model judgment.
 - Research calls never happen inside steps 4-7 or Strategic Options, even opportunistically — if a feature request implies fetching live data inside one of those steps, flag it per the "when uncertain" checklist below rather than building it.
 
-**One narrow, explicit exception:** Settings' "Ask AI about this project" freeform box has a
+**One narrow, explicit exception:** the Ask AI panel on the Settings page has a
 separate **"Research"** send action (distinct from its default "Send") that the user must
 deliberately click — it's the only way Step 1 reasoning ever touches live web search
 (`settings.research_chat` on `RESEARCH_MODE_ALLOWED_STEPS`, `askSettingsChat({ research: true })`
@@ -108,18 +108,27 @@ generation prompt (it never drafts/sharpens/critiques the focal question). Don't
 precedent for adding research to any other closed-book step without the same explicit,
 user-invoked, clearly-labeled shape.
 
-**A second narrow, explicit exception:** Onboarding's Step 1 interview has a one-time
-**research panel** that fires only after the user deliberately submits a company name and
-industry on the interview's intro card — it is not fetched silently on page load and does not
-re-fire per keystroke (`onboarding.research_context` on `RESEARCH_MODE_ALLOWED_STEPS`,
-`researchOnboardingContext` in `ai-focal-question.ts`). It surfaces 5 short, clearly-labeled
-sections (competitors, regulatory, market, macro, recent news) badged in the UI as
-live-researched, unverified content, purely as background context while the user answers the
-4 interview blocks — it never writes to signals/insights/research_suggestions, and nothing
-from it is persisted past the onboarding session. Critically, this exception covers *only* the
-research panel itself: the actual focal-question drafting and scoring
-(`draftFocalQuestionCandidates`, `checkFocalCriteria`) remain fully closed-book, reasoning only
-over the user's own interview answers plus whatever the research panel already surfaced —
-neither call is ever given `webSearch` itself. As with the exception above, this is not
-precedent for adding research to any other closed-book step without the same explicit,
-user-invoked, clearly-labeled shape.
+**A second narrow, explicit exception (onboarding v3, 2026-12):** the **industry research
+panel**, shown beside every onboarding step and in Settings › Project. It runs only when the user
+clicks "Research {industry} with AI" / "Research again" — never on page load, never per keystroke —
+and is limited to 3 runs per project per hour (`onboarding.research_industry` on
+`RESEARCH_MODE_ALLOWED_STEPS`, `researchIndustry` in `ai-industry-research.ts`). It returns 5–6
+recent, concrete developments (competitors, regulation, market, technology, macro), each with a
+real source URL — findings without one are dropped. Findings are stored (research_runs /
+research_findings) and each is added to the Knowledge Base as an **unconfirmed**
+research_suggestion with its citation; nothing becomes a signal until the user confirms it.
+The narrative and focal question (`generateNarrative` in `ai-narrative.ts`) stay closed-book:
+they may read findings the user already ran, but never call webSearch themselves. This replaced
+the earlier one-shot interview research panel (`onboarding.research_context`). As with the
+exception above, this is not precedent for adding research to any other closed-book step
+without the same explicit, user-invoked, clearly-labeled shape.
+
+**Creative suggestions (2026-12):** to help a team see past its own framing, two AI outputs may
+go beyond what the team said or uploaded — and both must always be labelled as such and confirmed
+by the user before they count:
+- **"Wider view" forces** (`suggestForces`, at most 2 per run): a driving force the team didn't
+  mention but that plausibly bears on their decision, shown with a one-line why.
+- **"Imagined" events** (`draftEventsForForce`, at most one per pole): a plausible but unexpected
+  development, closed-book, with no source, shown as imagined (with its precursor to watch for)
+  before and after confirmation.
+Neither ever ranks or places a force — Step 4 remains the team's own judgment.
