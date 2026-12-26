@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
-import { runWeeklyDigestForAllProjects } from "@/lib/actions/weekly-digest";
+import { runScheduledJob } from "@/lib/scheduled-jobs";
 import { describeError } from "@/lib/api/error-response";
 
-// Vercel Cron target (see vercel.json) — GET, once weekly. Same shared-secret pattern as
-// /api/cron/indicators-monitor and /api/cron/news-feed.
+// Vercel Cron target (vercel.json): Sunday evening, UTC. Runs the "digest" job for every project
+// whose frequency (Settings › AI Analyst) makes it due today, within its workspace's monthly
+// limit — see src/lib/scheduled-jobs.ts and src/lib/scheduling.ts. Protected by CRON_SECRET
+// (Vercel sends `Authorization: Bearer $CRON_SECRET`); src/middleware.ts lets /api/cron/ through
+// without a session for that reason.
 export const maxDuration = 300;
 
 export async function GET(request: Request) {
@@ -16,8 +19,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const summary = await runWeeklyDigestForAllProjects();
-    return NextResponse.json(summary);
+    return NextResponse.json(await runScheduledJob("digest"));
   } catch (err) {
     return NextResponse.json({ error: describeError(err) }, { status: 500 });
   }

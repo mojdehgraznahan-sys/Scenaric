@@ -1,7 +1,7 @@
 "use server";
 
-// Weekly scenario digest — AI Analyst tab's "Send weekly scenario digest" toggle
-// (project_ai_settings.weekly_digest, default OFF). New email infrastructure: this is the
+// Scenario digest email — AI Analyst tab's "Digest email" frequency (Weekly by default)
+// (project_ai_settings.digest_frequency, 0067). New email infrastructure: this is the
 // first place this codebase sends outbound email (via Resend) — see RESEND_API_KEY/
 // RESEND_FROM_EMAIL in .env.local.example.
 //
@@ -10,29 +10,42 @@
 // summary, already ai_runs-logged) rather than re-deriving it, plus real pending-alert (action
 // cards) and recent-news counts via the same simple queries dashboard.ts/news.ts already use.
 import { getFromAddress, getResendClient } from "@/lib/email";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { summarizeWeekSignals } from "./ai-home-tasks";
-import { getProjectAiSettingsMap } from "./project-ai-settings";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/types";
 
-function renderDigestHtml(projectName: string, weekSignals: Awaited<ReturnType<typeof summarizeWeekSignals>>, pendingAlerts: number, newsThisWeek: number): string {
+/** The digest's period: weekly by default; monthly/quarterly/yearly digests cover that span. */
+export interface DigestPeriod {
+  adjective: string; // "Weekly"
+  noun: string; // "week"
+  days: number;
+}
+export const WEEKLY_DIGEST: DigestPeriod = { adjective: "Weekly", noun: "week", days: 7 };
+
+function renderDigestHtml(
+  projectName: string,
+  weekSignals: Awaited<ReturnType<typeof summarizeWeekSignals>>,
+  pendingAlerts: number,
+  newsThisWeek: number,
+  period: DigestPeriod
+): string {
   const categoriesHtml =
     weekSignals.totalSignals === 0
-      ? "<p>No new signals this week.</p>"
+      ? `<p>No new signals this ${period.noun}.</p>`
       : weekSignals.categories
           .map((c) => `<p><strong>${c.category}</strong> (${c.count}) — ${c.summary}</p>`)
           .join("");
   return `
-    <h2>Weekly digest — ${projectName}</h2>
-    <p>${weekSignals.totalSignals} new signal(s) this week, ${pendingAlerts} pending alert(s), ${newsThisWeek} news item(s) pulled.</p>
+    <h2>${period.adjective} digest — ${projectName}</h2>
+    <p>${weekSignals.totalSignals} new signal(s) this ${period.noun}, ${pendingAlerts} pending alert(s), ${newsThisWeek} news item(s) pulled.</p>
     ${categoriesHtml}
   `;
 }
 
-async function computeAndSendDigestForProject(
+export async function computeAndSendDigestForProject(
   supabase: SupabaseClient<Database>,
-  projectId: string
+  projectId: string,
+  period: DigestPeriod = WEEKLY_DIGEST
 ): Promise<{ recipients: number }> {
   const { data: project, error: projectError } = await supabase.from("projects").select("name, org_id").eq("id", projectId).single();
   if (projectError) throw projectError;
@@ -41,9 +54,9 @@ async function computeAndSendDigestForProject(
   if (recipientsError) throw recipientsError;
   if (recipients.length === 0) return { recipients: 0 };
 
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const sevenDaysAgo = new Date(Date.now() - period.days * 24 * 60 * 60 * 1000).toISOString();
   const [weekSignals, { count: pendingAlerts }, { count: newsThisWeek }] = await Promise.all([
-    summarizeWeekSignals(projectId, supabase),
+    summarizeWeekSignals(projectId, supabase, period.days),
     supabase.from("action_cards").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("status", "pending"),
     supabase.from("news_items").select("id", { count: "exact", head: true }).eq("project_id", projectId).gte("created_at", sevenDaysAgo),
   ]);
@@ -53,51 +66,11 @@ async function computeAndSendDigestForProject(
   const { error: sendError } = await resend.emails.send({
     from: fromAddress,
     to: recipients.map((r) => r.email),
-    subject: `Scenaric weekly digest — ${project.name}`,
-    html: renderDigestHtml(project.name, weekSignals, pendingAlerts ?? 0, newsThisWeek ?? 0),
+    subject: `Scenaric ${period.adjective.toLowerCase()} digest — ${project.name}`,
+    html: renderDigestHtml(project.name, weekSignals, pendingAlerts ?? 0, newsThisWeek ?? 0, period),
   });
   if (sendError) throw new Error(sendError.message);
 
   return { recipients: recipients.length };
 }
 
-export interface WeeklyDigestSummary {
-  projectsSent: number;
-  projectsSkipped: number;
-  errors: { projectId: string; message: string }[];
-}
-
-// Entry point for the weekly-digest cron route — same shape as runNewsFeedForAllProjects/
-// runIndicatorMonitoringForAllProjects (serial per-project loop, per-project errors collected
-// rather than aborting the whole run). Only projects with weekly_digest explicitly true are
-// sent to — default is OFF, matching the toggle's prior mock value.
-export async function runWeeklyDigestForAllProjects(): Promise<WeeklyDigestSummary> {
-  const supabase = createAdminClient();
-
-  const { data: projects, error } = await supabase.from("projects").select("id").eq("archived", false);
-  if (error) throw error;
-
-  const settingsByProject = await getProjectAiSettingsMap(
-    projects.map((p) => p.id),
-    supabase
-  );
-
-  let projectsSent = 0;
-  let projectsSkipped = 0;
-  const errors: { projectId: string; message: string }[] = [];
-
-  for (const project of projects) {
-    if (settingsByProject.get(project.id)?.weekly_digest !== true) {
-      projectsSkipped += 1;
-      continue;
-    }
-    try {
-      await computeAndSendDigestForProject(supabase, project.id);
-      projectsSent += 1;
-    } catch (err) {
-      errors.push({ projectId: project.id, message: err instanceof Error ? err.message : String(err) });
-    }
-  }
-
-  return { projectsSent, projectsSkipped, errors };
-}

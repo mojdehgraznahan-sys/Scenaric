@@ -61,6 +61,8 @@ Input: { focal_question: string, industry: string, horizon: string,
          existing_signal_titles: string[] /* avoid resurfacing what's already covered */,
          existing_urls: string[] /* avoid resurfacing a URL already known, on top of the
          semantic existing_signal_titles check */,
+         lookback: string | null /* when set (scheduled runs), e.g. "the past 7 days": only
+         include items published within that period */,
          focus_topics: [{ name: string, trigger_condition: string | null }]
          /* optional — when non-empty, this project is actively monitoring these specific
          Step 8 leading indicators; actively look for real, dated developments relevant to
@@ -78,6 +80,7 @@ Rules:
 - Each item needs exactly one steep_category and a real publication/outlet name as \`source\`.
 - Skip anything that's substantially the same story as an existing_signal_title, and skip any
   url already present in existing_urls.
+- If lookback is set, only include items published within that period; skip older ones.
 - If focus_topics is non-empty, prioritize surfacing items relevant to each named topic's
   trigger_condition, without abandoning the general focal-question/STEEP search.
 - If web_search turns up nothing genuinely relevant and recent, return
@@ -96,6 +99,44 @@ export interface SearchNewsItemsOptions {
   existingUrls: string[];
   focusTopics: { name: string; triggerCondition: string | null }[];
   batchId?: string;
+  /**
+   * Set by scheduled jobs (scheduled-jobs.ts). The search then ignores the three lists above and
+   * builds its own from the project — its signals, plus everything the scans watch (tracked
+   * events and indicators) — so the news feed, decision scan and monitoring scan due on the same
+   * Sunday with the same frequency make the identical request, and only the first one pays for
+   * it (runStructured's cache). `period` (the run's date) keeps each week's search fresh.
+   */
+  scheduled?: { lookback: string; period: string };
+}
+
+// The canonical inputs a scheduled search uses (see SearchNewsItemsOptions.scheduled), sorted so
+// the same project state always gives the same request.
+async function scheduledSearchInputs(supabase: SupabaseClient<Database>, projectId: string) {
+  const [{ data: signals, error: signalsError }, { data: links, error: linksError }, { data: indicators, error: indicatorsError }] = await Promise.all([
+    supabase.from("signals").select("title").eq("project_id", projectId),
+    supabase.from("event_scenario_links").select("event_id").eq("project_id", projectId),
+    supabase.from("indicators").select("name, trigger_condition").eq("project_id", projectId),
+  ]);
+  if (signalsError) throw signalsError;
+  if (linksError) throw linksError;
+  if (indicatorsError) throw indicatorsError;
+
+  const eventIds = Array.from(new Set(links.map((l) => l.event_id)));
+  let eventTitles: string[] = [];
+  if (eventIds.length > 0) {
+    const { data: events, error: eventsError } = await supabase.from("events").select("title").in("id", eventIds);
+    if (eventsError) throw eventsError;
+    eventTitles = events.map((e) => e.title);
+  }
+
+  const topics = new Map<string, string | null>();
+  for (const t of eventTitles) topics.set(t, null);
+  for (const i of indicators) topics.set(i.name, i.trigger_condition);
+  return {
+    existingTitles: signals.map((s) => s.title).sort(),
+    existingUrls: [] as string[],
+    focusTopics: Array.from(topics, ([name, triggerCondition]) => ({ name, triggerCondition })).sort((a, b) => a.name.localeCompare(b.name)),
+  };
 }
 
 export interface SearchNewsItemsResult {
@@ -128,6 +169,8 @@ export async function searchNewsItems(
     .single();
   if (projectError) throw projectError;
 
+  const lists = options.scheduled ? await scheduledSearchInputs(supabase, projectId) : options;
+
   let output: z.infer<typeof NewsFeedSchema>;
   try {
     output = await runStructured({
@@ -138,9 +181,11 @@ export async function searchNewsItems(
         focal_question: project.refined_focal_question ?? project.focal_question,
         industry: project.industry,
         horizon: project.horizon,
-        existing_signal_titles: options.existingTitles,
-        existing_urls: options.existingUrls,
-        focus_topics: options.focusTopics.map((t) => ({ name: t.name, trigger_condition: t.triggerCondition })),
+        existing_signal_titles: lists.existingTitles,
+        existing_urls: lists.existingUrls,
+        lookback: options.scheduled?.lookback ?? null,
+        focus_topics: lists.focusTopics.map((t) => ({ name: t.name, trigger_condition: t.triggerCondition })),
+        ...(options.scheduled ? { period: options.scheduled.period } : {}),
       },
       schema: NewsFeedSchema,
       effort: "medium",
@@ -149,6 +194,8 @@ export async function searchNewsItems(
       // plus a multi-item structured response can run long.
       maxTokens: 6000,
       batchId: options.batchId,
+      // Scheduled runs share one search per project per Sunday (see SearchNewsItemsOptions).
+      cache: !!options.scheduled,
     });
   } catch (err) {
     if (err instanceof Anthropic.APIError) throw new AIWebSearchError(err);
@@ -183,6 +230,8 @@ export interface PullNewsFeedOptions {
    *  the prompt's own focus_topics rule. */
   focusTopics?: { name: string; triggerCondition: string | null }[];
   batchId?: string;
+  /** Scheduled jobs: share the week's search (see SearchNewsItemsOptions.scheduled). */
+  scheduled?: { lookback: string; period: string };
 }
 
 export interface PullNewsFeedResult {
@@ -219,6 +268,7 @@ export async function pullNewsFeed(projectId: string, options: PullNewsFeedOptio
     existingUrls: [],
     focusTopics: options.focusTopics ?? [],
     batchId: options.batchId,
+    scheduled: options.scheduled,
   });
 
   if (!searchResult.sufficientEvidence) {
@@ -229,7 +279,17 @@ export async function pullNewsFeed(projectId: string, options: PullNewsFeedOptio
   // and auth.getUser() against it isn't meaningful to call at all.
   const uploadedBy = options.supabaseClient ? (options.uploadedBy ?? null) : ((await supabase.auth.getUser()).data.user?.id ?? null);
 
-  const rows = searchResult.items.map((item) => ({
+  // An article already in the Knowledge Base (an earlier pull, or another scan sharing this week's
+  // search) is reused, not added twice.
+  const urls = searchResult.items.map((item) => item.url).filter(Boolean);
+  const { data: existingRows, error: existingError } = urls.length
+    ? await supabase.from("sources").select("id, storage_url").eq("project_id", projectId).eq("type", "web_feed").in("storage_url", urls)
+    : { data: [] as { id: string; storage_url: string | null }[], error: null };
+  if (existingError) throw existingError;
+  const existingIdByUrl = new Map(existingRows.filter((r) => r.storage_url).map((r) => [r.storage_url as string, r.id]));
+  const newItems = searchResult.items.filter((item) => !existingIdByUrl.has(item.url));
+
+  const rows = newItems.map((item) => ({
     project_id: projectId,
     name: item.title,
     type: "web_feed" as const,
@@ -239,25 +299,36 @@ export async function pullNewsFeed(projectId: string, options: PullNewsFeedOptio
     uploaded_by: uploadedBy,
   }));
 
-  const { data: inserted, error: insertError } = await supabase.from("sources").insert(rows).select("id");
-  if (insertError) throw insertError;
-
-  revalidatePath("/knowledge");
+  let inserted: { id: string }[] = [];
+  if (rows.length > 0) {
+    const { data, error: insertError } = await supabase.from("sources").insert(rows).select("id");
+    if (insertError) throw insertError;
+    inserted = data;
+    revalidatePath("/knowledge");
+  }
+  newItems.forEach((item, idx) => {
+    if (inserted[idx]) existingIdByUrl.set(item.url, inserted[idx].id);
+  });
 
   // Same call the "Extract insights" button uses — type-agnostic, so these new web_feed
   // sources are picked up exactly like any Doc/Audio/Survey/Web source would be. The
   // narrative/implications prompts never see this news directly, only the grounded
-  // insights (and, eventually, signals) it produces.
-  const extractResult = await extractInsightsForProject(projectId, { supabaseClient: options.supabaseClient, batchId: options.batchId });
+  // insights (and, eventually, signals) it produces. Nothing new, nothing to extract.
+  const extractResult = inserted.length
+    ? await extractInsightsForProject(projectId, { supabaseClient: options.supabaseClient, batchId: options.batchId })
+    : { insightsCreated: 0 };
 
-  const sourcesOut = inserted.map((row, idx) => ({
-    id: row.id,
-    title: searchResult.items[idx].title,
-    url: searchResult.items[idx].url,
-    summary: searchResult.items[idx].summary,
-    publishedDate: searchResult.items[idx].publishedDate,
-    steepCategory: searchResult.items[idx].steepCategory,
-  }));
+  // Every item found, new or already a source, so a scan evaluates the whole week's news.
+  const sourcesOut = searchResult.items
+    .filter((item) => existingIdByUrl.has(item.url))
+    .map((item) => ({
+      id: existingIdByUrl.get(item.url)!,
+      title: item.title,
+      url: item.url,
+      summary: item.summary,
+      publishedDate: item.publishedDate,
+      steepCategory: item.steepCategory,
+    }));
 
   return { sufficientEvidence: true, sourcesCreated: inserted.length, insightsCreated: extractResult.insightsCreated, sources: sourcesOut };
 }

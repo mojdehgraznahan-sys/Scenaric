@@ -11,7 +11,6 @@
 // (see 0042_decision_layer.sql's header comment) — this file is new, that one is left
 // untouched and still wired into vercel.json during the grace period.
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getProjectAiSettingsMap } from "./project-ai-settings";
 import { pullNewsFeed } from "./ai-news-feed";
 import { evaluateNewsForDecisionScan, type ForceForEvaluation, type TrackedEventForEvaluation } from "./ai-decision-scan-evaluation";
 import { draftActionCard } from "./ai-decision-scan-cards";
@@ -28,7 +27,7 @@ export interface DecisionScanProjectResult {
   cardsCreated: number;
 }
 
-export async function runDecisionScanForProject(projectId: string, batchId: string): Promise<DecisionScanProjectResult> {
+export async function runDecisionScanForProject(projectId: string, batchId: string, scheduled?: { lookback: string; period: string }): Promise<DecisionScanProjectResult> {
   const supabase = createAdminClient();
 
   let tracked = await fetchTrackedEvents(supabase, projectId);
@@ -42,6 +41,7 @@ export async function runDecisionScanForProject(projectId: string, batchId: stri
     uploadedBy: null,
     focusTopics: tracked.map((t) => ({ name: t.title, triggerCondition: null })),
     batchId,
+    scheduled,
   });
 
   let changes = 0;
@@ -338,44 +338,3 @@ function hasFrameCheckCard(existing: { trigger_kind: string }[]): boolean {
   return existing.some((c) => c.trigger_kind === "frame_check");
 }
 
-export interface DecisionScanSummary {
-  batchId: string;
-  projectsProcessed: number;
-  projectsSkipped: number;
-  errors: { projectId: string; message: string }[];
-}
-
-export async function runDecisionScanForAllProjects(): Promise<DecisionScanSummary> {
-  const batchId = crypto.randomUUID();
-  const supabase = createAdminClient();
-
-  const { data: projects, error } = await supabase.from("projects").select("id").eq("archived", false);
-  if (error) throw error;
-
-  const settingsByProject = await getProjectAiSettingsMap(
-    projects.map((p) => p.id),
-    supabase
-  );
-
-  let projectsProcessed = 0;
-  let projectsSkipped = 0;
-  const errors: { projectId: string; message: string }[] = [];
-
-  for (const project of projects) {
-    // Opted out (0056) — see indicators-monitoring.ts's twin for why this is `!== true` and why
-    // it has to come before the per-project call rather than inside it.
-    if (settingsByProject.get(project.id)?.daily_decision_scan !== true) {
-      projectsSkipped += 1;
-      continue;
-    }
-    try {
-      const result = await runDecisionScanForProject(project.id, batchId);
-      if (result.trackedEvents === 0) projectsSkipped += 1;
-      else projectsProcessed += 1;
-    } catch (err) {
-      errors.push({ projectId: project.id, message: err instanceof Error ? err.message : String(err) });
-    }
-  }
-
-  return { batchId, projectsProcessed, projectsSkipped, errors };
-}

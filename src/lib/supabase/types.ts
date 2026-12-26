@@ -33,9 +33,9 @@ export interface Database {
   public: {
     Tables: {
       orgs: {
-        Row: { id: string; name: string; plan: string; created_at: string };
-        Insert: { id?: string; name: string; plan?: string; created_at?: string };
-        Update: { id?: string; name?: string; plan?: string; created_at?: string };
+        Row: { id: string; name: string; plan: string; created_at: string; scheduled_ai_monthly_limit_usd: number };
+        Insert: { id?: string; name: string; plan?: string; created_at?: string; scheduled_ai_monthly_limit_usd?: number };
+        Update: { id?: string; name?: string; plan?: string; created_at?: string; scheduled_ai_monthly_limit_usd?: number };
         Relationships: [];
       };
       profiles: {
@@ -1818,6 +1818,38 @@ export interface Database {
         };
         Relationships: [];
       };
+      scheduled_job_runs: {
+        Row: {
+          id: string;
+          project_id: string;
+          org_id: string;
+          job: "news_feed" | "decision_scan" | "indicator_monitoring" | "digest";
+          trigger: "schedule" | "manual";
+          status: "done" | "failed" | "skipped_limit";
+          error: string | null;
+          batch_id: string | null;
+          cost_usd: number;
+          ran_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          org_id: string;
+          job: "news_feed" | "decision_scan" | "indicator_monitoring" | "digest";
+          trigger: "schedule" | "manual";
+          status: "done" | "failed" | "skipped_limit";
+          error?: string | null;
+          batch_id?: string | null;
+          cost_usd?: number;
+          ran_at?: string;
+        };
+        Update: Partial<{
+          status: "done" | "failed" | "skipped_limit";
+          error: string | null;
+          cost_usd: number;
+        }>;
+        Relationships: [];
+      };
       project_ai_settings: {
         Row: {
           project_id: string;
@@ -1827,6 +1859,10 @@ export interface Database {
           daily_decision_scan: boolean;
           daily_indicator_monitoring: boolean;
           strict_schwartz_mode: boolean;
+          news_feed_frequency: "off" | "weekly" | "monthly" | "quarterly" | "yearly";
+          decision_scan_frequency: "off" | "weekly" | "monthly" | "quarterly" | "yearly";
+          indicator_monitoring_frequency: "off" | "weekly" | "monthly" | "quarterly" | "yearly";
+          digest_frequency: "off" | "weekly" | "monthly" | "quarterly" | "yearly";
           updated_at: string;
         };
         Insert: {
@@ -1837,6 +1873,10 @@ export interface Database {
           daily_decision_scan?: boolean;
           daily_indicator_monitoring?: boolean;
           strict_schwartz_mode?: boolean;
+          news_feed_frequency?: "off" | "weekly" | "monthly" | "quarterly" | "yearly";
+          decision_scan_frequency?: "off" | "weekly" | "monthly" | "quarterly" | "yearly";
+          indicator_monitoring_frequency?: "off" | "weekly" | "monthly" | "quarterly" | "yearly";
+          digest_frequency?: "off" | "weekly" | "monthly" | "quarterly" | "yearly";
           updated_at?: string;
         };
         Update: {
@@ -1847,6 +1887,10 @@ export interface Database {
           daily_decision_scan?: boolean;
           daily_indicator_monitoring?: boolean;
           strict_schwartz_mode?: boolean;
+          news_feed_frequency?: "off" | "weekly" | "monthly" | "quarterly" | "yearly";
+          decision_scan_frequency?: "off" | "weekly" | "monthly" | "quarterly" | "yearly";
+          indicator_monitoring_frequency?: "off" | "weekly" | "monthly" | "quarterly" | "yearly";
+          digest_frequency?: "off" | "weekly" | "monthly" | "quarterly" | "yearly";
           updated_at?: string;
         };
         Relationships: [];

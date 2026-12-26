@@ -28,7 +28,6 @@ import { createSignal } from "./signals";
 import { scoreOneSignal } from "./ai-signals";
 import { draftForcePoles } from "./force-writing-rules";
 import { promoteEventToObserved } from "./events";
-import { getProjectAiSettingsMap } from "./project-ai-settings";
 import { getConnectedRssFeedUrl } from "./project-integrations";
 import type { Database } from "@/lib/supabase/types";
 
@@ -171,6 +170,8 @@ export interface PullNewsForDashboardOptions {
    *  caller (the daily cron) — same convention as ai-news-feed.ts's pullNewsFeed. */
   supabaseClient?: SupabaseClient<Database>;
   batchId?: string;
+  /** Scheduled runs: share the week's search with the scans (see ai-news-feed.ts). */
+  scheduled?: { lookback: string; period: string };
 }
 
 export interface PullNewsForDashboardResult {
@@ -202,6 +203,7 @@ export async function pullNewsForDashboard(projectId: string, options: PullNewsF
       existingUrls: Array.from(existingUrls),
       focusTopics: [],
       batchId: options.batchId,
+      scheduled: options.scheduled,
     }),
     getConnectedRssFeedUrl(projectId, supabase),
   ]);
@@ -271,59 +273,10 @@ export interface NewsFeedProjectResult {
   itemsInserted: number;
 }
 
-export async function runNewsFeedForProject(projectId: string, batchId: string): Promise<NewsFeedProjectResult> {
+export async function runNewsFeedForProject(projectId: string, batchId: string, scheduled?: { lookback: string; period: string }): Promise<NewsFeedProjectResult> {
   const supabase = createAdminClient();
-  const result = await pullNewsForDashboard(projectId, { supabaseClient: supabase, batchId });
+  const result = await pullNewsForDashboard(projectId, { supabaseClient: supabase, batchId, scheduled });
   return { projectId, itemsInserted: result.itemsInserted };
-}
-
-export interface NewsFeedSummary {
-  batchId: string;
-  projectsProcessed: number;
-  // Opted out via project_ai_settings.suggest_from_news_feeds — distinct from a project that
-  // ran but had nothing to pull (that still counts toward projectsProcessed).
-  projectsSkipped: number;
-  errors: { projectId: string; message: string }[];
-}
-
-// Entry point for the daily news-feed cron route — mirrors indicators-monitoring.ts's
-// runIndicatorMonitoringForAllProjects shape (shared batchId, serial per-project loop,
-// per-project errors collected rather than aborting the whole run). Skips any project whose
-// AI Analyst "Suggest signals from external news feeds" toggle is off
-// (project_ai_settings.suggest_from_news_feeds; off by default and when no row exists, since
-// 0058 — a project runs only if it opted in) — this is
-// the only pipeline that toggle gates; the separate Knowledge Base news connector
-// (ai-news-feed.ts's pullNewsFeed) is untouched.
-export async function runNewsFeedForAllProjects(): Promise<NewsFeedSummary> {
-  const batchId = crypto.randomUUID();
-  const supabase = createAdminClient();
-
-  const { data: projects, error } = await supabase.from("projects").select("id").eq("archived", false);
-  if (error) throw error;
-
-  const settingsByProject = await getProjectAiSettingsMap(
-    projects.map((p) => p.id),
-    supabase
-  );
-
-  let projectsProcessed = 0;
-  let projectsSkipped = 0;
-  const errors: { projectId: string; message: string }[] = [];
-
-  for (const project of projects) {
-    if (settingsByProject.get(project.id)?.suggest_from_news_feeds !== true) {
-      projectsSkipped += 1;
-      continue;
-    }
-    try {
-      await runNewsFeedForProject(project.id, batchId);
-      projectsProcessed += 1;
-    } catch (err) {
-      errors.push({ projectId: project.id, message: err instanceof Error ? err.message : String(err) });
-    }
-  }
-
-  return { batchId, projectsProcessed, projectsSkipped, errors };
 }
 
 // Signals page "Events" view — matches an accepted news item against the project's currently

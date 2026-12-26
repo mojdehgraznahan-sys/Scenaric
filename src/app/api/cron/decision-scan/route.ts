@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { runDecisionScanForAllProjects } from "@/lib/actions/decision-scan";
+import { runScheduledJob } from "@/lib/scheduled-jobs";
 import { describeError } from "@/lib/api/error-response";
 
-// Vercel Cron target (see vercel.json) — GET, once every 24h. Protected by a shared secret,
-// same as indicators-monitor/route.ts, which this file copies verbatim apart from the action
-// it calls (src/middleware.ts carves out /api/cron/ from the auth-redirect gate for the same
-// reason).
+// Vercel Cron target (vercel.json): Sunday evening, UTC. Runs the "decision_scan" job for every project
+// whose frequency (Settings › AI Analyst) makes it due today, within its workspace's monthly
+// limit — see src/lib/scheduled-jobs.ts and src/lib/scheduling.ts. Protected by CRON_SECRET
+// (Vercel sends `Authorization: Bearer $CRON_SECRET`); src/middleware.ts lets /api/cron/ through
+// without a session for that reason.
 export const maxDuration = 300;
 
 export async function GET(request: Request) {
@@ -18,8 +19,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const summary = await runDecisionScanForAllProjects();
-    return NextResponse.json(summary);
+    return NextResponse.json(await runScheduledJob("decision_scan"));
   } catch (err) {
     return NextResponse.json({ error: describeError(err) }, { status: 500 });
   }

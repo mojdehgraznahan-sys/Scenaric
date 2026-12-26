@@ -563,7 +563,7 @@ export function PageStrategy() {
                 />
               ))}
           </div>
-          {!pending.length && !showDone && <div className="text-[13px] text-muted-foreground">Nothing waiting. New recommendations arrive after each daily scan.</div>}
+          {!pending.length && !showDone && <div className="text-[13px] text-muted-foreground">Nothing waiting. New recommendations arrive after each decision scan.</div>}
         </div>
         </>
         )}

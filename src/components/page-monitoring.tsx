@@ -170,7 +170,7 @@ export function PageMonitoring() {
               <h2 className="m-0 text-lg font-semibold">Monitoring</h2>
               <div className="mt-0.5 text-[13px] text-muted-foreground">Which future is arriving, what moved it, and what to do about it.</div>
               <div className="mt-2 font-mono text-[11px] text-text-3">
-                {data.lastScan ? `Last scan ${formatLastScan(data.lastScan.ran_at)} · ${data.lastScan.sources_scanned} sources` : "First scan runs tonight at 06:00"}
+                {data.lastScan ? `Last scan ${formatLastScan(data.lastScan.ran_at)} · ${data.lastScan.sources_scanned} sources` : "No scan yet. Set how often it runs in Settings › AI Analyst."}
               </div>
             </div>
             <div className="flex gap-2">
@@ -281,7 +281,7 @@ export function PageMonitoring() {
           <div className="rounded-xl border border-border bg-card p-5 shadow-card">
             {sectionHeader(
               "Tracked events",
-              "Likelihood re-scored daily against the news. Every change cites its source.",
+              "Likelihood re-scored against the news on each decision scan. Every change cites its source.",
               <div className="flex flex-wrap gap-1">
                 {(["All", "Changed", "Helps target", "Works against"] as const).map((f) => (
                   <Button key={f} variant={filter === f ? "primary" : "ghost"} size="sm" className="px-2.5" aria-pressed={filter === f} onClick={() => setFilter(f)}>

@@ -17,6 +17,8 @@ import type { ProjectBilling } from "@/lib/actions/billing";
 import { getWorkspaceAiUsage } from "@/lib/actions/ai-usage";
 import type { UsageTotals, WorkspaceAiUsage } from "@/lib/ai/workspace-usage";
 import { AI_MODEL_LABEL } from "@/lib/ai/usage-cost";
+import { ScheduledJobsPanel } from "@/components/settings-scheduled-jobs";
+import { getScheduledJobsOverview, updateScheduledJobsLimit, type ScheduledJobsOverview } from "@/lib/actions/scheduled-jobs-settings";
 
 const TABS = ["Project", "Team", "AI Analyst", "Integrations", "Billing"];
 
@@ -44,12 +46,10 @@ function Toggle({ on, onChange, disabled }: { on: boolean; onChange: (next: bool
   );
 }
 
-const AI_TOGGLES: { key: keyof Omit<ProjectAiSettings, "project_id">; label: string }[] = [
+// The scheduled jobs (news feed, scans, digest) have their own frequency panel below the
+// toggles (settings-scheduled-jobs.tsx); these two are plain on/off settings.
+const AI_TOGGLES: { key: "auto_extract_insights" | "strict_schwartz_mode"; label: string }[] = [
   { key: "auto_extract_insights", label: "Auto-extract insights from new sources" },
-  { key: "daily_indicator_monitoring", label: "Daily monitoring scan (re-reads your tracked indicators each morning)" },
-  { key: "daily_decision_scan", label: "Daily decision scan (refreshes Monitoring's inbox and Home's decisions)" },
-  { key: "suggest_from_news_feeds", label: "Suggest signals from external news feeds" },
-  { key: "weekly_digest", label: "Send weekly scenario digest" },
   { key: "strict_schwartz_mode", label: "Use Schwartz framework strictly (vs. exploratory)" },
 ];
 
@@ -99,7 +99,7 @@ export function PageSettings() {
     };
   }, [projectId]);
 
-  const toggleAiSetting = async (key: keyof Omit<ProjectAiSettings, "project_id">, next: boolean) => {
+  const toggleAiSetting = async <K extends keyof Omit<ProjectAiSettings, "project_id">>(key: K, next: ProjectAiSettings[K]) => {
     if (!projectId || !aiSettings) return;
     const previous = aiSettings;
     setAiSettings({ ...aiSettings, [key]: next }); // optimistic
@@ -285,6 +285,15 @@ export function PageSettings() {
                   />
                 </div>
               ))}
+              {projectId && (
+                <ScheduledJobsPanel
+                  projectId={projectId}
+                  settings={aiSettings}
+                  readOnly={store.user.orgRole === "viewer"}
+                  onFrequencyChange={(column, frequency) => toggleAiSetting(column, frequency)}
+                  toast={toast}
+                />
+              )}
             </div>
           )}
 
@@ -371,6 +380,9 @@ export function PageSettings() {
 
               <div className="mt-6">
                 <WorkspaceAiUsagePanel usage={aiUsage} failed={aiUsageError} />
+              </div>
+              <div className="mt-4">
+                <ScheduledLimitCard active={tab === "Billing"} toast={toast} />
               </div>
             </div>
           )}
@@ -478,5 +490,100 @@ function WorkspaceAiUsagePanel({ usage, failed }: { usage: WorkspaceAiUsage | nu
         </>
       )}
     </div>
+  );
+}
+
+// ---- Billing › Scheduled AI jobs limit (workspace) ----
+
+function ScheduledLimitCard({ active, toast }: { active: boolean; toast: (message: string) => void }) {
+  const [overview, setOverview] = React.useState<ScheduledJobsOverview | null>(null);
+  const [draft, setDraft] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!active) return;
+    let cancelled = false;
+    getScheduledJobsOverview(null)
+      .then((o) => {
+        if (cancelled) return;
+        setOverview(o);
+        setDraft(o.limitUsd.toFixed(2));
+      })
+      .catch((err) => console.error("[settings] failed to load the scheduled jobs limit", err));
+    return () => {
+      cancelled = true;
+    };
+  }, [active]);
+
+  const amount = Number(draft);
+  const valid = draft.trim() !== "" && Number.isFinite(amount) && amount >= 0 && amount <= 1000;
+  const changed = !!overview && valid && Math.round(amount * 100) / 100 !== overview.limitUsd;
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!changed) return;
+    setSaving(true);
+    try {
+      const limitUsd = await updateScheduledJobsLimit(amount);
+      setOverview((o) => (o ? { ...o, limitUsd } : o));
+      setDraft(limitUsd.toFixed(2));
+      toast("Monthly limit saved.");
+    } catch (err) {
+      console.error("[settings] failed to save the limit", err);
+      toast("Couldn't save the limit. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const spent = overview?.spentThisMonthUsd ?? 0;
+  const pct = overview && overview.limitUsd > 0 ? Math.min(100, (spent / overview.limitUsd) * 100) : overview ? 100 : 0;
+
+  return (
+    <form onSubmit={save} className="rounded-[10px] border border-border bg-bg p-4">
+      <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-3">Scheduled AI jobs — monthly limit</div>
+      <p className="m-0 mt-1 text-[12.5px] leading-[1.5] text-muted-foreground">
+        The news feed, scans and digest you schedule in AI Analyst stop for the rest of the month once this workspace&apos;s scheduled runs
+        reach this amount. Everything you do yourself keeps working.
+      </p>
+      {!overview ? (
+        <div className="mt-3 text-[13px] text-muted-foreground">Loading…</div>
+      ) : (
+        <>
+          <div className="mt-3 flex items-baseline justify-between text-[13px]">
+            <span>
+              <b>${spent.toFixed(2)}</b> used this month
+            </span>
+            <span className="text-muted-foreground">of ${overview.limitUsd.toFixed(2)}</span>
+          </div>
+          <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#F3F4F6]">
+            <div className={cn("h-full rounded-full", pct >= 100 ? "bg-[#EF4444]" : "bg-brand-orange")} style={{ width: `${pct}%` }} />
+          </div>
+          {overview.isOwner ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <label htmlFor="scheduled-limit" className="text-[12.5px] text-muted-foreground">
+                Limit per month ($)
+              </label>
+              <Input
+                id="scheduled-limit"
+                type="number"
+                min={0}
+                max={1000}
+                step="0.5"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                className="h-8 w-[110px]"
+              />
+              <Button type="submit" variant="primary" size="sm" disabled={!changed || saving}>
+                {saving ? "Saving…" : "Save"}
+              </Button>
+              {!valid && <span className="text-[12px] text-[#B91C1C]">Enter an amount between $0 and $1,000.</span>}
+            </div>
+          ) : (
+            <div className="mt-3 text-[12px] text-muted-foreground">Only workspace owners can change the limit.</div>
+          )}
+        </>
+      )}
+    </form>
   );
 }

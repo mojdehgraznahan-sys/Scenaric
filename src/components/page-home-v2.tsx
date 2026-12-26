@@ -656,7 +656,7 @@ export function PageHomeV2() {
             </h1>
             <div className="mt-1.5 text-[13px] text-muted-foreground">
               {pending.length} decision{pending.length === 1 ? "" : "s"} waiting
-              {data.lastScan ? ` · last scan ${formatShortDate(data.lastScan.ran_at)} · ${data.lastScan.sources_scanned} sources` : " · first scan runs tonight"}
+              {data.lastScan ? ` · last scan ${formatShortDate(data.lastScan.ran_at)} · ${data.lastScan.sources_scanned} sources` : " · no scan yet"}
             </div>
           </div>
         </div>

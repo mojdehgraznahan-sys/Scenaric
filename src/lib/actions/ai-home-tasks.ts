@@ -125,9 +125,10 @@ export interface SummarizeWeekSignalsResult {
 // createAdminClient() explicitly — the default here would silently match zero rows under RLS
 // with no session to resolve current_org_id() from, not throw, same reasoning as every other
 // supabaseClient-injectable action this session (pullNewsFeed, extractInsightsForProject, etc.).
-export async function summarizeWeekSignals(projectId: string, supabaseClient?: SupabaseClient<Database>): Promise<SummarizeWeekSignalsResult> {
+// sinceDays: 7 for Home and the weekly digest; the digest passes its own period otherwise.
+export async function summarizeWeekSignals(projectId: string, supabaseClient?: SupabaseClient<Database>, sinceDays = 7): Promise<SummarizeWeekSignalsResult> {
   const supabase = supabaseClient ?? createClient();
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const sevenDaysAgo = new Date(Date.now() - sinceDays * 24 * 60 * 60 * 1000).toISOString();
 
   const { data: signals, error } = await supabase
     .from("signals")

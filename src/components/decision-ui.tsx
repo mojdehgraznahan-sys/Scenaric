@@ -299,7 +299,7 @@ export function DcBriefing({ onClose, projectName, data, scenarios }: DcBriefing
               </button>
             ))}
           </div>
-          <span style={{ fontSize: 12, color: "#9CA3AF" }}>Auto-sent Mondays 07:00 · and when a signpost fires</span>
+          <span style={{ fontSize: 12, color: "#9CA3AF" }}>Sent on the digest schedule in Settings › AI Analyst</span>
           <Button variant="primary" size="sm" style={{ marginLeft: "auto" }} onClick={() => setSent(true)}>
             {sent ? (
               <>
