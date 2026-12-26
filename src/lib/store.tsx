@@ -230,7 +230,9 @@ export interface Store {
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   // inviteToken: signing up from an /invite/[token] link joins the inviting org (0057's
   // handle_new_user) instead of creating a personal workspace.
-  signUp: (email: string, password: string, opts?: { inviteToken?: string }) => Promise<{ error: string | null; needsEmailConfirmation?: boolean }>;
+  signUp: (email: string, password: string, opts?: { inviteToken?: string; name?: string }) => Promise<{ error: string | null; needsEmailConfirmation?: boolean }>;
+  /** Re-reads the signed-in user (e.g. after they change their name in Settings › Team). */
+  refreshUser: () => Promise<void>;
   signOut: () => Promise<void>;
   accountType: string;
   setAccountType: (v: string) => void;
@@ -528,15 +530,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signUp = useCallback(
-    async (email: string, password: string, opts?: { inviteToken?: string }) => {
+    async (email: string, password: string, opts?: { inviteToken?: string; name?: string }) => {
       const inviteToken = opts?.inviteToken;
+      const name = opts?.name?.trim();
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
           // Invitees join an existing org with its projects — skip onboarding's new-project flow.
           emailRedirectTo: `${window.location.origin}/auth/callback${inviteToken ? "?next=/projects" : ""}`,
-          ...(inviteToken ? { data: { invite_token: inviteToken } } : {}),
+          // handle_new_user (0066) puts the name on the profile and names the workspace after it.
+          data: { ...(name ? { name } : {}), ...(inviteToken ? { invite_token: inviteToken } : {}) },
         },
       });
       // Email confirmation is on: signUp succeeds but returns no session until the
@@ -546,6 +550,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     [supabase]
   );
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const res = await fetch("/api/me");
+      if (!res.ok) throw new Error(`Request failed (${res.status}).`);
+      const me: CurrentUser = await res.json();
+      setUserState({
+        id: me.id,
+        name: me.name,
+        email: me.email,
+        role: me.role,
+        initials: me.initials,
+        avatarColor: me.avatar_color,
+        orgRole: me.orgRole,
+        isSuperAdmin: me.isSuperAdmin,
+        viewingOrg: me.viewingOrg,
+      });
+    } catch (err) {
+      console.error("[store] failed to refresh current user", err);
+    }
+  }, []);
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
@@ -1196,6 +1221,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     signIn,
     signUp,
     signOut,
+    refreshUser,
     accountType,
     setAccountType,
     user,

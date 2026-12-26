@@ -1,0 +1,88 @@
+"use client";
+
+// Settings › Team › Your profile: the signed-in user's own name (and email, read-only). Anyone can
+// change their own name, view-only members included; the database allows only that column.
+import * as React from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useStore } from "@/lib/store";
+import { updateMyName } from "@/lib/actions/me";
+
+const MAX_NAME = 80; // same limit as updateMyName (me.ts)
+
+export function SettingsProfileCard({ onSaved }: { onSaved?: () => void }) {
+  const store = useStore();
+  const saved = store.user.name || "";
+  const [name, setName] = React.useState(saved);
+  const [saving, setSaving] = React.useState(false);
+  const [message, setMessage] = React.useState<{ kind: "ok" | "error"; text: string } | null>(null);
+
+  // Follow the stored name when it loads or changes elsewhere, unless the user is mid-edit.
+  const lastSaved = React.useRef(saved);
+  React.useEffect(() => {
+    setName((current) => (current === lastSaved.current ? saved : current));
+    lastSaved.current = saved;
+  }, [saved]);
+
+  const trimmed = name.trim();
+  const changed = trimmed !== saved;
+  const invalid = !trimmed ? "Enter your name." : trimmed.length > MAX_NAME ? `Keep your name under ${MAX_NAME} characters.` : null;
+
+  const save = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!changed || invalid) return;
+    setSaving(true);
+    setMessage(null);
+    try {
+      await updateMyName(trimmed);
+      await store.refreshUser();
+      setName(trimmed);
+      setMessage({ kind: "ok", text: "Saved." });
+      onSaved?.();
+    } catch (err) {
+      console.error("[settings] failed to save name", err);
+      setMessage({ kind: "error", text: "Couldn't save your name. Try again." });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={save} className="mb-5 rounded-[10px] border border-border bg-white p-4">
+      <div className="mb-3 text-sm font-semibold text-brand-dark">Your profile</div>
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 max-[640px]:grid-cols-1">
+        <div>
+          <Label htmlFor="profile-name" className="mb-1.5 block text-[12.5px]">
+            Name
+          </Label>
+          <Input
+            id="profile-name"
+            autoComplete="name"
+            value={name}
+            maxLength={MAX_NAME}
+            placeholder="Your name"
+            onChange={(e) => {
+              setName(e.target.value);
+              setMessage(null);
+            }}
+          />
+        </div>
+        <div>
+          <Label htmlFor="profile-email" className="mb-1.5 block text-[12.5px]">
+            Email
+          </Label>
+          <Input id="profile-email" value={store.user.email} readOnly className="bg-[#F9FAFB] text-muted-foreground" />
+        </div>
+      </div>
+      <div className="mt-3 flex items-center gap-3">
+        <Button type="submit" variant="primary" size="sm" disabled={!changed || !!invalid || saving}>
+          {saving ? "Saving…" : "Save"}
+        </Button>
+        {changed && invalid && <span className="text-[12px] text-[#B91C1C]">{invalid}</span>}
+        {message && <span className={message.kind === "ok" ? "text-[12px] text-[#047857]" : "text-[12px] text-[#B91C1C]"}>{message.text}</span>}
+        {!saved && !changed && <span className="text-[12px] text-muted-foreground">Add your name so your team sees it instead of your email.</span>}
+      </div>
+    </form>
+  );
+}

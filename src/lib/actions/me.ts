@@ -8,6 +8,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { initialsFor, avatarColorFor } from "@/lib/user-display";
 import type { OrgRole } from "@/lib/supabase/types";
+import { ValidationError } from "@/lib/ai/errors";
 
 export interface CurrentUser {
   id: string;
@@ -57,4 +58,47 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     isSuperAdmin: profile.is_super_admin,
     viewingOrg,
   };
+}
+
+// Same limit the profile form checks (settings-profile-card.tsx).
+const MAX_PROFILE_NAME = 80;
+
+/** Settings › Team › Your profile. Anyone, viewers included, may change their own name. */
+export async function updateMyName(rawName: string): Promise<CurrentUser> {
+  const name = (rawName ?? "").trim();
+  if (!name) throw new ValidationError("Enter your name.");
+  if (name.length > MAX_PROFILE_NAME) throw new ValidationError(`Keep your name under ${MAX_PROFILE_NAME} characters.`);
+
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
+  const { error } = await supabase.from("profiles").update({ name }).eq("id", user.id);
+  if (error) throw error;
+
+  const me = await getCurrentUser();
+  if (!me) throw new Error("Not authenticated");
+  return me;
+}
+
+/**
+ * Where to go after signing in: onboarding when the workspace has no projects yet (a new user's
+ * first project is made there), otherwise Projects, which also resumes an unfinished setup via
+ * its "Finish setup" card. View-only members can't create projects, so they always go to Projects.
+ */
+export async function getPostSignInPath(): Promise<"/onboarding" | "/projects"> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return "/projects";
+
+  const [{ data: role }, { count, error }] = await Promise.all([
+    supabase.rpc("current_org_role"),
+    supabase.from("projects").select("id", { count: "exact", head: true }),
+  ]);
+  if (error) return "/projects";
+  return role !== "viewer" && (count ?? 0) === 0 ? "/onboarding" : "/projects";
 }

@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { avatarFgFor } from "@/lib/user-display";
+import { SettingsProfileCard } from "@/components/settings-profile-card";
 import { canManageMembers, ORG_ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS, wouldLeaveNoOwner } from "@/lib/org-roles";
 import type { InviteResult, PendingInvite, TeamMember } from "@/lib/actions/team";
 import type { OrgRole } from "@/lib/supabase/types";
@@ -209,6 +210,9 @@ export function SettingsTeamTab({
 
   return (
     <div>
+      {/* Your own name; reload the member list so it shows the new name too. */}
+      <SettingsProfileCard onSaved={() => projectId && load(projectId)} />
+
       {!isOwner && orgRole && (
         <div className="mb-3 rounded-md bg-[#F9FAFB] px-3 py-2 text-[12.5px] text-muted-foreground">
           Only workspace owners can invite people or change roles.

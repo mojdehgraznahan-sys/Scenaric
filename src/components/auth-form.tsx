@@ -10,6 +10,14 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
+import { getPostSignInPath } from "@/lib/actions/me";
+
+// Set by /auth/callback when an email confirmation link couldn't sign the user in.
+const CONFIRM_MESSAGES: Record<string, string> = {
+  session: "Your email is confirmed. That link was opened in a different browser or app, so sign in here to continue.",
+  link: "That confirmation link has expired or was already used. If you've confirmed your email before, sign in. Otherwise, sign up again to get a new link.",
+};
+const MAX_NAME = 80;
 
 const ACCOUNT_TYPES = [
   { id: "self", title: "For myself / my team", body: "Personal or team planning" },
@@ -30,16 +38,24 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
   const store = useStore();
   const navigate = useNavigate();
   const [tab, setTab] = React.useState<"login" | "signup">(mode);
+  const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState(invite?.email ?? "");
   const [pwd, setPwd] = React.useState("");
   const [accountType, setAccountType] = React.useState(store.accountType || "self");
   const [error, setError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [checkEmail, setCheckEmail] = React.useState(false);
+  const [notice, setNotice] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     setTab(mode);
   }, [mode]);
+
+  // Read once from the URL (window, not useSearchParams, so the auth pages need no Suspense).
+  React.useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("confirmError");
+    if (code) setNotice(CONFIRM_MESSAGES[code] ?? CONFIRM_MESSAGES.session);
+  }, []);
 
   const submit = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -48,7 +64,21 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
     if (!invite) store.setAccountType(accountType);
 
     if (tab === "signup") {
-      const { error: authError, needsEmailConfirmation } = await store.signUp(email, pwd, invite ? { inviteToken: invite.token } : undefined);
+      const trimmedName = name.trim();
+      if (!trimmedName) {
+        setSubmitting(false);
+        setError("Enter your name.");
+        return;
+      }
+      if (trimmedName.length > MAX_NAME) {
+        setSubmitting(false);
+        setError(`Keep your name under ${MAX_NAME} characters.`);
+        return;
+      }
+      const { error: authError, needsEmailConfirmation } = await store.signUp(email, pwd, {
+        name: trimmedName,
+        ...(invite ? { inviteToken: invite.token } : {}),
+      });
       setSubmitting(false);
       if (authError) {
         setError(authError);
@@ -64,12 +94,19 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
     }
 
     const { error: authError } = await store.signIn(email, pwd);
-    setSubmitting(false);
     if (authError) {
+      setSubmitting(false);
       setError(authError);
       return;
     }
-    if (!invite) navigate("/projects");
+    if (invite) {
+      setSubmitting(false);
+      return;
+    }
+    // A workspace with no projects yet goes to onboarding to make its first one.
+    const next = await getPostSignInPath().catch(() => "/projects" as const);
+    setSubmitting(false);
+    navigate(next);
   };
 
   return (
@@ -163,7 +200,29 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
                 : "Free for 30 days. No credit card needed."}
           </p>
 
+          {notice && tab === "login" && (
+            <div role="status" className="mb-4 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2 text-[13px] leading-[1.5] text-[#1E3A8A]">
+              {notice}
+            </div>
+          )}
+
           <form onSubmit={submit} className="flex flex-col gap-3.5">
+            {tab === "signup" && (
+              <div>
+                <Label htmlFor="name" className="mb-1.5 block text-[13px]">
+                  Your name
+                </Label>
+                <Input
+                  id="name"
+                  autoComplete="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  maxLength={MAX_NAME}
+                  required
+                  placeholder="Jane Smith"
+                />
+              </div>
+            )}
             <div>
               <Label htmlFor="email" className="mb-1.5 block text-[13px]">
                 Email
