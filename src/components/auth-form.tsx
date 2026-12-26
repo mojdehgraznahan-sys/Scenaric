@@ -239,10 +239,28 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
               />
             </div>
             <div>
-              <Label htmlFor="password" className="mb-1.5 block text-[13px]">
-                Password
-              </Label>
-              <Input id="password" type="password" value={pwd} onChange={(e) => setPwd(e.target.value)} required placeholder="••••••••" />
+              <div className="mb-1.5 flex items-baseline justify-between">
+                <Label htmlFor="password" className="block text-[13px]">
+                  Password
+                </Label>
+                {tab === "login" && (
+                  <a
+                    onClick={() => navigate(`/forgot-password${email.trim() ? `?email=${encodeURIComponent(email.trim())}` : ""}`)}
+                    className="cursor-pointer text-[12.5px] text-brand-orange underline"
+                  >
+                    Forgot password?
+                  </a>
+                )}
+              </div>
+              <Input
+                id="password"
+                type="password"
+                autoComplete={tab === "login" ? "current-password" : "new-password"}
+                value={pwd}
+                onChange={(e) => setPwd(e.target.value)}
+                required
+                placeholder="••••••••"
+              />
             </div>
 
             {tab === "signup" && !invite && (

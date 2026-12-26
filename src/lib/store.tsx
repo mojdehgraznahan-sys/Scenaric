@@ -231,6 +231,10 @@ export interface Store {
   signUp: (email: string, password: string, opts?: { inviteToken?: string; name?: string }) => Promise<{ error: string | null; needsEmailConfirmation?: boolean }>;
   /** Re-reads the signed-in user (e.g. after they change their name in Settings › Team). */
   refreshUser: () => Promise<void>;
+  /** "Forgot password?": emails a reset link. Never says whether the account exists. */
+  requestPasswordReset: (email: string) => Promise<{ error: string | null }>;
+  /** Sets a new password for the signed-in user (reset page, Settings › Your profile). */
+  updatePassword: (password: string, opts?: { signOutOtherDevices?: boolean }) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   accountType: string;
   setAccountType: (v: string) => void;
@@ -560,6 +564,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       console.error("[store] failed to refresh current user", err);
     }
   }, []);
+
+  const requestPasswordReset = useCallback(
+    async (email: string) => {
+      // With the dashboard's reset template pointing at /auth/confirm the link works in any browser;
+      // until then Supabase falls back to this redirect, which /auth/callback turns into the reset page.
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+      });
+      return { error: error?.message || null };
+    },
+    [supabase]
+  );
+
+  const updatePassword = useCallback(
+    async (password: string, opts?: { signOutOtherDevices?: boolean }) => {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) return { error: error.message };
+      if (opts?.signOutOtherDevices) await supabase.auth.signOut({ scope: "others" }).catch(() => {});
+      return { error: null };
+    },
+    [supabase]
+  );
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
@@ -1194,6 +1220,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     signUp,
     signOut,
     refreshUser,
+    requestPasswordReset,
+    updatePassword,
     accountType,
     setAccountType,
     user,

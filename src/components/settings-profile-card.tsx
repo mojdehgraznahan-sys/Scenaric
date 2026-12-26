@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useStore } from "@/lib/store";
 import { updateMyName } from "@/lib/actions/me";
+import { MIN_PASSWORD_LENGTH, newPasswordProblem } from "@/lib/auth/password";
 
 const MAX_NAME = 80; // same limit as updateMyName (me.ts)
 
@@ -49,7 +50,8 @@ export function SettingsProfileCard({ onSaved }: { onSaved?: () => void }) {
   };
 
   return (
-    <form onSubmit={save} className="mb-5 rounded-[10px] border border-border bg-white p-4">
+    <>
+    <form onSubmit={save} className="mb-3 rounded-[10px] border border-border bg-white p-4">
       <div className="mb-3 text-sm font-semibold text-brand-dark">Your profile</div>
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 max-[640px]:grid-cols-1">
         <div>
@@ -84,5 +86,88 @@ export function SettingsProfileCard({ onSaved }: { onSaved?: () => void }) {
         {!saved && !changed && <span className="text-[12px] text-muted-foreground">Add your name so your team sees it instead of your email.</span>}
       </div>
     </form>
+    <PasswordCard />
+    </>
+  );
+}
+
+// Change password, for someone already signed in. Signed-out users use "Forgot password?" instead.
+function PasswordCard() {
+  const store = useStore();
+  const [open, setOpen] = React.useState(false);
+  const [password, setPassword] = React.useState("");
+  const [confirm, setConfirm] = React.useState("");
+  const [touched, setTouched] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  const [message, setMessage] = React.useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const problem = newPasswordProblem(password, confirm);
+
+  const close = () => {
+    setOpen(false);
+    setPassword("");
+    setConfirm("");
+    setTouched(false);
+  };
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTouched(true);
+    if (problem) return;
+    setSaving(true);
+    setMessage(null);
+    const { error } = await store.updatePassword(password);
+    setSaving(false);
+    if (error) {
+      // Supabase's "Secure password change" setting can ask for a recent sign-in first.
+      setMessage({
+        kind: "error",
+        text: /reauthenticat|recent/i.test(error) ? "For security, sign out and use \u201cForgot password?\u201d on the sign-in page to set a new one." : error,
+      });
+      return;
+    }
+    close();
+    setMessage({ kind: "ok", text: "Password changed." });
+  };
+
+  return (
+    <div className="mb-5 rounded-[10px] border border-border bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-sm font-semibold text-brand-dark">Password</div>
+        {!open && (
+          <Button variant="ghost" size="sm" onClick={() => { setOpen(true); setMessage(null); }}>
+            Change password
+          </Button>
+        )}
+      </div>
+      {open && (
+        <form onSubmit={save} className="mt-3 flex flex-col gap-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 max-[640px]:grid-cols-1">
+            <div>
+              <Label htmlFor="profile-new-password" className="mb-1.5 block text-[12.5px]">
+                New password
+              </Label>
+              <Input id="profile-new-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="profile-confirm-password" className="mb-1.5 block text-[12.5px]">
+                Confirm new password
+              </Label>
+              <Input id="profile-confirm-password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+            </div>
+          </div>
+          <div className="text-[12px] text-muted-foreground">At least {MIN_PASSWORD_LENGTH} characters.</div>
+          {touched && problem && <div className="text-[12px] text-[#B91C1C]">{problem}</div>}
+          <div className="flex items-center gap-2">
+            <Button type="submit" variant="primary" size="sm" disabled={saving}>
+              {saving ? "Saving…" : "Save password"}
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={close}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+      {message && <div className={message.kind === "ok" ? "mt-2 text-[12px] text-[#047857]" : "mt-2 text-[12px] text-[#B91C1C]"}>{message.text}</div>}
+    </div>
   );
 }
