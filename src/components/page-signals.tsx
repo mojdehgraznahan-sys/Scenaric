@@ -52,6 +52,7 @@ import { AddForceModal } from "@/components/signals/add-force-modal";
 import { EventDrawer } from "@/components/signals/event-drawer";
 import { isForceCheckStale, type ForceCheck } from "@/lib/force-shape";
 import { arePolesWeak } from "@/lib/poles";
+import { StoryForcesPrompt, useStoryForcesStatus } from "@/components/project-setup/story-forces-prompt";
 
 const CATEGORIES: Array<"All" | SteepCategory> = ["All", "Social", "Technology", "Economic", "Ecological", "Political"];
 
@@ -418,6 +419,9 @@ export function PageSignals() {
   // "wider view" ones), and events for a force — grounded or imagined, every one labelled. All
   // land as proposals below; nothing is ranked or placed.
   const [suggestingForces, setSuggestingForces] = React.useState(false);
+  // "Your story changed on …" — re-checked after every suggestion run, which marks the story used.
+  const [storyCheck, setStoryCheck] = React.useState(0);
+  const storyStatus = useStoryForcesStatus(store.activeProjectId, storyCheck);
   const onSuggestForces = async () => {
     const projectId = store.activeProjectId;
     if (!projectId) return;
@@ -435,6 +439,7 @@ export function PageSignals() {
       showToast("Couldn't suggest forces — try again.");
     } finally {
       setSuggestingForces(false);
+      setStoryCheck((n) => n + 1);
     }
   };
 
@@ -629,6 +634,8 @@ export function PageSignals() {
             </Button>
           </div>
         </div>
+
+        {store.user.orgRole !== "viewer" && <StoryForcesPrompt status={storyStatus} variant="line" busy={suggestingForces} onFind={() => void onSuggestForces()} />}
 
         {kbForceProposals.length > 0 && (
           <div className="rounded-[10px] border border-border bg-bg px-3.5 py-2.5 text-[12.5px] leading-[1.5] text-muted-foreground">

@@ -2505,6 +2505,8 @@ export interface Database {
           source: "ai" | "template";
           updated_at: string;
           updated_by: string | null;
+          // 0069 — when forces were last suggested from this story; null = never.
+          forces_suggested_at: string | null;
         };
         Insert: {
           project_id: string;
@@ -2518,6 +2520,7 @@ export interface Database {
           source?: "ai" | "template";
           updated_at?: string;
           updated_by?: string | null;
+          forces_suggested_at?: string | null;
         };
         Update: {
           situation?: string;
@@ -2530,6 +2533,7 @@ export interface Database {
           source?: "ai" | "template";
           updated_at?: string;
           updated_by?: string | null;
+          forces_suggested_at?: string | null;
         };
         Relationships: [];
       };

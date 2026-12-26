@@ -17,6 +17,9 @@ import { DUPLICATE_PROJECT_NAME_MESSAGE, isProjectNameTaken } from "@/lib/projec
 import { FIELD_LABEL, HorizonCards, INPUT_CLASS, IndustrySelect } from "@/components/project-setup/basics";
 import { ResearchPanel } from "@/components/project-setup/research-panel";
 import { NarrativeEditor } from "@/components/project-setup/narrative-editor";
+import { StoryForcesPrompt, useStoryForcesStatus } from "@/components/project-setup/story-forces-prompt";
+import { suggestForces } from "@/lib/actions/ai-suggest-forces";
+import { useNavigate } from "@/lib/use-navigate";
 import { countAnswered, fill, fillContext, isIndustry, QUESTION_SETS, TOTAL_QUESTIONS, type AnswerKey, type Answers, type Horizon } from "@/lib/onboarding/config";
 import { getSetupState, type SetupState } from "@/lib/actions/onboarding-v3";
 import { useAnswersAutosave, useBasicsAutosave } from "@/components/project-setup/autosave";
@@ -140,6 +143,23 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
     },
     [store]
   );
+
+  // "Your story has changed" → turn it into suggested forces on Signals (re-checked on each save).
+  const navigate = useNavigate();
+  const storyStatus = useStoryForcesStatus(projectId, narrative?.updatedAt);
+  const [findingForces, setFindingForces] = React.useState(false);
+  const findForces = async () => {
+    if (!projectId) return;
+    setFindingForces(true);
+    try {
+      await suggestForces(projectId);
+      navigate("/signals");
+    } catch (err) {
+      console.error("[settings] suggest forces failed", err);
+      toast("Couldn't suggest forces right now. Try again, or use Suggest forces on Signals.");
+      setFindingForces(false);
+    }
+  };
 
   if (!projectId) return <p className="text-sm text-muted-foreground">Select a project to see its settings.</p>;
   if (loadError) return <p className="text-sm text-[#B91C1C]">{loadError}</p>;
@@ -312,6 +332,7 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
             )}
           </div>
         )}
+        {narrative && !readOnly && <StoryForcesPrompt status={storyStatus} variant="card" busy={findingForces} onFind={() => void findForces()} />}
       </section>
 
       <section aria-label="Industry research" className="border-t border-[#F3F4F6] pt-[18px]">

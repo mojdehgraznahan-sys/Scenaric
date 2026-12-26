@@ -157,7 +157,10 @@ export async function suggestForces(projectId: string): Promise<SuggestForcesRes
     })
     .slice(0, MAX_FORCES);
 
-  if (kept.length === 0) return { created: 0, fromStory: 0, fromKnowledgeBase: 0, widerView: 0 };
+  if (kept.length === 0) {
+    await stampForcesSuggested(supabase, projectId);
+    return { created: 0, fromStory: 0, fromKnowledgeBase: 0, widerView: 0 };
+  }
 
   const batchId = crypto.randomUUID();
   const { error } = await supabase.from("force_proposals").insert(
@@ -179,6 +182,7 @@ export async function suggestForces(projectId: string): Promise<SuggestForcesRes
   );
   if (error) throw error;
 
+  await stampForcesSuggested(supabase, projectId);
   revalidatePath("/signals");
   const count = (b: string) => kept.filter((f) => f.basis === b).length;
   return { created: kept.length, fromStory: count("story"), fromKnowledgeBase: count("knowledge_base"), widerView: count("wider_view") };
@@ -198,4 +202,41 @@ export async function hasDraftedForces(projectId: string): Promise<boolean> {
   if (signalsRes.error) throw signalsRes.error;
   if (proposalsRes.error) throw proposalsRes.error;
   return (signalsRes.count ?? 0) + (proposalsRes.count ?? 0) > 0;
+}
+
+// The story has now been turned into suggestions (0069). Best-effort: before that migration runs
+// the column doesn't exist, and a failed stamp only means the "your story changed" prompt may show
+// once more, so it never fails the suggestion itself.
+async function stampForcesSuggested(supabase: ReturnType<typeof createClient>, projectId: string): Promise<void> {
+  const { error } = await supabase.from("project_narratives").update({ forces_suggested_at: new Date().toISOString() }).eq("project_id", projectId);
+  if (error) console.error("[suggest-forces] couldn't record when forces were suggested", error.message);
+}
+
+export interface StoryForcesStatus {
+  /** The project has a story and the 0069 column exists; false means "don't show any prompt". */
+  available: boolean;
+  /** Offer "Find what could shape my future": the story exists and is newer than the last suggestion. */
+  needed: boolean;
+  /** Forces were never suggested from this story (vs. the story changed since). */
+  neverSuggested: boolean;
+  storyUpdatedAt: string | null;
+}
+
+/**
+ * Whether the team's story has changed since forces were last suggested from it (0069). Fails
+ * quiet (needed: false) — including before the migration has run — so a missing column can only
+ * hide the prompt, never break the page.
+ */
+export async function getStoryForcesStatus(projectId: string): Promise<StoryForcesStatus> {
+  const none: StoryForcesStatus = { available: false, needed: false, neverSuggested: false, storyUpdatedAt: null };
+  const supabase = createClient();
+  const { data, error } = await supabase.from("project_narratives").select("updated_at, forces_suggested_at").eq("project_id", projectId).maybeSingle();
+  if (error || !data) return none;
+  const suggestedAt = data.forces_suggested_at;
+  return {
+    available: true,
+    needed: !suggestedAt || new Date(data.updated_at).getTime() > new Date(suggestedAt).getTime(),
+    neverSuggested: !suggestedAt,
+    storyUpdatedAt: data.updated_at,
+  };
 }
