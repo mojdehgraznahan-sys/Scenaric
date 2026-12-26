@@ -12,13 +12,11 @@ import type { CurrentUser } from "./actions/me";
 import type { OrgRole } from "./supabase/types";
 import {
   listProjects,
-  createProject as createProjectAction,
   renameProject as renameProjectAction,
   duplicateProject as duplicateProjectAction,
   setProjectArchived,
   deleteProject as deleteProjectAction,
   type ProjectRow,
-  type OnboardingAnswersInput,
 } from "./actions/projects";
 import {
   listSignals,
@@ -243,15 +241,6 @@ export interface Store {
   projectsLoading: boolean;
   /** Re-reads the project list (e.g. after onboarding creates or completes a project). */
   refreshProjects: () => Promise<void>;
-  createProject: (input: {
-    name: string;
-    focal_question?: string;
-    refined_focal_question?: string | null;
-    horizon?: string;
-    industry?: string;
-    summary?: string;
-    onboardingAnswers?: OnboardingAnswersInput;
-  }) => Promise<ProjectSummary>;
   renameProject: (id: string, name: string) => Promise<void>;
   duplicateProject: (id: string) => Promise<void>;
   archiveProject: (id: string) => Promise<void>;
@@ -617,23 +606,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .finally(() => setProjectsLoading(false));
   }, [authed, refreshProjects]);
 
-  const createProject = useCallback(
-    async (input: {
-      name: string;
-      focal_question?: string;
-      refined_focal_question?: string | null;
-      horizon?: string;
-      industry?: string;
-      summary?: string;
-      onboardingAnswers?: OnboardingAnswersInput;
-    }) => {
-      const row = await createProjectAction(input);
-      const summary = toProjectSummary(row);
-      await refreshProjects();
-      return summary;
-    },
-    [refreshProjects]
-  );
   const renameProject = useCallback(
     async (id: string, name: string) => {
       await renameProjectAction(id, name);
@@ -1232,7 +1204,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setProject,
     projects,
     projectsLoading,
-    createProject,
     renameProject,
     duplicateProject,
     archiveProject,

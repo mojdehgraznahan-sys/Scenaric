@@ -67,3 +67,25 @@ export async function writeNarrative(
 
   return { sections, edited: opts.edited, source: opts.source, updatedAt };
 }
+
+/**
+ * Replaces the project's focal question from outside the story editor (Ask AI's "Use this" on a
+ * sharpened question, PATCH /projects/:id/settings). With a story, it goes into the story's focal
+ * question through writeNarrative, so it shows in Settings › Project, is kept as a version and
+ * stays in step with projects.focal_question. Without a story yet, projects.focal_question is set
+ * directly. Either way refined_focal_question is cleared, so `refined ?? focal` reads the new text.
+ * Callers validate the text first.
+ */
+export async function replaceFocalQuestion(supabase: Client, projectId: string, focal: string): Promise<void> {
+  const text = focal.trim();
+  const current = await readNarrative(supabase, projectId);
+  if (current) {
+    await writeNarrative(supabase, projectId, { ...current.sections, focal: text }, { edited: true, source: current.source, reason: "autosave", recordVersion: true });
+    return;
+  }
+  const { error } = await supabase
+    .from("projects")
+    .update({ focal_question: text, refined_focal_question: null, updated_at: new Date().toISOString() })
+    .eq("id", projectId);
+  if (error) throw error;
+}

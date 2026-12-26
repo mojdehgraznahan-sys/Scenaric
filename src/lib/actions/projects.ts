@@ -1,16 +1,17 @@
 "use server";
 
-// Project CRUD — backend build order §14 item 1. RLS (supabase/migrations/0003_rls.sql)
-// scopes every query to the caller's org; no manual org/user filtering needed here.
+// Project list, rename, duplicate, archive, delete, and onboarding answers. RLS
+// (supabase/migrations/0003_rls.sql) scopes every query to the caller's org; no manual org/user
+// filtering needed here. New projects are created only by onboarding (onboarding-v3.ts's
+// createSetupProject), so they always get the same name, horizon and industry checks.
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { validateOnboardingAnswerPatch } from "@/lib/onboarding/validate";
 import { toOnboardingAnswers } from "@/lib/onboarding/answers";
-import { DEFAULT_HORIZON, isHorizon, isIndustry } from "@/lib/onboarding/config";
 import type { Database } from "@/lib/supabase/types";
 import { ValidationError } from "@/lib/ai/errors";
 import { nextCopyName } from "@/lib/projects/name";
-import { assertProjectNameAvailable, assertProjectRenameAvailable, duplicateNameError, orgProjectNames } from "@/lib/projects/name-guard";
+import { assertProjectRenameAvailable, duplicateNameError, orgProjectNames } from "@/lib/projects/name-guard";
 
 // company (0060) is omitted: list_projects_with_progress returns a fixed column list without it.
 export type ProjectRow = Omit<Database["public"]["Tables"]["projects"]["Row"], "company">;
@@ -25,101 +26,7 @@ export async function listProjects(): Promise<ProjectRow[]> {
   return data;
 }
 
-async function currentOrgId(): Promise<string> {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
-  // current_org_id() rather than profiles.org_id: while a super admin is inside view-as (0057)
-  // new projects belong to the org being viewed, matching every RLS policy.
-  const { data, error } = await supabase.rpc("current_org_id");
-  if (error) throw error;
-  if (!data) throw new Error("No organization for the current user.");
-  return data;
-}
-
-// Onboarding's Step 1 four-block interview answers (focal-interview-blocks.ts /
-// OnboardingState's blockA-D in store.tsx) — passed through from launch() so they survive
-// past the wizard instead of being dropped, per SIGNALS_ASK_AI_PROMPTS.md's need for this
-// data on the Signals page well after onboarding is over. All fields optional/nullable:
-// any block (or individual optional question within it) may have been skipped.
-export interface OnboardingAnswersInput {
-  companyName?: string | null;
-  blockA?: { keepsAwake?: string; decision5to10yr?: string; ownerAndDeadline?: string; ifWrongBreaks?: string };
-  blockB?: { oracleQ1?: string; oracleQ2?: string; oracleQ3?: string };
-  blockC?: { bestCaseAndPath?: string; worstCaseAndPivots?: string; turningPoints?: string };
-  blockD?: { inevitable?: string; genuinelyUncertain?: string; dependencies?: string };
-}
-
-// Blank onboarding answers (e.g. "" for a skipped question) are stored as null, not "" —
-// lets buildSignalsContext/per-chip gating tell "unanswered" apart from "answered blank".
-function blankToNull(v: string | undefined | null): string | null {
-  return v && v.trim() ? v : null;
-}
-
-export async function createProject(input: {
-  name: string;
-  focal_question?: string;
-  refined_focal_question?: string | null;
-  horizon?: string;
-  industry?: string;
-  summary?: string;
-  onboardingAnswers?: OnboardingAnswersInput;
-}): Promise<ProjectRow> {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const org_id = await currentOrgId();
-  const name = (input.name ?? "").trim();
-  if (!name) throw new ValidationError("Give the project a name.");
-  await assertProjectNameAvailable(supabase, org_id, name);
-  const { data, error } = await supabase
-    .from("projects")
-    .insert({
-      org_id,
-      name,
-      focal_question: input.focal_question || "",
-      refined_focal_question: input.refined_focal_question ?? null,
-      // 0060 constrains both columns: anything outside the v3 lists becomes the default horizon /
-      // no industry (Settings › Project then asks for it), never an invalid value.
-      horizon: isHorizon(input.horizon) ? input.horizon : DEFAULT_HORIZON,
-      industry: isIndustry(input.industry) ? input.industry : null,
-      summary: input.summary || "",
-      created_by: user?.id,
-    })
-    .select()
-    .single();
-  if (error) throw duplicateNameError(error);
-
-  const a = input.onboardingAnswers;
-  if (a) {
-    const { error: answersError } = await supabase.from("onboarding_answers").insert({
-      project_id: data.id,
-      company_name: blankToNull(a.companyName),
-      keeps_awake: blankToNull(a.blockA?.keepsAwake),
-      decision_5to10yr: blankToNull(a.blockA?.decision5to10yr),
-      owner_and_deadline: blankToNull(a.blockA?.ownerAndDeadline),
-      if_wrong_breaks: blankToNull(a.blockA?.ifWrongBreaks),
-      oracle_q1: blankToNull(a.blockB?.oracleQ1),
-      oracle_q2: blankToNull(a.blockB?.oracleQ2),
-      oracle_q3: blankToNull(a.blockB?.oracleQ3),
-      best_case_and_path: blankToNull(a.blockC?.bestCaseAndPath),
-      worst_case_and_pivots: blankToNull(a.blockC?.worstCaseAndPivots),
-      turning_points: blankToNull(a.blockC?.turningPoints),
-      inevitable: blankToNull(a.blockD?.inevitable),
-      genuinely_uncertain: blankToNull(a.blockD?.genuinelyUncertain),
-      dependencies: blankToNull(a.blockD?.dependencies),
-    });
-    if (answersError) throw answersError;
-  }
-
-  revalidatePath("/projects");
-  return data;
-}
-
-// Read-side counterpart to createProject's onboarding_answers insert above. Field names here
+// Onboarding answers for a project (onboarding_answers). Field names here
 // match SIGNALS_ASK_AI_PROMPTS.md's token names ({awake}, {o1}, {given}, {actors}, ...) rather
 // than the DB's blockA-D-derived column names, since this is the shape AI prompt builders
 // (buildSignalsContext, Phase 1+) actually want to interpolate from.
@@ -149,8 +56,8 @@ export interface OnboardingAnswers {
 // Only ever touches onboarding_answers — never projects.focal_question/refined_focal_question,
 // so editing these answers can't silently rewrite the (possibly AI-refined) focal question
 // everything else in the app reads. Upserts rather than requiring an existing row: a project
-// created before the onboarding_answers table existed, or whose createProject call skipped
-// onboardingAnswers, has no row yet — the first edit here creates one. Postgres's
+// created before the onboarding_answers table existed has no row yet — the first edit here
+// creates one. Postgres's
 // ON CONFLICT DO UPDATE only sets the columns actually passed, so this is a true merge against
 // whatever other blocks' answers are already there, never a full-row overwrite.
 export async function updateOnboardingAnswers(projectId: string, patch: Record<string, string>): Promise<OnboardingAnswers> {

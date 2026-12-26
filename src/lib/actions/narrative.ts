@@ -5,8 +5,9 @@
 // projects.focal_question in step with the narrative's focal question.
 import { createClient } from "@/lib/supabase/server";
 import { ValidationError } from "@/lib/ai/errors";
-import { MAX_FOCAL_LENGTH } from "@/lib/onboarding/config";
-import { pickSections, readNarrative, writeNarrative, type StoredNarrative } from "@/lib/onboarding/narrative-store";
+import { MAX_FOCAL_LENGTH, MIN_FOCAL_LENGTH } from "@/lib/onboarding/config";
+import { pickSections, readNarrative, replaceFocalQuestion, writeNarrative, type StoredNarrative } from "@/lib/onboarding/narrative-store";
+import { revalidatePath } from "next/cache";
 
 const MAX_SECTION_LENGTH = 4000;
 // Autosave fires ~700 ms after typing stops; recording a version on every save would flush the
@@ -59,4 +60,18 @@ export async function undoRegenerate(projectId: string): Promise<StoredNarrative
 
   const current = await readNarrative(supabase, projectId);
   return writeNarrative(supabase, projectId, pickSections(before.sections), { edited: true, source: current?.source ?? "ai", reason: "undo" });
+}
+
+/**
+ * Ask AI's "Use this" on a sharpened focal question (Settings): it becomes the project's focal
+ * question, in the story when there is one (see replaceFocalQuestion), not a separate "refined"
+ * question the story never showed and the next story edit silently dropped.
+ */
+export async function applyFocalQuestion(projectId: string, focal: string): Promise<void> {
+  const text = (focal ?? "").trim();
+  if (text.length < MIN_FOCAL_LENGTH || text.length > MAX_FOCAL_LENGTH) {
+    throw new ValidationError(`The focal question must be ${MIN_FOCAL_LENGTH}–${MAX_FOCAL_LENGTH} characters.`);
+  }
+  await replaceFocalQuestion(createClient(), projectId, text);
+  revalidatePath("/settings");
 }

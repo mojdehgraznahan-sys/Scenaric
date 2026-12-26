@@ -19,6 +19,7 @@ import { ResearchPanel } from "@/components/project-setup/research-panel";
 import { NarrativeEditor } from "@/components/project-setup/narrative-editor";
 import { countAnswered, fill, fillContext, isIndustry, QUESTION_SETS, TOTAL_QUESTIONS, type AnswerKey, type Answers, type Horizon } from "@/lib/onboarding/config";
 import { getSetupState, saveAnswers, updateProjectBasics, type SetupState } from "@/lib/actions/onboarding-v3";
+import { getNarrative } from "@/lib/actions/narrative";
 import type { IndustryResearch } from "@/lib/actions/ai-industry-research";
 import type { StoredNarrative } from "@/lib/onboarding/narrative-store";
 import type { OrgRole } from "@/lib/supabase/types";
@@ -44,6 +45,8 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
   const [industry, setIndustry] = React.useState<string | null>(null);
   const [answers, setAnswers] = React.useState<Answers>({});
   const [narrative, setNarrative] = React.useState<StoredNarrative | null>(null);
+  // Bumped when the story changes outside the editor, so the editor reopens on the new text.
+  const [narrativeRev, setNarrativeRev] = React.useState(0);
   const [research, setResearch] = React.useState<IndustryResearch | null>(null);
   const [savedAt, setSavedAt] = React.useState<number | null>(null);
   const [writeNow, setWriteNow] = React.useState(false);
@@ -82,6 +85,23 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
       cancelled = true;
     };
   }, [projectId]);
+
+  // Ask AI's "Use this" on a sharpened focal question writes it into the story; show it here.
+  React.useEffect(() => {
+    if (!projectId) return;
+    const onUpdated = (e: Event) => {
+      if ((e as CustomEvent<{ projectId?: string }>).detail?.projectId !== projectId) return;
+      getNarrative(projectId)
+        .then((n) => {
+          setNarrative(n);
+          setNarrativeRev((r) => r + 1);
+          store.refreshProjects().catch(() => {});
+        })
+        .catch((err) => console.error("[settings] failed to reload the story", err));
+    };
+    window.addEventListener("fm:project-settings-updated", onUpdated);
+    return () => window.removeEventListener("fm:project-settings-updated", onUpdated);
+  }, [projectId, store]);
 
   // ── Basics autosave (500 ms) ──
   const lastSaved = React.useRef<string>("");
@@ -312,7 +332,7 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
         </div>
         {narrative || writeNow ? (
           <NarrativeEditor
-            key={projectId}
+            key={`${projectId}:${narrativeRev}`}
             projectId={projectId}
             horizon={horizon}
             answers={answers}

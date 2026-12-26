@@ -9,6 +9,8 @@ import { createClient } from "@/lib/supabase/server";
 import { ValidationError } from "@/lib/ai/errors";
 import type { Database } from "@/lib/supabase/types";
 import { assertProjectRenameAvailable, duplicateNameError } from "@/lib/projects/name-guard";
+import { isHorizon, isIndustry, MAX_FOCAL_LENGTH, MIN_FOCAL_LENGTH } from "@/lib/onboarding/config";
+import { replaceFocalQuestion } from "@/lib/onboarding/narrative-store";
 
 export type ProjectSettings = Pick<
   Database["public"]["Tables"]["projects"]["Row"],
@@ -60,10 +62,25 @@ export async function updateProjectSettings(projectId: string, patch: ProjectSet
     if (!patch.name) throw new ValidationError("Give the project a name.");
     await assertProjectRenameAvailable(supabase, projectId, patch.name);
   }
+  // Same rules as Settings › Project and onboarding (onboarding-v3.ts's updateProjectBasics).
+  if (patch.horizon !== undefined && !isHorizon(patch.horizon)) throw new ValidationError("Choose one of the four time horizons.");
+  if (patch.industry !== undefined && !isIndustry(patch.industry)) throw new ValidationError("Choose an industry from the list.");
+
+  // A new focal question goes through the story, like every other focal-question change
+  // (replaceFocalQuestion), so the story and projects.focal_question can't disagree. Applied
+  // first: it clears refined_focal_question, which an explicit one in this patch then sets.
+  const { focal_question: focal, ...rest } = patch;
+  if (focal !== undefined && focal.trim()) {
+    if (focal.trim().length < MIN_FOCAL_LENGTH || focal.trim().length > MAX_FOCAL_LENGTH) {
+      throw new ValidationError(`The focal question must be ${MIN_FOCAL_LENGTH}–${MAX_FOCAL_LENGTH} characters.`);
+    }
+    await replaceFocalQuestion(supabase, projectId, focal);
+  }
+  const columns = focal !== undefined && !focal.trim() ? { ...rest, focal_question: focal } : rest;
 
   const { data, error } = await supabase
     .from("projects")
-    .update({ ...patch, updated_at: new Date().toISOString() })
+    .update({ ...columns, updated_at: new Date().toISOString() })
     .eq("id", projectId)
     .select("id, name, focal_question, refined_focal_question, horizon, industry, summary")
     .single();

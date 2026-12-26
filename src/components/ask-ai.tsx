@@ -56,6 +56,7 @@ import { createManualStrategicOption } from "@/lib/actions/strategy";
 import type { RankScenariosResult, ExplainEventResult, RecentChangesResult, SuggestEventsForScenarioResult } from "@/lib/actions/ai-monitoring-tasks";
 import type { MonitoringChatResult } from "@/lib/actions/ai-monitoring-chat";
 import { addEventToMonitoring } from "@/lib/actions/event-monitoring";
+import { applyFocalQuestion } from "@/lib/actions/narrative";
 import type { NextStepsResult, SummarizeWeekSignalsResult, WhatsChangedResult, ExplainProgressResult } from "@/lib/actions/ai-home-tasks";
 import type { HomeChatResult } from "@/lib/actions/ai-home-chat";
 import type { SharpenFocalQuestionResult, CritiqueFocalQuestionResult } from "@/lib/actions/ai-settings-tasks";
@@ -1423,20 +1424,15 @@ export function AskAI({
     }
   };
 
-  // Fires the actual write (PATCH /settings) behind "Use this" on a
-  // sharpen_focal_question result card, then tells page-settings.tsx
-  // (if open) to refetch — same fm:project-settings-updated cross-component resync
-  // project-settings.ts's own consumers already use.
-  const applySettingsSuggestion = async (index: number, patch: { focal_question?: string; horizon?: string; refined_focal_question?: string | null }, appliedIndex?: number) => {
+  // "Use this" on a sharpen_focal_question result: the sharpened question becomes the project's
+  // focal question, in its story when there is one (narrative.ts's applyFocalQuestion), so it
+  // shows in Settings › Project and isn't lost on the next story edit. Then tells Settings ›
+  // Project (if open) to reload via fm:project-settings-updated.
+  const applySettingsSuggestion = async (index: number, focalQuestion: string, appliedIndex?: number) => {
     const projectId = store.activeProjectId;
     if (!projectId) return;
     try {
-      const res = await fetch(`/api/projects/${projectId}/settings`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
-      if (!res.ok) throw new Error(`Request failed (${res.status}).`);
+      await applyFocalQuestion(projectId, focalQuestion);
       setSettingsResults((r) => r.map((entry, i) => (i === index ? { ...entry, applied: true, appliedIndex } : entry)));
       window.dispatchEvent(new CustomEvent("fm:project-settings-updated", { detail: { projectId } }));
     } catch (err) {
@@ -2421,7 +2417,7 @@ export function AskAI({
                                     size="sm"
                                     className="w-full"
                                     disabled={r.applied}
-                                    onClick={() => applySettingsSuggestion(i, { refined_focal_question: alt.refinedQuestion }, j)}
+                                    onClick={() => applySettingsSuggestion(i, alt.refinedQuestion, j)}
                                   >
                                     {r.applied && r.appliedIndex === j ? "Applied ✓" : "Use this"}
                                   </Button>
