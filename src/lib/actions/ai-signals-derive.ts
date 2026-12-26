@@ -62,7 +62,8 @@ your evidence for inferring each force — they are never the force itself.
 
 Input: { focal_question, horizon, industry, onboarding: { awake, decision, given, open, actors },
          insights: [{ id, category, text, confidence, source_name }],
-         existing_signals: [{ id, title, body, category }] }
+         existing_signals: [{ id, title, body, category }],
+         awaiting_review: string[] /* titles of suggested forces the team hasn't reviewed yet */ }
 
 For each force, return:
 ${FORCE_FRAMING_RULES}
@@ -76,6 +77,8 @@ Rules:
 - Use only the insights given. Do not invent forces with no supporting insight.
 - Don't create a force that duplicates an existing one (check meaning, not wording) — instead
   return it under attach_to_existing: [{ signal_id, insight_ids }].
+- Never return a force that duplicates one in awaiting_review (check meaning, not wording):
+  the team will see that one already.
 - Return 4 to 9 forces total (new + attached). List insights that fit nowhere in
   unused_insight_ids.
 
@@ -117,6 +120,10 @@ export async function deriveForcesFromInsights(projectId: string): Promise<Deriv
 
   const { data: signals, error: signalsError } = await supabase.from("signals").select("id, title, body, category").eq("project_id", projectId);
   if (signalsError) throw signalsError;
+  // Suggested forces still waiting for review (e.g. the story's, from onboarding) — without these
+  // the same force comes back a second time, once from the story and once from the KB.
+  const { data: pending, error: pendingError } = await supabase.from("force_proposals").select("title").eq("project_id", projectId).eq("status", "proposed");
+  if (pendingError) throw pendingError;
 
   const runOnce = () =>
     runStructured({
@@ -138,6 +145,7 @@ export async function deriveForcesFromInsights(projectId: string): Promise<Deriv
           source_name: i.source_id ? sourceNameById.get(i.source_id) ?? null : null,
         })),
         existing_signals: signals.map((s) => ({ id: s.id, title: s.title, body: s.body, category: s.category })),
+        awaiting_review: pending.map((p) => p.title),
       },
       schema: DeriveForcesSchema,
       effort: "medium",
@@ -179,6 +187,11 @@ export async function deriveForcesFromInsights(projectId: string): Promise<Deriv
       .upsert(a.insight_ids.map((insight_id) => ({ project_id: projectId, signal_id: a.signal_id, insight_id })), { onConflict: "signal_id,insight_id" });
     if (error) console.error("[signals-derive] failed to attach insights to existing signal", a.signal_id, error);
   }
+
+  // Backstop for the prompt rule: drop exact-title repeats of existing or pending forces.
+  const norm = (t: string) => t.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ");
+  const taken = new Set([...signals.map((s) => norm(s.title)), ...pending.map((p) => norm(p.title))]);
+  output = { ...output, forces: output.forces.filter((f) => !taken.has(norm(f.title))) };
 
   if (output.forces.length === 0) {
     return { proposalBatchId: "", proposalCount: 0 };

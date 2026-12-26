@@ -183,3 +183,19 @@ export async function suggestForces(projectId: string): Promise<SuggestForcesRes
   const count = (b: string) => kept.filter((f) => f.basis === b).length;
   return { created: kept.length, fromStory: count("story"), fromKnowledgeBase: count("knowledge_base"), widerView: count("wider_view") };
 }
+
+/**
+ * True once forces have been drafted for the project at all: one is on Signals, or any suggestion
+ * was ever made (even if since dismissed). The Knowledge Base uses it to keep offering the
+ * onboarding hand-off to a project that chose to add material first and hasn't drafted forces.
+ */
+export async function hasDraftedForces(projectId: string): Promise<boolean> {
+  const supabase = createClient();
+  const [signalsRes, proposalsRes] = await Promise.all([
+    supabase.from("signals").select("id", { count: "exact", head: true }).eq("project_id", projectId),
+    supabase.from("force_proposals").select("id", { count: "exact", head: true }).eq("project_id", projectId),
+  ]);
+  if (signalsRes.error) throw signalsRes.error;
+  if (proposalsRes.error) throw proposalsRes.error;
+  return (signalsRes.count ?? 0) + (proposalsRes.count ?? 0) > 0;
+}

@@ -28,6 +28,7 @@ import { extractInsightsForProject } from "@/lib/actions/ai-insights";
 import { deriveForcesFromInsights } from "@/lib/actions/ai-signals-derive";
 import { listResearchSuggestions, confirmResearchSuggestion, dismissResearchSuggestion, type ResearchSuggestionRow } from "@/lib/actions/ai-research-suggestions";
 import { researchIndustry } from "@/lib/actions/ai-research-industry";
+import { hasDraftedForces, suggestForces } from "@/lib/actions/ai-suggest-forces";
 
 const TYPE_OPTIONS = [
   { id: "Docs", icon: <Icons.File size={16} />, label: "Docs" },
@@ -107,6 +108,12 @@ export function PageKnowledge() {
   // trigger + combined status message.
   const [researchingIndustry, setResearchingIndustry] = React.useState(false);
   const [researchIndustryResult, setResearchIndustryResult] = React.useState<string | null>(null);
+  // Onboarding hand-off: a project that chose "Add my material first" has no forces yet. Until it
+  // does, a banner offers to draft them from the story and this material together (one
+  // suggestForces pass), and "Extract insights" leaves force drafting to that banner. null while
+  // loading, so the banner never flashes.
+  const [forcesDrafted, setForcesDrafted] = React.useState<boolean | null>(null);
+  const [findingForces, setFindingForces] = React.useState(false);
   const [activeType, setActiveType] = React.useState("Docs");
   const [dragOver, setDragOver] = React.useState(false);
   const [tab, setTab] = React.useState<(typeof RIGHT_TABS)[number]>("All");
@@ -131,13 +138,15 @@ export function PageKnowledge() {
   const refresh = React.useCallback(async () => {
     if (!projectId) return;
     const requestedFor = projectId;
-    const [nextSources, nextInsights, nextInterviews, nextSuggestions] = await Promise.all([
+    const [nextSources, nextInsights, nextInterviews, nextSuggestions, nextForcesDrafted] = await Promise.all([
       listSources(requestedFor),
       listInsights(requestedFor),
       listInterviews(requestedFor),
       listResearchSuggestions(requestedFor, "key_forces"),
+      hasDraftedForces(requestedFor).catch(() => true), // on error, just don't show the banner
     ]);
     if (projectIdRef.current !== requestedFor) return;
+    setForcesDrafted(nextForcesDrafted);
     setSources(nextSources);
     setInsights(nextInsights);
     setInterviews(nextInterviews);
@@ -229,7 +238,10 @@ export function PageKnowledge() {
       } else {
         const failureNote = result.failures.length ? ` (${result.failures.length} source(s) failed — try again later)` : "";
         let message = `Extracted ${result.insightsCreated} insight(s) from ${result.sourcesProcessed} source(s)${failureNote}.`;
-        if (result.insightsCreated > 0) {
+        if (result.insightsCreated > 0 && forcesDrafted === false) {
+          // The hand-off banner drafts forces from the story and these insights in one pass.
+          message = `${message} They'll be used when you find what could shape your future.`;
+        } else if (result.insightsCreated > 0) {
           setExtractResult(`${message} Building your forces…`);
           try {
             const derived = await deriveForcesFromInsights(projectId);
@@ -247,6 +259,20 @@ export function PageKnowledge() {
     } finally {
       setExtracting(false);
     }
+  };
+
+  const onFindForces = async () => {
+    if (!projectId) return;
+    setFindingForces(true);
+    // A failure still goes on to Signals, whose own "✦ Suggest forces" can run it again.
+    try {
+      // Read anything added but not yet extracted, so it counts (a no-op when nothing's new).
+      await extractInsightsForProject(projectId).catch((err) => console.error("[knowledge] insight extraction failed", err));
+      await suggestForces(projectId);
+    } catch (err) {
+      console.error("[knowledge] failed to suggest forces", err);
+    }
+    navigate("/signals");
   };
 
   const onResearchIndustry = async () => {
@@ -382,6 +408,28 @@ export function PageKnowledge() {
             </Button>
           </div>
         </div>
+
+        {forcesDrafted === false && (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-[#FCFCFB] px-4 py-3.5">
+            <div>
+              <div className="text-[13.5px] font-semibold">Ready when you are</div>
+              <div className="mt-0.5 text-xs leading-[1.5] text-muted-foreground">
+                Add what you have, then let the AI read it alongside your story and pick out the big unknowns that could change how your
+                future turns out.
+              </div>
+            </div>
+            <Button
+              variant={sources.length === 0 ? "soft" : "primary"}
+              size="sm"
+              className="flex-shrink-0"
+              onClick={onFindForces}
+              disabled={findingForces || extracting || !projectId}
+            >
+              {findingForces ? <Icons.Loader size={12} className="animate-spin" /> : <Icons.Sparkle size={12} />}{" "}
+              {findingForces ? "Reading your material…" : "Find what could shape my future"}
+            </Button>
+          </div>
+        )}
 
         {sources.length === 0 && (
           <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-dashed border-brand-orange100 bg-brand-orangeLight px-4 py-3.5">

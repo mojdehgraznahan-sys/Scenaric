@@ -44,8 +44,15 @@ export function NarrativeEditor({
   autoGenerate?: boolean;
   hasResearch?: boolean;
   onSaved?: (n: StoredNarrative) => void;
-  /** Onboarding only: the closing "Happy with the story?" card. */
-  build?: { label: string; body: string; busy: boolean; busyLabel?: string; onBuild: (n: Narrative) => void };
+  /** Onboarding only: the closing "Happy with the story?" card, with an optional second way on. */
+  build?: {
+    label: string;
+    body: string;
+    busy: boolean;
+    busyLabel?: string;
+    onBuild: (n: Narrative) => void;
+    secondary?: { label: string; hint: string; onClick: (n: Narrative) => void };
+  };
   readOnly?: boolean;
 }) {
   const [stored, setStored] = React.useState<StoredNarrative | null>(initial);
@@ -272,6 +279,20 @@ export function NarrativeEditor({
           >
             <Icons.Sparkle size={14} stroke="#fff" /> {build.busy ? build.busyLabel ?? "Working…" : build.label}
           </Button>
+          {build.secondary && (
+            <div className="flex flex-col gap-1.5 border-t border-[#F3F4F6] pt-3">
+              <span className="text-[12.5px] leading-[1.5] text-[#4B5563]">{build.secondary.hint}</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="self-start"
+                disabled={build.busy || saving || draft.focal.trim().length < MIN_FOCAL_LENGTH}
+                onClick={() => build.secondary!.onClick(draft)}
+              >
+                {build.secondary.label} <Icons.ArrowRight size={12} />
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </div>

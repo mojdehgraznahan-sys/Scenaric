@@ -12,11 +12,13 @@
 // goes (actions/onboarding-v3.ts), so /onboarding?project=<id> resumes after a refresh, and
 // Projects lists an unfinished setup as "Finish setup".
 //
-// Deliberate departure from the prototype (decided 2026-12-25): the last button is "Draft my
-// driving forces", not "Build my four futures". The team ranks forces themselves, so onboarding
+// Deliberate departure from the prototype (decided 2026-12-25): the last button drafts driving
+// forces ("Find what could shape my future"), not "Build my four futures". The team ranks forces themselves, so onboarding
 // ends by saving the project and handing the story's uncertainties to the Signals page as
 // suggested forces to review (suggestForces) — never by ranking forces or building futures
-// automatically.
+// automatically. A second button, "Add my material first" (2026-12-26), goes to the Knowledge
+// Base instead and leaves drafting to that page's hand-off banner, so the first forces draw on
+// the story and the team's material together.
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { Icons } from "@/lib/icons";
@@ -211,18 +213,23 @@ function Onboarding() {
   };
   const fillSet = (i: number) => QUESTION_SETS[i].questions.forEach((q) => setAnswer(q.id, EXAMPLE_ANSWERS[q.id]));
 
+  // Both ways out of onboarding finish the setup the same way.
+  const finishSetup = async (id: string) => {
+    await completeOnboarding(id);
+    await store.refreshProjects();
+    store.setActiveProjectId(id);
+    // Not awaited, same as the old onboarding: the Matrix's own first-open call covers a
+    // draft that fails or hasn't finished.
+    draftStrategicChoices(id).catch((err) => console.error("[onboarding] failed to draft strategic choices", err));
+  };
+
+  // Primary: draft the story's driving forces now, as proposals to review on Signals.
   const draftForces = async () => {
     if (!projectId) return;
     setWorking(true);
     setError(null);
     try {
-      await completeOnboarding(projectId);
-      await store.refreshProjects();
-      store.setActiveProjectId(projectId);
-      // Not awaited, same as the old onboarding: the Matrix's own first-open call covers a
-      // draft that fails or hasn't finished.
-      draftStrategicChoices(projectId).catch((err) => console.error("[onboarding] failed to draft strategic choices", err));
-      // The story's (and Knowledge Base's) driving forces, as proposals to review on Signals.
+      await finishSetup(projectId);
       // Awaited so they're there when Signals opens; a failure still lets the user in — Signals'
       // own "✦ Suggest forces" can run it again.
       setDraftingForces(true);
@@ -237,6 +244,22 @@ function Onboarding() {
       setWorking(false);
     }
   };
+
+  // Secondary: add documents/research first. Forces are deliberately NOT drafted here, so the
+  // Knowledge Base's hand-off banner can draft them once, from the story and the material together.
+  const addMaterialFirst = async () => {
+    if (!projectId) return;
+    setWorking(true);
+    setError(null);
+    try {
+      await finishSetup(projectId);
+      navigate("/knowledge");
+    } catch (err) {
+      setError(errorText(err, "Couldn't finish setting up — try again."));
+      setWorking(false);
+    }
+  };
+  const researchFindings = research?.findings.length ?? 0;
 
   // ── Layout ──
   const steps = ["Project", ...QUESTION_SETS.map((s) => fill(s.title, ctx)), "Your story"];
@@ -425,11 +448,19 @@ function Onboarding() {
                   hasResearch={!!research}
                   onSaved={setNarrative}
                   build={{
-                    label: "Draft my driving forces",
-                    body: "The AI turns what you can't yet know into driving forces for you to review. You then rank them yourself and build your four futures from them.",
+                    label: "Find what could shape my future",
+                    body: "Next, the AI picks out the big unknowns in your story: things that could go one way or another, and would change how your future turns out. You decide which ones matter most, and they become the building blocks of your possible futures.",
                     busy: working,
-                    busyLabel: draftingForces ? "Drafting your driving forces…" : undefined,
+                    busyLabel: draftingForces ? "Finding what could shape your future…" : undefined,
                     onBuild: draftForces,
+                    secondary: {
+                      label: "Add my material first",
+                      hint:
+                        researchFindings > 0
+                          ? `Your industry research found ${researchFindings} thing${researchFindings === 1 ? "" : "s"} worth a look. Review ${researchFindings === 1 ? "it" : "them"}, and add any reports, articles or notes you have, so the AI can use them too.`
+                          : "Have reports, articles or notes on this? Add them first, so the AI can use them too.",
+                      onClick: addMaterialFirst,
+                    },
                   }}
                 />
               </>
