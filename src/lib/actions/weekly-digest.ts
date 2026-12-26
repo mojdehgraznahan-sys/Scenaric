@@ -20,7 +20,8 @@ export interface DigestPeriod {
   noun: string; // "week"
   days: number;
 }
-export const WEEKLY_DIGEST: DigestPeriod = { adjective: "Weekly", noun: "week", days: 7 };
+// Not exported: a "use server" file may only export async functions (a const breaks the build).
+const WEEKLY_DIGEST: DigestPeriod = { adjective: "Weekly", noun: "week", days: 7 };
 
 function renderDigestHtml(
   projectName: string,
