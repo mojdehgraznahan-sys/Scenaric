@@ -1,24 +1,64 @@
-// The 9-tile methodology tracker shown on the Home dashboard (page-dashboard.tsx) — shared
-// with server-side code (ai-home-tasks.ts's explain_progress) so both walk the exact same
-// tiles the user actually sees, rather than a second, independently-drifting copy. Plain
-// constants only, no "use client"/"use server" — safe to import from either side.
-export const STEP_LABELS = [
-  "Focal question",
-  "Key forces",
-  "Driving forces",
-  "Rank forces",
-  "Scenario logics",
-  "Narratives",
-  "Implications",
-  "Monitoring",
-  "Strategy",
+// The methodology steps: one list shared by the left nav (side-nav.tsx), the top bar, the Home
+// Setup view's tracker (page-dashboard.tsx), the Projects and Admin progress bars, and the
+// server-side "what's next" logic (dashboard-recommendations.ts, ai-home-tasks.ts). Step names
+// are the nav's page names, so the tracker and the nav always say the same thing.
+//
+// Whether each step is done comes from compute_step_status() (supabase/migrations/
+// 0062_step_status_per_step.sql), keyed by the same ids as below; compute_steps_complete() is
+// the number of them that are done. Storyline is a nav page but not a step.
+//
+// Plain constants only, no "use client"/"use server" — safe to import from either side.
+
+export type StepId = "focal_question" | "knowledge" | "signals" | "matrix" | "futures" | "monitoring" | "strategy";
+
+/** The left nav's groups. "setup" has no nav heading: its one step lives in Settings › Project. */
+export type StepGroup = "setup" | "inputs" | "bridge" | "scenarios" | "decisions";
+
+export interface Step {
+  id: StepId;
+  label: string;
+  route: string;
+  group: StepGroup;
+}
+
+export const STEPS: readonly Step[] = [
+  { id: "focal_question", label: "Focal question", route: "/settings", group: "setup" },
+  { id: "knowledge", label: "Knowledge Base", route: "/knowledge", group: "inputs" },
+  { id: "signals", label: "Signals", route: "/signals", group: "inputs" },
+  { id: "matrix", label: "Matrix", route: "/matrix", group: "bridge" },
+  { id: "futures", label: "Futures", route: "/futures", group: "scenarios" },
+  { id: "monitoring", label: "Monitoring", route: "/monitoring", group: "decisions" },
+  { id: "strategy", label: "Strategy", route: "/strategy", group: "decisions" },
 ];
-// "Narratives" and "Implications" both used to route to the old Narrative page; that page is
-// retired (design/storyline_handoff/) and Futures now owns narrative generation/reading.
-// "Implications" has no direct replacement page (Strategy still reads the implications table,
-// but nothing generates new rows since Narrative's "Generate implications" button is gone) —
-// routing it to Futures is the closest-available destination, not a perfect fit.
-export const STEP_ROUTES = ["/settings", "/knowledge", "/signals", "/matrix", "/futures", "/futures", "/futures", "/monitoring", "/strategy"];
-// Maps each of the 9 tracker tiles to the canonical 8-step count used by the Projects
-// dashboard (Key forces + Driving forces both complete once step 2 is reached).
-export const STEP_GATE = [1, 2, 2, 3, 4, 5, 6, 7, 8];
+
+export const TOTAL_STEPS = STEPS.length;
+
+/** Headings, as the left nav shows them. */
+export const STEP_GROUP_LABELS: Record<StepGroup, string | null> = {
+  setup: "SETUP",
+  inputs: "INPUTS",
+  bridge: null,
+  scenarios: "SCENARIOS",
+  decisions: "DECISIONS",
+};
+
+export type StepStatus = Record<StepId, boolean>;
+
+export function stepLabel(id: StepId): string {
+  return STEPS.find((s) => s.id === id)!.label;
+}
+
+/** Reads compute_step_status()'s jsonb; anything missing counts as not done. */
+export function toStepStatus(raw: unknown): StepStatus {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return Object.fromEntries(STEPS.map((s) => [s.id, r[s.id] === true])) as StepStatus;
+}
+
+export function countDone(status: StepStatus): number {
+  return STEPS.filter((s) => status[s.id]).length;
+}
+
+/** The first step that isn't done, or null when every step is. */
+export function firstOpenStep(status: StepStatus): Step | null {
+  return STEPS.find((s) => !status[s.id]) ?? null;
+}

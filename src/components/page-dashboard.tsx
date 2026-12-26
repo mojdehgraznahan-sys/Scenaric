@@ -4,7 +4,7 @@
 // "Setup view" half of page-home.tsx's PageHome switch (design/2026-10-05/04-home-ceo-view/
 // PROMPTS.md Prompt 1) — rendered standalone until a project has a strategy, after which CEO
 // view (page-home-v2.tsx) becomes the default. Store-driven for project identity (name/
-// horizon/industry/lastEdited); KPIs, the 9-tile stepsComplete tracker, and the News Feed are
+// horizon/industry/lastEdited); KPIs, the step tracker (same steps as the left nav), and the News Feed are
 // all fetched from GET /projects/:id/dashboard and GET /projects/:id/news — real per-project
 // data, not the seed.stats/seed.news demo data this page used to read.
 //
@@ -21,7 +21,7 @@ import { useNavigate } from "@/lib/use-navigate";
 import type { ProjectDashboard } from "@/lib/actions/dashboard";
 import type { NewsItemRow } from "@/lib/actions/news";
 import type { RecommendationAction } from "@/lib/actions/dashboard-recommendations";
-import { STEP_LABELS, STEP_ROUTES, STEP_GATE } from "@/lib/step-tracker";
+import { STEPS, STEP_GROUP_LABELS, type StepGroup } from "@/lib/step-tracker";
 
 const EMPTY_KPI = { value: 0, sub: "" };
 
@@ -36,7 +36,6 @@ export function PageDashboard() {
   // same RPC the dashboard endpoint below calls) so the tile tracker doesn't flash "Not started"
   // before the fetch resolves — then the fetch's own value (same source of truth) takes over.
   const [dashboard, setDashboard] = React.useState<ProjectDashboard | null>(null);
-  const stepsComplete = Math.max(0, Math.min(8, dashboard?.stepsComplete ?? (activeProject && activeProject.stepsComplete) ?? 0));
 
   const [news, setNews] = React.useState<NewsItemRow[]>([]);
   const [unreadCount, setUnreadCount] = React.useState(0);
@@ -83,11 +82,15 @@ export function PageDashboard() {
   const nextStepAction = recommendedActions?.find((a) => a.slot === "next_step") ?? null;
   const monitorAction = recommendedActions?.find((a) => a.slot === "monitor") ?? null;
 
-  const tiles = STEP_LABELS.map((label, i) => ({
-    label,
-    route: STEP_ROUTES[i],
-    done: stepsComplete >= STEP_GATE[i],
-  }));
+  // Same steps, names and order as the left nav. Until the dashboard loads, nothing is shown as
+  // done (the project list only carries a count, not which steps it covers).
+  const tiles = STEPS.map((s, i) => ({ ...s, number: i + 1, done: !!dashboard?.steps[s.id] }));
+  const tileGroups = tiles.reduce<{ group: StepGroup; tiles: typeof tiles }[]>((acc, t) => {
+    const last = acc[acc.length - 1];
+    if (last && last.group === t.group) last.tiles.push(t);
+    else acc.push({ group: t.group, tiles: [t] });
+    return acc;
+  }, []);
   const tilesDone = tiles.filter((t) => t.done).length;
   const pct = Math.round((tilesDone / tiles.length) * 100);
 
@@ -159,33 +162,41 @@ export function PageDashboard() {
           <div className="mb-4 h-1 overflow-hidden rounded-full bg-border">
             <div className="h-full rounded-full bg-brand-orange" style={{ width: pct + "%" }} />
           </div>
-          <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5 lg:grid-cols-9">
-            {tiles.map((step, i) => (
-              <button
-                key={i}
-                onClick={() => navigate(step.route)}
-                className={cn(
-                  "flex flex-col items-center gap-1 rounded-md border px-1.5 py-2 transition-[border,background] duration-[120ms]",
-                  step.done ? "border-brand-orange100 bg-brand-orangeLight" : "border-border bg-white hover:border-border-strong"
-                )}
-              >
-                <span
-                  className={cn(
-                    "inline-flex h-5 w-5 items-center justify-center rounded-full font-mono text-[10px] font-semibold",
-                    step.done ? "bg-brand-orange text-white" : "bg-[#F3F4F6] text-text-3"
-                  )}
-                >
-                  {step.done ? "✓" : i + 1}
-                </span>
-                <span
-                  className={cn(
-                    "text-center text-[10.5px] font-medium leading-[1.2]",
-                    step.done ? "text-brand-orange700" : "text-muted-foreground"
-                  )}
-                >
-                  {step.label}
-                </span>
-              </button>
+          {/* Grouped like the left nav: Setup · Inputs · Matrix · Scenarios · Decisions */}
+          <div className="flex flex-wrap gap-x-3 gap-y-2.5">
+            {tileGroups.map(({ group, tiles: groupTiles }) => (
+              <div key={group} className="flex min-w-0 flex-col gap-1" style={{ flex: `${groupTiles.length} 1 ${groupTiles.length * 96}px` }}>
+                <div className="h-3 font-mono text-[9.5px] font-medium uppercase tracking-[0.08em] text-text-3">{STEP_GROUP_LABELS[group] ?? ""}</div>
+                <div className="flex gap-1.5">
+                  {groupTiles.map((step) => (
+                    <button
+                      key={step.id}
+                      onClick={() => navigate(step.route)}
+                      className={cn(
+                        "flex flex-1 flex-col items-center gap-1 rounded-md border px-1.5 py-2 transition-[border,background] duration-[120ms]",
+                        step.done ? "border-brand-orange100 bg-brand-orangeLight" : "border-border bg-white hover:border-border-strong"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "inline-flex h-5 w-5 items-center justify-center rounded-full font-mono text-[10px] font-semibold",
+                          step.done ? "bg-brand-orange text-white" : "bg-[#F3F4F6] text-text-3"
+                        )}
+                      >
+                        {step.done ? "✓" : step.number}
+                      </span>
+                      <span
+                        className={cn(
+                          "text-center text-[10.5px] font-medium leading-[1.2]",
+                          step.done ? "text-brand-orange700" : "text-muted-foreground"
+                        )}
+                      >
+                        {step.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </div>

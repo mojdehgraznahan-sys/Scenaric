@@ -115,21 +115,20 @@ export async function generateStrategicOptions(projectId: string): Promise<Gener
 
   // AI Analyst tab's "Use Schwartz framework strictly" toggle (project_ai_settings.
   // strict_schwartz_mode, default true) — when on, requires the same real prerequisite data
-  // compute_steps_complete's own terms 6/7/8 check (narrative on all 4 scenarios, ≥12
-  // implications, ≥12 tracked events — 0047_step8_gate_tracked_events.sql) before this product
-  // extension can run at all. When off, only this readiness check is skipped —
+  // the Futures and Monitoring steps check (narrative on all 4 scenarios, ≥12 tracked events —
+  // 0062_step_status_per_step.sql) before this product extension can run at all. Implications
+  // are no longer required: nothing in the app creates them any more. When off, only this readiness check is skipped —
   // compute_steps_complete itself, and every other core-step data rule, is untouched either way.
   const aiSettings = await getProjectAiSettings(projectId, supabase);
   if (aiSettings.strict_schwartz_mode) {
-    const [{ count: narrativeCount }, { count: implicationsCount }, { data: eventLinks }] = await Promise.all([
+    const [{ count: narrativeCount }, { data: eventLinks }] = await Promise.all([
       supabase.from("scenarios").select("id", { count: "exact", head: true }).eq("project_id", projectId).not("narrative", "is", null),
-      supabase.from("implications").select("id", { count: "exact", head: true }).eq("project_id", projectId),
       supabase.from("event_scenario_links").select("event_id").eq("project_id", projectId),
     ]);
     const trackedEventCount = new Set((eventLinks ?? []).map((l) => l.event_id)).size;
-    if ((narrativeCount ?? 0) < 4 || (implicationsCount ?? 0) < 12 || trackedEventCount < 12) {
+    if ((narrativeCount ?? 0) < 4 || trackedEventCount < 12) {
       throw new ValidationError(
-        "Strict Schwartz Mode is on — complete narratives (all 4 scenarios), implications (≥12), and tracked events (≥12) before generating strategic options, or turn off strict mode in Settings → AI Analyst to generate early."
+        "Strict Schwartz Mode is on — finish Futures (narratives for all 4 scenarios) and Monitoring (≥12 tracked events) before generating strategic options, or turn off strict mode in Settings → AI Analyst to generate early."
       );
     }
   }
@@ -152,7 +151,7 @@ export async function generateStrategicOptions(projectId: string): Promise<Gener
   const noEvidence = (gap: string): GenerateStrategicOptionsResult => ({ sufficientEvidence: false, gap, optionIds: [], rejected: [], warnings: [] });
 
   if (!activeAxes) {
-    return noEvidence("This project doesn't have an active scenario matrix yet — build the 4 scenarios (Step 5) before generating strategic options.");
+    return noEvidence("This project doesn't have an active scenario matrix yet — build the 4 scenarios in Futures before generating strategic options.");
   }
 
   const { data: scenarioRows, error: scenariosError } = await supabase
@@ -167,7 +166,7 @@ export async function generateStrategicOptions(projectId: string): Promise<Gener
     return noEvidence(`This project has ${scenarioRows.length} active scenario(s) — strategic options require exactly 4.`);
   }
   if (scenarioRows.some((s) => !s.logic)) {
-    return noEvidence("One or more scenarios doesn't have a scenario logic yet (Step 5) — complete scenario logics before generating strategic options.");
+    return noEvidence("One or more scenarios doesn't have a scenario logic yet — complete them in Futures before generating strategic options.");
   }
   const scenarioIds = scenarioRows.map((s) => s.id);
   const scenarioIdSet = new Set(scenarioIds);
@@ -199,7 +198,7 @@ export async function generateStrategicOptions(projectId: string): Promise<Gener
   }
 
   if (implicationRows.length === 0 && predeterminedSignals.length === 0) {
-    return noEvidence("None of the 4 scenarios have implications yet, and there are no predetermined elements to ground a strategic option in — generate implications (Step 7) first.");
+    return noEvidence("None of the 4 scenarios have implications yet, and there are no predetermined elements to ground a strategic option in — mark predetermined elements on the Matrix first.");
   }
 
   const implicationsByScenario = new Map<string, { id: string; text: string; category: string | null }[]>();

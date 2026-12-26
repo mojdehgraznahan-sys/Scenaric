@@ -3,9 +3,9 @@
 // offers and turn RPC exception codes into readable messages.
 import type { OrgRole } from "@/lib/supabase/types";
 
-// Total methodology steps counted by compute_steps_complete (0005_steps_complete_gate.sql) —
+// Total methodology steps counted by compute_steps_complete (0062_step_status_per_step.sql) —
 // the denominator for the admin console's per-project progress.
-export const TOTAL_PROJECT_STEPS = 9;
+export { TOTAL_STEPS as TOTAL_PROJECT_STEPS } from "@/lib/step-tracker";
 
 export const ORG_ROLES: readonly OrgRole[] = ["owner", "editor", "viewer"] as const;
 

@@ -2561,6 +2561,10 @@ export interface Database {
         Args: { p_project_id: string };
         Returns: number;
       };
+      compute_step_status: {
+        Args: { p_project_id: string };
+        Returns: Record<string, boolean>;
+      };
       set_primary_strategic_option: {
         Args: { p_project_id: string; p_option_id: string; p_is_primary: boolean };
         Returns: Database["public"]["Tables"]["strategic_options"]["Row"];

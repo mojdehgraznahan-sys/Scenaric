@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import type { Navigate } from "@/lib/use-navigate";
 import { avatarFgFor } from "@/lib/user-display";
 import { ROLE_LABELS } from "@/lib/org-roles";
+import { STEP_GROUP_LABELS, stepLabel } from "@/lib/step-tracker";
 
 const { useState, useEffect } = React;
 
@@ -37,33 +38,35 @@ export function SideNav({ navigate, page }: { navigate: Navigate; page: string }
       label: null,
       items: [{ id: "home", label: "Home", icon: <Icons.Layers size={14} /> }],
     },
+    // Step names come from step-tracker.ts so the nav and the Home tracker always match.
     {
-      label: "INPUTS",
+      label: STEP_GROUP_LABELS.inputs,
       items: [
-        { id: "knowledge", label: "Knowledge Base", icon: <Icons.Database size={14} /> },
-        { id: "signals", label: "Signals", icon: <Icons.Radio size={14} /> },
+        { id: "knowledge", label: stepLabel("knowledge"), icon: <Icons.Database size={14} /> },
+        { id: "signals", label: stepLabel("signals"), icon: <Icons.Radio size={14} /> },
       ],
     },
     {
       // Matrix is the diagnostic step between inputs and scenarios.
       label: null,
       bridge: true,
-      items: [{ id: "matrix", label: "Matrix", icon: <Icons.Grid size={14} /> }],
+      items: [{ id: "matrix", label: stepLabel("matrix"), icon: <Icons.Grid size={14} /> }],
     },
     {
       // Futures + Storyline (design/storyline_handoff/) replace Canvas, the old Storyline,
       // Narrative, and Event chains — all four retired now that these two are live.
-      label: "SCENARIOS",
+      // Storyline is a page but not a methodology step.
+      label: STEP_GROUP_LABELS.scenarios,
       items: [
-        { id: "futures", label: "Futures", icon: <Icons.Map size={14} /> },
+        { id: "futures", label: stepLabel("futures"), icon: <Icons.Map size={14} /> },
         { id: "storyline", label: "Storyline", icon: <Icons.Trending size={14} />, shortcut: "2" },
       ],
     },
     {
-      label: "DECISIONS",
+      label: STEP_GROUP_LABELS.decisions,
       items: [
-        { id: "monitoring", label: "Monitoring", icon: <Icons.Activity size={14} /> },
-        { id: "strategy", label: "Strategy", icon: <Icons.Target size={14} /> },
+        { id: "monitoring", label: stepLabel("monitoring"), icon: <Icons.Activity size={14} /> },
+        { id: "strategy", label: stepLabel("strategy"), icon: <Icons.Target size={14} /> },
       ],
     },
   ];

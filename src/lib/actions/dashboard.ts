@@ -1,11 +1,11 @@
 "use server";
 
-// GET /projects/:id/dashboard — replaces page-dashboard.tsx's client-derived stepsComplete/
-// kpis (previously seed.stats demo data) with real, server-computed values. stepsComplete
-// reuses the exact canonical gating function list_projects_with_progress() already wraps
-// (supabase/migrations/0005_steps_complete_gate.sql, most recently redefined by
-// 0023_strategy_gate_and_drop_strategies.sql) — no second gating implementation.
+// GET /projects/:id/dashboard — the Home dashboard's step status and KPIs, all server-computed.
+// Step status comes from compute_step_status() (0062_step_status_per_step.sql), the same
+// conditions compute_steps_complete() / list_projects_with_progress() count — no second
+// gating implementation.
 import { createClient } from "@/lib/supabase/server";
+import { countDone, toStepStatus, type StepStatus } from "@/lib/step-tracker";
 
 export interface DashboardKpi {
   value: number;
@@ -13,6 +13,8 @@ export interface DashboardKpi {
 }
 
 export interface ProjectDashboard {
+  /** Done/not done for each step in step-tracker.ts's STEPS (compute_step_status, 0062). */
+  steps: StepStatus;
   stepsComplete: number;
   kpis: {
     signals: DashboardKpi;
@@ -25,8 +27,8 @@ export interface ProjectDashboard {
 export async function getProjectDashboard(projectId: string): Promise<ProjectDashboard> {
   const supabase = createClient();
 
-  const { data: stepsComplete, error: stepsError } = await supabase.rpc("compute_steps_complete", { p_project_id: projectId });
-  if (stepsError) throw stepsError;
+  const steps = await getProjectStepStatus(projectId);
+  const stepsComplete = countDone(steps);
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -68,6 +70,7 @@ export async function getProjectDashboard(projectId: string): Promise<ProjectDas
   }
 
   return {
+    steps,
     stepsComplete,
     kpis: {
       signals: {
@@ -88,4 +91,12 @@ export async function getProjectDashboard(projectId: string): Promise<ProjectDas
       },
     },
   };
+}
+
+/** Done/not done for each methodology step (compute_step_status, 0062_step_status_per_step.sql). */
+export async function getProjectStepStatus(projectId: string): Promise<StepStatus> {
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc("compute_step_status", { p_project_id: projectId });
+  if (error) throw error;
+  return toStepStatus(data);
 }

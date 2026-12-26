@@ -54,7 +54,7 @@ export const FM_DATA: ScenaricData = {
       focal_question: "What workforce model best positions us for a 3-5 year horizon of hybrid work and AI-augmented roles?",
       horizon: "3–5 years",
       industry: "Technology",
-      stepsComplete: 8,
+      stepsComplete: 7,
       lastEdited: "2026-05-02T16:00:00Z",
       archived: true,
     },

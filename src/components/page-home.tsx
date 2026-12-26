@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
 import { useDecisions } from "@/lib/use-decisions";
 import { getHomeView, setHomeView, type HomeView } from "@/lib/actions/home-view";
+import { getProjectStepStatus } from "@/lib/actions/dashboard";
 import { PageDashboard } from "@/components/page-dashboard";
 import { PageHomeV2 } from "@/components/page-home-v2";
 import { DcBriefing, type ScenarioLite } from "@/components/decision-ui";
@@ -36,28 +37,32 @@ function HomeViewToggle({ view, setView }: { view: HomeView; setView: (v: HomeVi
 export function PageHome() {
   const store = useStore();
   const projectId = store.activeProjectId;
-  const activeProject = (store.projects || []).find((p) => p.id === projectId);
-  const hasStrategy = (activeProject?.stepsComplete ?? 0) >= 8;
 
   // null = still resolving the server-persisted preference; falls back to the computed
-  // default (gated on whether this project has a chosen strategy) only once that choice is
+  // default (CEO view once the project's Strategy step is done) only once that choice is
   // confirmed absent, never before — avoids a flash of the wrong view on first paint.
   const [view, setViewState] = React.useState<HomeView | null>(null);
   React.useEffect(() => {
     let cancelled = false;
+    const defaultView = async (): Promise<HomeView> => {
+      if (!projectId) return "setup";
+      const steps = await getProjectStepStatus(projectId);
+      return steps.strategy ? "ceo" : "setup";
+    };
     getHomeView()
-      .then((saved) => {
-        if (!cancelled) setViewState(saved ?? (hasStrategy ? "ceo" : "setup"));
+      .then(async (saved) => saved ?? (await defaultView()))
+      .then((v) => {
+        if (!cancelled) setViewState(v);
       })
       .catch((err) => {
         console.error("[home] failed to load view preference", err);
-        if (!cancelled) setViewState(hasStrategy ? "ceo" : "setup");
+        if (!cancelled) setViewState("setup");
       });
     return () => {
       cancelled = true;
     };
-    // Deliberately only on mount — hasStrategy becoming true later shouldn't yank a user who
-    // already explicitly chose Setup back into CEO view.
+    // Deliberately only on mount — the Strategy step becoming done later shouldn't yank a user
+    // who already explicitly chose Setup back into CEO view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

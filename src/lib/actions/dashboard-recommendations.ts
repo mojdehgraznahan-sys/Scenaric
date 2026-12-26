@@ -17,48 +17,45 @@ import { createClient } from "@/lib/supabase/server";
 import { runStructured } from "@/lib/ai/client";
 import { PERSONA_STRATEGIC_ADVISOR } from "@/lib/ai/personas";
 import { getProjectDashboard } from "./dashboard";
-import { STEP_LABELS, STEP_ROUTES } from "@/lib/step-tracker";
+import { firstOpenStep, type StepId, type StepStatus } from "@/lib/step-tracker";
 
 export interface NextGate {
-  // 1-9, matches compute_steps_complete()'s own term order (supabase/migrations/
-  // 0023_strategy_gate_and_drop_strategies.sql) — NOT the same indexing as the 9 UI tiles
-  // (STEP_GATE collapses two of these terms onto one tile; see step-tracker.ts's own comment).
-  term: number;
+  /** The first step (step-tracker.ts's STEPS) that isn't done yet. */
+  step: StepId;
   label: string;
   route: string;
   current: number | null;
   required: number | null;
 }
 
-// Queries only the ONE table relevant to the next unmet term, not all 9 — cheap, and mirrors
-// this codebase's existing habit of re-deriving real counts in TS rather than introspecting the
-// SQL function (dashboard.ts already does this for signals/scenarios/indicators/strategic_options).
-export async function getNextGate(projectId: string, stepsComplete: number): Promise<NextGate | null> {
+// Queries only the table behind the first open step, not all of them — cheap, and mirrors
+// this codebase's existing habit of re-deriving real counts in TS. Each count uses the same
+// condition as compute_step_status() (0062_step_status_per_step.sql), so the card and the
+// Ask AI answer never disagree with the Home tracker.
+export async function getNextGate(projectId: string, status: StepStatus): Promise<NextGate | null> {
+  const open = firstOpenStep(status);
+  if (!open) return null; // every step is done
   const supabase = createClient();
-  const term = stepsComplete + 1;
+  const gate = (current: number, required: number): NextGate => ({ step: open.id, label: open.label, route: open.route, current, required });
 
-  switch (term) {
-    case 1: {
-      // Same effective-value check compute_steps_complete() uses (0032_step1_gate_effective_
-      // focal_question.sql) — refined_focal_question if set, else the plain typed-and-saved
-      // focal_question — so this card/Ask AI answer never disagrees with the Home tile.
+  switch (open.id) {
+    case "focal_question": {
+      // The effective focal question: refined_focal_question if set, else the typed one.
       const { data, error } = await supabase.from("projects").select("focal_question, refined_focal_question").eq("id", projectId).single();
       if (error) throw error;
-      const hasFocalQuestion = !!(data.refined_focal_question?.trim() || data.focal_question?.trim());
-      return { term, label: STEP_LABELS[0], route: STEP_ROUTES[0], current: hasFocalQuestion ? 1 : 0, required: 1 };
+      return gate(data.refined_focal_question?.trim() || data.focal_question?.trim() ? 1 : 0, 1);
     }
-    case 2: {
+    case "knowledge": {
       const { count, error } = await supabase.from("insights").select("id", { count: "exact", head: true }).eq("project_id", projectId);
       if (error) throw error;
-      return { term, label: STEP_LABELS[1], route: STEP_ROUTES[1], current: count ?? 0, required: 1 };
+      return gate(count ?? 0, 1);
     }
-    case 3: {
+    case "signals": {
       const { count, error } = await supabase.from("signals").select("id", { count: "exact", head: true }).eq("project_id", projectId);
       if (error) throw error;
-      return { term, label: STEP_LABELS[2], route: STEP_ROUTES[2], current: count ?? 0, required: 4 };
+      return gate(count ?? 0, 4);
     }
-    case 4: {
-      // Same condition compute_steps_complete() itself uses, verbatim.
+    case "matrix": {
       const { data, error } = await supabase
         .from("axes")
         .select("id")
@@ -67,38 +64,29 @@ export async function getNextGate(projectId: string, stepsComplete: number): Pro
         .limit(1)
         .maybeSingle();
       if (error) throw error;
-      return { term, label: STEP_LABELS[3], route: STEP_ROUTES[3], current: data ? 1 : 0, required: 1 };
+      return gate(data ? 1 : 0, 1);
     }
-    case 5: {
-      const { count, error } = await supabase.from("scenarios").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("plausible", true);
-      if (error) throw error;
-      return { term, label: STEP_LABELS[4], route: STEP_ROUTES[4], current: count ?? 0, required: 4 };
+    case "futures": {
+      // Two conditions: 4 plausible scenarios, then a narrative on all 4. Report whichever is short.
+      const [plausible, narratives] = await Promise.all([
+        supabase.from("scenarios").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("plausible", true),
+        supabase.from("scenarios").select("id", { count: "exact", head: true }).eq("project_id", projectId).not("narrative", "is", null),
+      ]);
+      if (plausible.error) throw plausible.error;
+      if (narratives.error) throw narratives.error;
+      return (plausible.count ?? 0) < 4 ? gate(plausible.count ?? 0, 4) : gate(narratives.count ?? 0, 4);
     }
-    case 6: {
-      const { count, error } = await supabase.from("scenarios").select("id", { count: "exact", head: true }).eq("project_id", projectId).not("narrative", "is", null);
-      if (error) throw error;
-      return { term, label: STEP_LABELS[5], route: STEP_ROUTES[5], current: count ?? 0, required: 4 };
-    }
-    case 7: {
-      const { count, error } = await supabase.from("implications").select("id", { count: "exact", head: true }).eq("project_id", projectId);
-      if (error) throw error;
-      return { term, label: STEP_LABELS[6], route: STEP_ROUTES[6], current: count ?? 0, required: 12 };
-    }
-    case 8: {
-      // Same condition compute_steps_complete() itself uses (0047_step8_gate_tracked_events.sql),
-      // verbatim: distinct events with at least one event_scenario_links row for the project.
+    case "monitoring": {
+      // Distinct events with at least one event_scenario_links row for the project.
       const { data, error } = await supabase.from("event_scenario_links").select("event_id").eq("project_id", projectId);
       if (error) throw error;
-      const current = new Set(data.map((l) => l.event_id)).size;
-      return { term, label: STEP_LABELS[7], route: STEP_ROUTES[7], current, required: 12 };
+      return gate(new Set(data.map((l) => l.event_id)).size, 12);
     }
-    case 9: {
+    case "strategy": {
       const { count, error } = await supabase.from("strategic_options").select("id", { count: "exact", head: true }).eq("project_id", projectId);
       if (error) throw error;
-      return { term, label: STEP_LABELS[8], route: STEP_ROUTES[8], current: count ?? 0, required: 3 };
+      return gate(count ?? 0, 3);
     }
-    default:
-      return null; // all 9 terms already satisfied
   }
 }
 
@@ -197,7 +185,7 @@ export async function getDashboardRecommendations(projectId: string): Promise<{ 
   const focalQuestion = project.refined_focal_question ?? project.focal_question;
 
   const [nextGate, monitor] = await Promise.all([
-    getNextGate(projectId, dashboard.stepsComplete),
+    getNextGate(projectId, dashboard.steps),
     getMonitorCandidate(projectId, dashboard.kpis.trackedEvents.value),
   ]);
 

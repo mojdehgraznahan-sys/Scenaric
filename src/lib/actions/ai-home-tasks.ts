@@ -12,7 +12,7 @@ import { runStructured } from "@/lib/ai/client";
 import { z } from "zod";
 import { getProjectDashboard } from "./dashboard";
 import { getNextGate, getMonitorCandidate } from "./dashboard-recommendations";
-import { STEP_LABELS, STEP_GATE } from "@/lib/step-tracker";
+import { STEPS } from "@/lib/step-tracker";
 import { fetchTrackedEvents } from "@/lib/decision-tracking";
 import { LIKELIHOOD_LEVELS } from "@/lib/decision-model";
 import type { Database } from "@/lib/supabase/types";
@@ -62,7 +62,7 @@ export async function whatShouldIDoNext(projectId: string): Promise<NextStepsRes
 
   const dashboard = await getProjectDashboard(projectId);
   const [nextGate, monitor] = await Promise.all([
-    getNextGate(projectId, dashboard.stepsComplete),
+    getNextGate(projectId, dashboard.steps),
     getMonitorCandidate(projectId, dashboard.kpis.trackedEvents.value),
   ]);
 
@@ -269,7 +269,7 @@ Input: { tiles: [{ label: string, done: boolean }],
            is already satisfied */ }
 
 Rules:
-- Mention how many of the 9 tiles are done vs. not.
+- Mention how many of the tiles are done vs. not.
 - Explain WHY the next gate hasn't unlocked yet, citing next_gate's real current/required
   numbers when both are given.
 - If next_gate is null, say the whole methodology is complete.
@@ -290,12 +290,9 @@ export interface ExplainProgressResult {
 // POST .../projects/:id/home/ask-ai { task: "explain_progress" }
 export async function explainProgress(projectId: string): Promise<ExplainProgressResult> {
   const dashboard = await getProjectDashboard(projectId);
-  // Same clamp page-dashboard.tsx's own tile tracker uses — a fully-complete project can
-  // return stepsComplete:9 from the RPC, but the tile array only has 8 distinct gate values.
-  const stepsComplete = Math.max(0, Math.min(8, dashboard.stepsComplete));
-
-  const tiles: ExplainProgressTile[] = STEP_LABELS.map((label, i) => ({ label, done: stepsComplete >= STEP_GATE[i] }));
-  const nextGate = await getNextGate(projectId, dashboard.stepsComplete);
+  // The same steps, in the same order, that the Home tracker shows.
+  const tiles: ExplainProgressTile[] = STEPS.map((s) => ({ label: s.label, done: dashboard.steps[s.id] }));
+  const nextGate = await getNextGate(projectId, dashboard.steps);
 
   const output = await runStructured({
     step: "home_ask_ai.explain_progress",

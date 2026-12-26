@@ -5,6 +5,7 @@
 import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/lib/store";
+import { stepLabel } from "@/lib/step-tracker";
 
 // Breadcrumb labels for the TopBar's left segment (short trail, not the page's own
 // large title). Each page still renders its own big heading below the TopBar.
@@ -12,13 +13,14 @@ const TITLES: Record<string, string> = {
   projects: "All Projects",
   home: "Home",
   dashboard: "Home",
-  knowledge: "Knowledge Base",
-  signals: "Signals Library",
-  matrix: "Matrix",
-  futures: "Futures",
+  // Same names as the left nav and the Home tracker (step-tracker.ts).
+  knowledge: stepLabel("knowledge"),
+  signals: stepLabel("signals"),
+  matrix: stepLabel("matrix"),
+  futures: stepLabel("futures"),
   storyline: "Storyline",
-  strategy: "Strategy",
-  monitoring: "Monitoring",
+  strategy: stepLabel("strategy"),
+  monitoring: stepLabel("monitoring"),
   settings: "Settings",
   admin: "Admin · All workspaces",
 };
