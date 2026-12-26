@@ -19,6 +19,7 @@ import { getFuturesProgress } from "@/lib/scenarios/futures-progress";
 import { riskFromRobustCount } from "@/lib/strategy-risk";
 import { getOnboardingAnswers } from "./projects";
 import { decisionFraming } from "@/lib/onboarding/prompt-context";
+import { loadPredeterminedElements } from "@/lib/predetermined";
 
 const StrategyScoreSchema = z.object({
   scenario_id: z.string(),
@@ -178,28 +179,10 @@ export async function generateStrategicOptions(projectId: string): Promise<Gener
     .in("scenario_id", scenarioIds);
   if (implicationsError) throw implicationsError;
 
-  const { data: predeterminedDots, error: dotsError } = await supabase
-    .from("matrix_dots")
-    .select("signal_id")
-    .eq("project_id", projectId)
-    .eq("bucket", "predetermined");
-  if (dotsError) throw dotsError;
-
-  let predeterminedSignals: { id: string; title: string; body: string }[] = [];
-  if (predeterminedDots.length > 0) {
-    const { data: signalRows, error: signalsError } = await supabase
-      .from("signals")
-      .select("id, title, body")
-      .in(
-        "id",
-        predeterminedDots.map((d) => d.signal_id)
-      );
-    if (signalsError) throw signalsError;
-    predeterminedSignals = signalRows;
-  }
+  const predeterminedSignals = await loadPredeterminedElements(supabase, projectId);
 
   if (implicationRows.length === 0 && predeterminedSignals.length === 0) {
-    return noEvidence("None of the 4 scenarios have implications yet, and there are no predetermined elements to ground a strategic option in — mark predetermined elements on the Matrix first.");
+    return noEvidence("None of your four futures have implications yet, and no forces are in \"Plan around it\" on the Matrix, so there's nothing to ground an option in. Add either first.");
   }
 
   const implicationsByScenario = new Map<string, { id: string; text: string; category: string | null }[]>();

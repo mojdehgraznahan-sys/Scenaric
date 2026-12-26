@@ -695,6 +695,8 @@ export interface Database {
           // question (a star-rating or legacy-v2 placement); [] = answered, changes none.
           choice_ids: string[] | null;
           bet: number | null;
+          // Matrix v4 (0068): 'drag' = placed by dragging (free x/y); null = a v2/v3 row.
+          placed_by: "drag" | null;
           assessed_event_ids: string[] | null;
           assessed_by: string | null;
           assessed_at: string | null;
@@ -710,6 +712,7 @@ export interface Database {
           confirmed?: boolean;
           choice_ids?: string[] | null;
           bet?: number | null;
+          placed_by?: "drag" | null;
           assessed_event_ids?: string[] | null;
           assessed_by?: string | null;
           assessed_at?: string | null;
@@ -725,6 +728,7 @@ export interface Database {
           confirmed?: boolean;
           choice_ids?: string[] | null;
           bet?: number | null;
+          placed_by?: "drag" | null;
           assessed_event_ids?: string[] | null;
           assessed_by?: string | null;
           assessed_at?: string | null;
@@ -2655,6 +2659,12 @@ export interface Database {
       // from the two v3 answers server-side. place_force above stays callable for v2 rows.
       place_force_v3: {
         Args: { p_project: string; p_signal: string; p_choice_ids: string[]; p_bet: number; p_event_ids: string[] };
+        Returns: Database["public"]["Tables"]["matrix_placements"]["Row"];
+      };
+      // Matrix v4 (0068_matrix_v4_drag.sql) — free x/y; the server derives impact_answer and
+      // normalises plausible (right of centre → 'both').
+      place_force_drag: {
+        Args: { p_project: string; p_signal: string; p_x: number; p_y: number; p_plausible: "a" | "b" | "both" | null };
         Returns: Database["public"]["Tables"]["matrix_placements"]["Row"];
       };
       set_axes: {

@@ -50,6 +50,8 @@ import { draftEventsForForce } from "@/lib/actions/ai-draft-events";
 import { AddEventModal, type AddEventModalPreset, type AddEventInput } from "@/components/signals/add-event-modal";
 import { AddForceModal } from "@/components/signals/add-force-modal";
 import { EventDrawer } from "@/components/signals/event-drawer";
+import { isForceCheckStale, type ForceCheck } from "@/lib/force-shape";
+import { arePolesWeak } from "@/lib/poles";
 
 const CATEGORIES: Array<"All" | SteepCategory> = ["All", "Social", "Technology", "Economic", "Ecological", "Political"];
 
@@ -97,9 +99,51 @@ export function PageSignals() {
     return () => clearTimeout(t);
   }, [toast]);
 
+  const [checkTick, setCheckTick] = React.useState(0);
   const openEvent = events.find((e) => e.id === openEventId) ?? null;
   const inbox = React.useMemo(() => events.filter((e) => e.links.length === 0), [events]);
   const forces = filter === "All" ? signals : signals.filter((s) => s.category === filter);
+
+  // "Is this really a force?" (moved from the Matrix, 2026-12-26). Only a verdict formed against a
+  // force's current wording is shown; editing the force re-opens the question.
+  const currentChecks = React.useMemo(() => {
+    const out: Record<string, ForceCheck> = {};
+    for (const sg of signals) {
+      const c = store.forceChecks[sg.id];
+      if (c && !isForceCheckStale(c, sg.title, sg.poleA ?? "", sg.poleB ?? "")) out[sg.id] = c;
+    }
+    return out;
+  }, [store.forceChecks, signals]);
+
+  // Form missing verdicts quietly, one force at a time. Rules first, then one low-effort AI call,
+  // cached per wording (force-qualify-core.ts), so each force costs at most one call per real
+  // edit. Forces with weak ends are skipped: the card's "name both ends" box owns that case.
+  // `tried` remembers the wording each force was last tried with, so a failure isn't retried on
+  // every render, only after an edit.
+  const triedChecks = React.useRef<Map<string, string>>(new Map());
+  const checkingRef = React.useRef(false);
+  React.useEffect(() => {
+    const projectId = store.activeProjectId;
+    if (!projectId || checkingRef.current) return;
+    const next = signals.find((sg) => {
+      if (currentChecks[sg.id] || arePolesWeak(sg.title, [sg.poleA, sg.poleB])) return false;
+      return triedChecks.current.get(sg.id) !== [sg.title, sg.poleA, sg.poleB].join("\u241f");
+    });
+    if (!next) return;
+    triedChecks.current.set(next.id, [next.title, next.poleA, next.poleB].join("\u241f"));
+    checkingRef.current = true;
+    store
+      .qualifyForce(projectId, next.id)
+      .catch((err) => console.error("[signals] force check failed", err))
+      .finally(() => {
+        checkingRef.current = false;
+        // Nudge the effect to pick the next one (state changes from qualifyForce usually do;
+        // a null verdict changes nothing, so re-run explicitly).
+        setCheckTick((t) => t + 1);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store.activeProjectId, signals, currentChecks, checkTick]);
+
   const inboxFiltered = filter === "All" ? inbox : inbox.filter((e) => eventCategory(e, signals) === filter);
 
   /* ─────────────────────────── Knowledge Base "+ Add to Signals →" ─────────────────────────── */
@@ -677,6 +721,16 @@ export function PageSignals() {
               }}
               onSuggestEvents={() => onSuggestEvents(s)}
               suggestingEvents={suggestingEventsFor === s.id}
+              forceCheck={currentChecks[s.id] && currentChecks[s.id].verdict !== "force" && !currentChecks[s.id].dismissed ? currentChecks[s.id] : undefined}
+              onUseReframe={async () => {
+                const c = currentChecks[s.id];
+                if (!c?.proposed || !store.activeProjectId) return;
+                await store.updateSignal({ id: s.id, title: c.proposed.title, poleA: c.proposed.poleA, poleB: c.proposed.poleB });
+                await store.qualifyForce(store.activeProjectId, s.id);
+              }}
+              onKeepForce={async () => {
+                if (store.activeProjectId) await store.dismissForceCheck(store.activeProjectId, s.id);
+              }}
             />
           ))}
         </div>

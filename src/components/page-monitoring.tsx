@@ -20,6 +20,7 @@ import { DcSpark, DcTrend, DcScenarioDots, DcActionCard, DcBriefing, PHASE_LABEL
 import { slPole } from "@/components/signals/pole";
 import type { ActionCardRow } from "@/components/decision-ui";
 import { TrackEventsPanel } from "@/components/monitoring/track-events-panel";
+import { AssumptionsCard } from "@/components/monitoring/assumptions-card";
 import { untrackEvent } from "@/lib/actions/event-monitoring";
 
 type Filter = "All" | "Changed" | "Helps target" | "Works against";
@@ -112,6 +113,9 @@ export function PageMonitoring() {
           <div className="mt-4 rounded-[10px] border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
             Monitoring starts once you track events: link each one to the futures it would signal, below.
           </div>
+        </div>
+        <div className="mt-4">
+          <AssumptionsCard />
         </div>
         <div className="mt-4">
           <TrackEventsPanel projectId={projectId} events={store.events} trackedIds={trackedIds} scenarios={scenariosLite} readOnly={readOnly} onTracked={refresh} />
@@ -477,6 +481,8 @@ export function PageMonitoring() {
             </div>
           </div>
         </div>
+
+        <AssumptionsCard />
 
         <TrackEventsPanel projectId={projectId} events={store.events} trackedIds={trackedIds} scenarios={scenariosLite} readOnly={readOnly} onTracked={refresh} />
       </div>

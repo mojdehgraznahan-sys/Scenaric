@@ -39,24 +39,21 @@ import {
 } from "./actions/events";
 import { listIndicatorsForProject } from "./actions/indicators";
 import { getMatrixData, updateMatrixDotPosition as updateMatrixDotPositionAction, type MatrixDotData } from "./actions/matrix";
-import { classifyMatrixBuckets, reclassifySignal } from "./actions/ai-matrix";
+import { reclassifySignal } from "./actions/ai-matrix";
 import {
   getMatrixV2Data,
-  placeForce,
-  placeForceV3,
+  placeForceDrag,
   setScenarioAxes,
   setAxisHeadline as setAxisHeadlineAction,
   type MatrixPlacementRow,
-  type ImpactAnswer,
   type Plausible,
 } from "./actions/matrix-v2";
 import { listStrategicChoices, setStrategicChoices as setStrategicChoicesAction, type StrategicChoice } from "./actions/choices";
 import { dismissForceCheck as dismissForceCheckAction } from "./actions/force-checks";
 import { qualifyForce as qualifyForceAction } from "./actions/ai-force-qualify";
-import { draftRankingQuestions as draftRankingQuestionsAction } from "./actions/ai-ranking-questions";
-import type { RankingQuestions } from "./ranking-questions";
 import type { ForceCheck } from "./force-shape";
 import type { MxQuadrant } from "./matrix-v3-mapping";
+import { dragPlacement } from "./matrix-v4-mapping";
 import { buildScenarios as buildScenariosAction, type AxisInput } from "./actions/ai-scenarios";
 import { getScenarios, setScenarioArchived, type ScenarioWithAxes } from "./actions/scenarios";
 import type {
@@ -344,16 +341,11 @@ export interface Store {
   forceChecks: Record<string, ForceCheck>;
   /** Runs (or refreshes) the verdict for one force. Cheap on a cache hit — see qualifyForce. */
   qualifyForce: (projectId: string, signalId: string) => Promise<void>;
-  /** Matrix Phase 4 — per-force ranking-question wording (0059), keyed by signal id. Possibly
-   *  stale: check isRankingQuestionsStale against the force's current wording before use. */
-  rankingQuestions: Record<string, RankingQuestions>;
-  /** Drafts (or returns the cached) questions for one force. Null result = keep generic wording. */
-  draftRankingQuestions: (projectId: string, signalId: string) => Promise<void>;
   dismissForceCheck: (projectId: string, signalId: string) => Promise<void>;
-  setMatrixPlacement: (projectId: string, signalId: string, impactAns: ImpactAnswer, plausible: Plausible, assessedEventIds: string[]) => Promise<void>;
-  // Matrix v3's placement call: answers in, server-derived row out. setMatrixPlacement above
-  // stays for the v2 question set, which other callers may still use.
-  setMatrixPlacementV3: (projectId: string, signalId: string, choiceIds: string[], bet: number, assessedEventIds: string[]) => Promise<void>;
+  // Matrix v4: a drag. Optimistic — the circle moves at once, then takes the server's row; a
+  // failed save puts it back where it was and rethrows so the caller can say so. plausible is
+  // the settled end for a force on the left ("I can call it"), null for "not sure yet".
+  setMatrixPlacementDrag: (projectId: string, signalId: string, x: number, y: number, plausible: Plausible | null) => Promise<void>;
   // Optimistic: the submitted list is shown immediately, then reconciled against the rows the
   // server actually wrote (which carry the real ids for anything just added). Rolls back on
   // error so a failed save can't leave a phantom choice ticked on a force.
@@ -423,6 +415,8 @@ export interface Store {
   scenariosLoading: boolean;
   setScenarios: (v: Scenario[]) => void;
   refreshScenarios: (projectId: string) => Promise<void>;
+  /** Refetch the current Matrix (placements, active axes, headlines, choices, force checks). */
+  reloadMatrix: (projectId: string) => Promise<void>;
   archiveScenario: (scenarioId: string, archived: boolean) => Promise<void>;
   buildScenarios: (input: {
     projectId: string;
@@ -701,13 +695,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [pendingScoringIds, setPendingScoringIds] = useState<string[]>([]);
 
   const refreshMatrixData = useCallback(async (projectId: string) => {
-    // getMatrixData first — it auto-positions any newly-scored signal, which classification
-    // depends on (classifyMatrixBuckets only ever UPDATEs an existing matrix_dots row, never
-    // inserts one). Classify is best-effort: a failed classification leaves that signal's
-    // bucket null (an honest, valid "not yet classified" state) rather than blocking the
-    // whole page load — matches classifyMatrixBuckets' own per-signal failure tolerance.
-    await getMatrixData(projectId);
-    await classifyMatrixBuckets(projectId).catch((err) => console.error("[store] bucket classification failed", err));
+    // The retired star-rating classification (classifyMatrixBuckets: one AI call per unrated
+    // force, run on every load and after every force edit) is no longer called: nothing reads
+    // matrix_dots.bucket since Matrix v4 (2026-12-26), and awaiting it after a build is what
+    // left "Change axes" stuck on "building" for minutes. This is now a plain read.
     const result = await getMatrixData(projectId);
     if (activeProjectIdRef.current !== projectId) return; // project switched while this was in flight — don't clobber the new one's state
     setMatrixDots(result.dots.map(toMatrixDot));
@@ -736,7 +727,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [axisHeadlines, setAxisHeadlinesState] = useState<Record<string, string>>({});
   const [strategicChoices, setStrategicChoicesState] = useState<StrategicChoice[]>([]);
   const [forceChecks, setForceChecksState] = useState<Record<string, ForceCheck>>({});
-  const [rankingQuestions, setRankingQuestionsState] = useState<Record<string, RankingQuestions>>({});
 
   useEffect(() => {
     if (!activeProjectId) {
@@ -745,7 +735,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setAxisHeadlinesState({});
       setStrategicChoicesState([]);
       setForceChecksState({});
-      setRankingQuestionsState({});
       setMatrixPlacementsLoading(false);
       return;
     }
@@ -759,7 +748,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setAxisHeadlinesState(result.headlines);
         setStrategicChoicesState(result.choices);
         setForceChecksState(Object.fromEntries(result.forceChecks.map((c) => [c.signalId, c])));
-        setRankingQuestionsState(result.rankingQuestions);
       })
       .catch((err) => console.error("[store] failed to load matrix v2 data", err))
       .finally(() => {
@@ -770,16 +758,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, [activeProjectId]);
 
-  // Updates local state from place_force's own return value rather than refetching the whole
-  // project's placements — the RPC already returns the single row that changed.
-  const setMatrixPlacement = useCallback(async (projectId: string, signalId: string, impactAns: ImpactAnswer, plausible: Plausible, assessedEventIds: string[]) => {
-    const row = await placeForce(projectId, signalId, impactAns, plausible, assessedEventIds);
-    setMatrixPlacements((prev) => (prev.some((p) => p.signalId === signalId) ? prev.map((p) => (p.signalId === signalId ? row : p)) : [...prev, row]));
-  }, []);
+  // Latest drag per force: a slow reply to an earlier drag must not snap the circle back over a
+  // newer one.
+  const dragSeq = React.useRef<Record<string, number>>({});
+  const setMatrixPlacementDrag = useCallback(async (projectId: string, signalId: string, x: number, y: number, plausible: Plausible | null) => {
+    const seq = (dragSeq.current[signalId] ?? 0) + 1;
+    dragSeq.current[signalId] = seq;
+    const upsert = (row: MatrixPlacementRow) => (prev: MatrixPlacementRow[]) =>
+      prev.some((p) => p.signalId === signalId) ? prev.map((p) => (p.signalId === signalId ? row : p)) : [...prev, row];
 
-  const setMatrixPlacementV3 = useCallback(async (projectId: string, signalId: string, choiceIds: string[], bet: number, assessedEventIds: string[]) => {
-    const row = await placeForceV3(projectId, signalId, choiceIds, bet, assessedEventIds);
-    setMatrixPlacements((prev) => (prev.some((p) => p.signalId === signalId) ? prev.map((p) => (p.signalId === signalId ? row : p)) : [...prev, row]));
+    let before: MatrixPlacementRow | undefined;
+    setMatrixPlacements((prev) => {
+      before = prev.find((p) => p.signalId === signalId);
+      const next = dragPlacement(x, y, plausible);
+      return upsert({ signalId, choiceIds: before?.choiceIds ?? null, ...next, confirmed: true, bet: null, placedBy: "drag" })(prev);
+    });
+    try {
+      const row = await placeForceDrag(projectId, signalId, x, y, plausible);
+      if (dragSeq.current[signalId] === seq) setMatrixPlacements(upsert(row));
+    } catch (err) {
+      if (dragSeq.current[signalId] === seq) {
+        setMatrixPlacements((prev) => (before ? upsert(before)(prev) : prev.filter((p) => p.signalId !== signalId)));
+      }
+      throw err;
+    }
   }, []);
 
   const setStrategicChoices = useCallback(async (projectId: string, choices: { id?: string; title: string; detail?: string | null }[]) => {
@@ -806,24 +808,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // Updates the one force's entry from the action's own return value rather than refetching the
   // project — the same "the call already returned the row that changed" shape as
-  // setMatrixPlacement above. A null return means no verdict was formed (the force's poles
+  // setMatrixPlacementDrag. A null return means no verdict was formed (the force's poles
   // aren't named yet, so the inline pole editor owns that case): drop any stale entry.
   const qualifyForce = useCallback(async (projectId: string, signalId: string) => {
     const check = await qualifyForceAction(projectId, signalId);
     setForceChecksState((prev) => {
       if (check) return { ...prev, [signalId]: check };
-      if (!(signalId in prev)) return prev;
-      const next = { ...prev };
-      delete next[signalId];
-      return next;
-    });
-  }, []);
-
-  const draftRankingQuestions = useCallback(async (projectId: string, signalId: string) => {
-    const questions = await draftRankingQuestionsAction(projectId, signalId);
-    if (activeProjectIdRef.current !== projectId) return;
-    setRankingQuestionsState((prev) => {
-      if (questions) return { ...prev, [signalId]: questions };
       if (!(signalId in prev)) return prev;
       const next = { ...prev };
       delete next[signalId];
@@ -975,6 +965,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("fm:events-updated", onUpdated);
   }, [activeProjectId, refreshEvents]);
 
+  // The current Matrix's data in one call — used by the realtime listener below and directly after
+  // a futures build (new axes), so the page doesn't depend on realtime being connected.
+  const reloadMatrixV2 = useCallback(async (projectId: string) => {
+    const result = await getMatrixV2Data(projectId);
+    if (activeProjectIdRef.current !== projectId) return;
+    setMatrixPlacements(result.placements);
+    setScenarioAxisIdsState(result.axisIds);
+    setAxisHeadlinesState(result.headlines);
+    setStrategicChoicesState(result.choices);
+    setForceChecksState(Object.fromEntries(result.forceChecks.map((c) => [c.signalId, c])));
+  }, []);
+
   // Matrix v2 realtime (design/handoff/2026-10-01/CLAUDE_CODE_MATRIX_V2_PROMPTS.md, Prompt 5) —
   // the FIRST use of Supabase Realtime anywhere in this codebase. Every other "live update" here
   // (fm:events-updated above, fm:signals-updated, fm:persist) is a same-tab window.dispatchEvent
@@ -991,17 +993,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const projectId = activeProjectId;
     const filter = `project_id=eq.${projectId}`;
 
-    const refreshMatrixV2 = () =>
-      getMatrixV2Data(projectId)
-        .then((result) => {
-          setMatrixPlacements(result.placements);
-          setScenarioAxisIdsState(result.axisIds);
-          setAxisHeadlinesState(result.headlines);
-          setStrategicChoicesState(result.choices);
-          setForceChecksState(Object.fromEntries(result.forceChecks.map((c) => [c.signalId, c])));
-          setRankingQuestionsState(result.rankingQuestions);
-        })
-        .catch((err) => console.error("[store] realtime refresh (matrix v2) failed", err));
+    const refreshMatrixV2 = () => reloadMatrixV2(projectId).catch((err) => console.error("[store] realtime refresh (matrix v2) failed", err));
 
     const channel = supabase
       .channel(`matrix-v2:${projectId}`)
@@ -1021,7 +1013,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [activeProjectId, supabase, refreshEvents]);
+  }, [activeProjectId, supabase, refreshEvents, reloadMatrixV2]);
 
   const createEvent = useCallback(
     async (input: {
@@ -1207,9 +1199,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }) => {
       await buildScenariosAction(input);
       setCriticalUncertainties([input.axisA.signalId, input.axisB.signalId]);
-      await Promise.all([refreshMatrixData(input.projectId), refreshScenarios(input.projectId)]);
+      // Only what a build changes: the futures, and the active axes. (Used to also await the
+      // retired matrix_dots refresh, which could take minutes — see refreshMatrixData.)
+      await Promise.all([refreshScenarios(input.projectId), reloadMatrixV2(input.projectId).catch((err) => console.error("[store] matrix reload after build failed", err))]);
     },
-    [setCriticalUncertainties, refreshMatrixData, refreshScenarios]
+    [setCriticalUncertainties, refreshScenarios, reloadMatrixV2]
   );
 
   const store: Store = {
@@ -1268,11 +1262,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     strategicChoices,
     forceChecks,
     qualifyForce,
-    rankingQuestions,
-    draftRankingQuestions,
     dismissForceCheck,
-    setMatrixPlacement,
-    setMatrixPlacementV3,
+    setMatrixPlacementDrag,
     setStrategicChoices,
     refreshStrategicChoices,
     setMatrixAxes,
@@ -1293,6 +1284,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     scenariosLoading,
     setScenarios,
     refreshScenarios,
+    reloadMatrix: reloadMatrixV2,
     archiveScenario,
     buildScenarios,
     strategies,

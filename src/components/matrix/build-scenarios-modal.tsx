@@ -6,6 +6,7 @@
 // build-scenarios-modal.jsx; bespoke overlay + dynamic quadrant colors stay inline.
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { Icons } from "@/lib/icons";
 import { useStore } from "@/lib/store";
 import type { Navigate } from "@/lib/use-navigate";
 import type { Quadrant, SteepCategory } from "@/lib/types";
@@ -16,26 +17,6 @@ import { mxQuadrantOf } from "@/lib/matrix-v3-mapping";
 const QUAD_COLOR: Record<Quadrant, string> = { TL: "#3B82F6", TR: "#10B981", BL: "#EF4444", BR: "#F97316" };
 const QUAD_TINT: Record<Quadrant, string> = { TL: "#EFF6FF", TR: "#FFF7ED", BL: "#FEF2F2", BR: "rgba(245,243,255,0.6)" };
 const ORDER: Quadrant[] = ["TL", "TR", "BL", "BR"];
-
-const NAME_POOL = [
-  "Open Horizons", "Sovereign Silos", "Tidal Shift", "Monsoon Markets",
-  "Archipelago", "Crosscurrents", "Safe Harbor", "Riptide",
-  "Trade Winds", "Storm Front", "Calm Waters", "High Tide",
-];
-
-function pickNames(seedStr: string, n: number) {
-  let h = seedStr.split("").reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) | 0, 0);
-  const rand = () => {
-    h = (h * 1103515245 + 12345) & 0x7fffffff;
-    return h / 0x7fffffff;
-  };
-  const pool = [...NAME_POOL];
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  return pool.slice(0, n);
-}
 
 const CAT_COLOR: Record<SteepCategory, string> = {
   Social: "#8B5CF6",
@@ -67,8 +48,10 @@ export function BuildScenariosModal({
   const [step, setStep] = React.useState(1);
   const [axes, setAxes] = React.useState<string[]>(currentAxes);
   const [changingFor, setChangingFor] = React.useState<number | null>(null);
+  // Only names the user types are sent; blank ones are named by the AI from each future's own
+  // content (ai-scenarios.ts). This used to pre-fill a random pick from a stock name pool,
+  // which then overrode the AI's names.
   const [names, setNames] = React.useState<string[]>([]);
-  const [regen, setRegen] = React.useState(0);
   const [openCanvas, setOpenCanvas] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [building, setBuilding] = React.useState(false);
@@ -87,19 +70,13 @@ export function BuildScenariosModal({
   const a = axisMeta(sigById(axes[0]));
   const b = axisMeta(sigById(axes[1]));
 
-  const suggested = React.useMemo(() => pickNames((axes[0] || "") + "|" + (axes[1] || "") + "|" + regen, 4), [axes, regen]);
-
-  React.useEffect(() => {
-    setNames(suggested);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [suggested.join()]);
 
   React.useEffect(() => {
     if (open) {
       setStep(1);
       setAxes(currentAxes);
       setChangingFor(null);
-      setRegen(0);
+      setNames([]);
       setOpenCanvas(true);
       setError(null);
     }
@@ -116,8 +93,8 @@ export function BuildScenariosModal({
     if (!canBuild || !store.activeProjectId) {
       setError(
         !axesValid
-          ? "Pick two different axes first."
-          : "These axes aren't independent yet — pick a different pair or resolve the correlation."
+          ? "Pick two different forces first."
+          : "These two don't move independently, so they can't make four different futures. Pick a different pair."
       );
       return;
     }
@@ -141,11 +118,11 @@ export function BuildScenariosModal({
       } catch {}
       onClose();
       const w = window as FmWindow;
-      if (w.FM_toast) w.FM_toast({ message: "4 scenarios created", actionText: "Open Canvas", action: "open-canvas", duration: 4000 });
+      if (w.FM_toast) w.FM_toast({ message: "Your four futures are ready", actionText: "Open Futures", action: "open-canvas", duration: 4000 });
       if (openCanvas && navigate) navigate("/futures");
     } catch (err) {
       console.error("[matrix] buildScenarios failed", err);
-      setError("Couldn't build scenarios. Try again or pick different axes.");
+      setError("Couldn't build your futures. Try again, or pick a different pair.");
     } finally {
       setBuilding(false);
     }
@@ -176,7 +153,7 @@ export function BuildScenariosModal({
   if (!open) return null;
 
   const STEPS = [
-    { n: 1, label: "Confirm axes" },
+    { n: 1, label: "Confirm the two" },
     { n: 2, label: "Preview & name" },
     { n: 3, label: "Confirm" },
   ];
@@ -186,7 +163,7 @@ export function BuildScenariosModal({
     const m = axisMeta(sig);
     return (
       <div className="relative flex-1">
-        <div className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground">Axis {slot + 1}</div>
+        <div className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground">{slot === 0 ? "First force" : "Second force"}</div>
         <div className="flex items-center gap-2 rounded-[9px] border border-border px-3 py-2.5">
           <span className="h-[9px] w-[9px] flex-shrink-0 rounded-full" style={{ background: (sig && CAT_COLOR[sig.category]) || "#9CA3AF" }} />
           <div className="min-w-0 flex-1">
@@ -229,7 +206,7 @@ export function BuildScenariosModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Build your scenarios"
+      aria-label="Build your four futures"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -251,8 +228,8 @@ export function BuildScenariosModal({
         </button>
 
         <div className="pr-8">
-          <h2 className="text-xl font-semibold tracking-[-0.01em] text-brand-dark">Build your scenarios</h2>
-          <div className="mt-1 text-[13.5px] text-muted-foreground">Confirm your two axes and we&apos;ll generate four scenarios.</div>
+          <h2 className="text-xl font-semibold tracking-[-0.01em] text-brand-dark">Build your four futures</h2>
+          <div className="mt-1 text-[13.5px] text-muted-foreground">Confirm the two forces that shape your futures, and the AI will build four futures from them.</div>
         </div>
 
         {/* Stepper */}
@@ -284,7 +261,7 @@ export function BuildScenariosModal({
                 <AxisSlot slot={1} />
               </div>
               <div className="mt-4 rounded-[9px] bg-[#F9FAFB] px-3 py-2.5 text-[12.5px] text-muted-foreground">
-                Axes:{" "}
+                The two:{" "}
                 <strong className="font-semibold text-brand-dark">
                   {a.axis} × {b.axis}
                 </strong>
@@ -308,11 +285,6 @@ export function BuildScenariosModal({
                             <span className="text-[10px] font-semibold" style={{ color: QUAD_COLOR[q] }}>
                               {q}
                             </span>
-                            {q === "TR" && (
-                              <span className="font-mono text-[8.5px] font-semibold uppercase" style={{ color: QUAD_COLOR[q] }}>
-                                Best case
-                              </span>
-                            )}
                           </div>
                           <input
                             value={names[i] || ""}
@@ -323,7 +295,7 @@ export function BuildScenariosModal({
                                 return nx;
                               })
                             }
-                            placeholder="Name…"
+                            placeholder="Named by the AI, or type your own"
                             className="w-full border-0 border-b border-dashed border-b-transparent bg-transparent p-0 text-[12.5px] font-semibold text-brand-dark outline-none"
                             onFocus={(e) => (e.target.style.borderBottomColor = QUAD_COLOR[q])}
                             onBlur={(e) => (e.target.style.borderBottomColor = "transparent")}
@@ -338,9 +310,6 @@ export function BuildScenariosModal({
                   </div>
                 </div>
               </div>
-              <button onClick={() => setRegen((r) => r + 1)} className="mt-2.5 inline-flex items-center gap-[5px] border-0 bg-transparent p-0 text-xs font-medium text-brand-orange">
-                <span className="text-[13px] leading-none">↻</span> Regenerate names
-              </button>
             </div>
           )}
 
@@ -348,13 +317,14 @@ export function BuildScenariosModal({
             <div>
               {independence && independence.state !== "independent" && (
                 <div className="mb-3 rounded-md border border-[rgba(245,158,11,0.4)] bg-[#FFFBEB] p-2.5 text-[12.5px] text-[#92400E]">
-                  These axes came back <strong>{independence.state}</strong> in the independence
-                  check — building is blocked until you pick a different pair.
+                  {independence.state === "correlated"
+                    ? "These two look linked: if they move together, your four futures collapse into two. Pick a different pair."
+                    : "There isn't enough in your Signals yet to tell whether these two move independently. Add more forces in their areas on Signals, or pick a different pair."}
                 </div>
               )}
               <div className="mb-3.5 text-[13.5px] leading-[1.5] text-[#374151]">
-                This will create <strong className="text-brand-dark">4 new scenarios</strong>, with AI-generated logic and
-                summaries for each quadrant. You can edit, rename, or delete them later on the Canvas page.
+                This will create <strong className="text-brand-dark">four futures</strong>, each with an AI-written story of how it comes about. You
+                can rename or edit them later on the Futures page.
               </div>
               <label className="flex cursor-pointer items-center gap-[9px] text-[13px] text-brand-dark">
                 <span
@@ -367,13 +337,13 @@ export function BuildScenariosModal({
                     </svg>
                   )}
                 </span>
-                Open the Canvas page after building
+                Open the Futures page after building
               </label>
               <div className="mt-3.5 flex flex-col gap-1.5">
                 {ORDER.map((q, i) => (
                   <div key={q} className="flex items-center gap-2 text-[12.5px] text-brand-dark">
                     <span className="h-2 w-2 flex-shrink-0 rounded-full" style={{ background: QUAD_COLOR[q] }} />
-                    <span className="font-semibold">{names[i] || suggested[i]}</span>
+                    <span className={cn("font-semibold", !names[i]?.trim() && "font-normal text-muted-foreground")}>{names[i]?.trim() || "Named by the AI"}</span>
                     <span className="font-mono text-[10.5px] text-text-3">{q}</span>
                   </div>
                 ))}
@@ -416,7 +386,13 @@ export function BuildScenariosModal({
                 disabled={!canBuild || building}
                 className="rounded-md border-0 bg-brand-orange px-4 py-2 text-[13.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {building ? "Building…" : "Build scenarios →"}
+                {building ? (
+                  <span className="inline-flex items-center gap-2">
+                    <Icons.Loader size={13} className="animate-spin" /> The AI is building your futures (about a minute)…
+                  </span>
+                ) : (
+                  "Build my four futures →"
+                )}
               </button>
             )}
           </div>

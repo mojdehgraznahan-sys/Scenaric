@@ -10,8 +10,6 @@ import { createClient } from "@/lib/supabase/server";
 import { AXES_LOCKED } from "@/lib/matrix-mapping";
 import { listStrategicChoices, type StrategicChoice } from "./choices";
 import { listForceChecks } from "./force-checks";
-import { listRankingQuestions } from "./ai-ranking-questions";
-import type { RankingQuestions } from "@/lib/ranking-questions";
 import type { ForceCheck } from "@/lib/force-shape";
 import type { Database } from "@/lib/supabase/types";
 
@@ -29,6 +27,8 @@ export interface MatrixPlacementRow {
   // star-rating or legacy-v2 note and asks again. [] = answered "None of these".
   choiceIds: string[] | null;
   bet: number | null;
+  // Matrix v4 (0068): "drag" = placed by dragging, so x/y are the user's own; null = v2/v3.
+  placedBy: "drag" | null;
 }
 
 export interface MatrixV2Data {
@@ -36,12 +36,9 @@ export interface MatrixV2Data {
   /** Matrix v3 — the project's strategic choices, archived ones included: a placement that
    *  references a removed choice still has to render it (greyed, "(removed)") in MXStakes. */
   choices: StrategicChoice[];
-  /** The cached "is this actually a driving force?" verdict per force (0055). Absent for a
-   *  force nobody has selected yet — the gate runs lazily, on selection. */
+  /** The cached "is this actually a driving force?" verdict per force (0055). Formed in the
+   *  background on the Signals page (page-signals.tsx), shown on each force's card there. */
   forceChecks: ForceCheck[];
-  /** Matrix Phase 4 — cached per-force question wording (0059), keyed by signal id. May be stale;
-   *  callers check isRankingQuestionsStale before showing it. */
-  rankingQuestions: Record<string, RankingQuestions>;
   // [x_signal_id, y_signal_id] from the project's active `axes` row, nulls filtered out — so
   // a single picked axis comes back as a 1-element array, matching MatrixV2's `axes` prop shape.
   axisIds: string[];
@@ -53,13 +50,12 @@ export interface MatrixV2Data {
 export async function getMatrixV2Data(projectId: string): Promise<MatrixV2Data> {
   const supabase = createClient();
 
-  const [placementsRes, axesRes, headlinesRes, choices, forceChecks, rankingQuestions] = await Promise.all([
-    supabase.from("matrix_placements_v").select("signal_id, x, y, impact_answer, plausible, confirmed, choice_ids, bet").eq("project_id", projectId),
+  const [placementsRes, axesRes, headlinesRes, choices, forceChecks] = await Promise.all([
+    supabase.from("matrix_placements_v").select("signal_id, x, y, impact_answer, plausible, confirmed, choice_ids, bet, placed_by").eq("project_id", projectId),
     supabase.from("axes").select("x_signal_id, y_signal_id").eq("project_id", projectId).eq("is_active", true).maybeSingle(),
     supabase.from("axis_headlines").select("signal_id, side, event_id").eq("project_id", projectId),
     listStrategicChoices(projectId, { includeArchived: true }),
     listForceChecks(projectId),
-    listRankingQuestions(projectId),
   ]);
   if (placementsRes.error) throw placementsRes.error;
   if (axesRes.error) throw axesRes.error;
@@ -75,10 +71,10 @@ export async function getMatrixV2Data(projectId: string): Promise<MatrixV2Data> 
       confirmed: p.confirmed,
       choiceIds: p.choice_ids,
       bet: p.bet,
+      placedBy: p.placed_by,
     })),
     choices,
     forceChecks,
-    rankingQuestions,
     axisIds: axesRes.data ? [axesRes.data.x_signal_id, axesRes.data.y_signal_id].filter((id): id is string => !!id) : [],
     headlines: Object.fromEntries(headlinesRes.data.map((h) => [`${h.signal_id}:${h.side}`, h.event_id])),
   };
@@ -94,43 +90,25 @@ function toPlacementRow(row: Database["public"]["Tables"]["matrix_placements"]["
     confirmed: row.confirmed,
     choiceIds: row.choice_ids,
     bet: row.bet,
+    placedBy: row.placed_by,
   };
 }
 
-// api.setPlacement — rpc place_force, which recomputes x/y server-side and enforces every
-// invariant (signal in project, has poles, event ids actually linked) per 0040's own checks.
-export async function placeForce(projectId: string, signalId: string, impactAnswer: ImpactAnswer, plausible: Plausible, eventIds: string[]): Promise<MatrixPlacementRow> {
+// Matrix v4 (2026-12-26): placements are written only by placeForceDrag below. The v2 and v3
+// writers (rpc place_force / place_force_v3) had no callers left and were removed; the database
+// functions stay, and their rows still validate (0068's trigger keeps both branches).
+// Matrix v4 — rpc place_force_drag (0068_matrix_v4_drag.sql). The client sends where the force
+// was dropped and, for a force on the left ("I can call it"), which end it settles on; the server
+// clamps, derives impact_answer, normalises plausible and keeps any existing choice links. The
+// returned row is what the circle reconciles to.
+export async function placeForceDrag(projectId: string, signalId: string, x: number, y: number, plausible: Plausible | null): Promise<MatrixPlacementRow> {
   const supabase = createClient();
-  const { data, error } = await supabase.rpc("place_force", {
+  const { data, error } = await supabase.rpc("place_force_drag", {
     p_project: projectId,
     p_signal: signalId,
-    p_impact: impactAnswer,
+    p_x: x,
+    p_y: y,
     p_plausible: plausible,
-    p_event_ids: eventIds,
-  });
-  if (error) throw error;
-  revalidatePath("/matrix");
-  return toPlacementRow(data);
-}
-
-// api.setPlacement for Matrix v3 — rpc place_force_v3, which derives y from the number of
-// ticked choices, x from the bet, and the legacy impact_answer/plausible from both
-// (0054_matrix_v3_strategic_choices.sql). The client sends answers, never coordinates: the
-// returned row is what the dot reconciles to.
-export async function placeForceV3(
-  projectId: string,
-  signalId: string,
-  choiceIds: string[],
-  bet: number,
-  eventIds: string[]
-): Promise<MatrixPlacementRow> {
-  const supabase = createClient();
-  const { data, error } = await supabase.rpc("place_force_v3", {
-    p_project: projectId,
-    p_signal: signalId,
-    p_choice_ids: choiceIds,
-    p_bet: bet,
-    p_event_ids: eventIds,
   });
   if (error) throw error;
   revalidatePath("/matrix");

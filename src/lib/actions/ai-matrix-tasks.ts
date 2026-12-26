@@ -17,41 +17,38 @@ import type { MxQuadrant } from "@/lib/matrix-v3-mapping";
 const STEEP_CATEGORIES = ["Social", "Technology", "Economic", "Ecological", "Political"] as const;
 const LOCAL_ACTOR_TYPES = ["competitor", "regulator", "customer", "supplier", "partner", "internal_capability"] as const;
 
-// ─────────────────────── "Why is this signal a critical uncertainty?" ───────────────────────
-// Scoped to the selected force. Narrates where the user's OWN two answers put it (Matrix v3:
-// which strategic choices it would change → impact; the bet on which way it goes → how callable),
-// read from matrix_placements_v. Never re-judges or moves the placement — the user ranks forces,
-// the AI only explains the consequence of their answers. (Until 2026-12 this read the pre-v2
-// matrix_dots.bucket, a classification the Matrix no longer shows.)
+// ─────────────────────── "Why is this force where it is?" ───────────────────────
+// Scoped to the selected force. Narrates what the team's OWN placement says (Matrix v4: they
+// dragged it; height = how much it would change their plans, side = whether they can tell which
+// way it goes), read from matrix_placements_v. Never re-judges or moves the placement — the user
+// ranks forces, the AI only explains what their placement means.
 
 const ExplainDotSchema = z.object({ explanation: z.string() });
 
 const EXPLAIN_DOT_TASK_PROMPT = `${PERSONA_UNCERTAINTY_CARTOGRAPHER}
 
-Task: In 2-3 plain sentences, explain why this force sits in its
-current Matrix quadrant — as the direct consequence of the team's own two answers below. Do not
-re-judge the placement, suggest moving it, or second-guess the answers; explain what they mean.
+Task: In 2-3 plain sentences, explain what this force's place on the team's grid says, as the
+direct consequence of where THEY put it. Do not re-judge the placement, suggest moving it, or
+second-guess it; explain what it means for their four futures.
 
-How the quadrant follows from the answers:
-- Height (impact) comes from how many of the team's strategic choices this force would change.
-- Side comes from the bet on which way the force goes: bet 1 = confident it ends at pole_a,
-  5 = confident it ends at pole_b, 2/4 = leaning, 3 = a coin toss. A settled bet (1 or 5) is
-  "callable"; 2-4 is "can't call it".
-- critical = changes several choices AND can't be called → eligible as a scenario axis.
-- predetermined = changes choices but can be called → holds in every scenario; plan around it.
-- monitor = can't be called but changes little → worth watching, not an axis.
-- background = changes little and can be called.
+How to read the grid (the team placed it by hand):
+- impact: "a lot" / "somewhat" / "hardly" — how much it would change their plans.
+- side: "could go either way" (right half) or "can tell which way" (left half).
+- quadrant names, in plain words: critical = "Shapes your futures" (big and could go either way;
+  eligible as one of the two that define the four futures); predetermined = "Plan around it"
+  (big, and they can tell which way: it holds in all four futures); monitor = "Keep an eye on it"
+  (could go either way, but smaller); background = "Set aside" (smaller and predictable).
 
 Input: { force: { title, body, category, pole_a, pole_b }, quadrant: "critical"|"predetermined"|
-  "monitor"|"background", choices_it_would_change: string[], answered_with_choices: boolean,
-  bet: number | null, settled_pole: string | null }
+  "monitor"|"background", impact: "a lot"|"somewhat"|"hardly", settled_pole: string | null,
+  choices_it_would_change: string[] /* may be empty; older placements only */ }
 
 Rules:
-- Name the actual choices it would change (or say it changes none) and what the bet says.
-- If answered_with_choices is false, say it was placed with the Matrix's older question and that
-  re-answering "which choices would this change?" would sharpen it.
-- If quadrant is "critical", note it's eligible as a scenario axis; if "predetermined", note it
-  holds across all scenarios (name settled_pole when given).
+- Use the plain quadrant name, never "critical uncertainty" or "predetermined".
+- If quadrant is "predetermined": name settled_pole as what they expect in every future; if
+  settled_pole is null, say they haven't said which way yet and that the Matrix asks for it.
+- Mention choices_it_would_change only when it isn't empty.
+- Never mention methodology, a book, or how the grid was built.
 
 Output schema: { explanation: string }`;
 
@@ -67,7 +64,7 @@ export async function explainSelectedDot(projectId: string, signalId: string): P
     supabase.from("signals").select("title, body, category, pole_a, pole_b").eq("id", signalId).single(),
     supabase
       .from("matrix_placements_v")
-      .select("quadrant, confirmed, bet, choice_ids, settled_pole")
+      .select("quadrant, confirmed, impact_answer, choice_ids, settled_pole")
       .eq("project_id", projectId)
       .eq("signal_id", signalId)
       .maybeSingle(),
@@ -76,7 +73,7 @@ export async function explainSelectedDot(projectId: string, signalId: string): P
   if (signalError) throw signalError;
   if (placementError) throw placementError;
   if (!placement || !placement.confirmed) {
-    throw new ValidationError("Place this force on the Matrix first — answer both questions, then ask again.");
+    throw new ValidationError("Place this force on the grid first (or confirm it by dragging it), then ask again.");
   }
 
   const choiceTitleById = new Map(choices.map((c) => [c.id, c.title]));
@@ -87,10 +84,9 @@ export async function explainSelectedDot(projectId: string, signalId: string): P
     input: {
       force: { title: signal.title, body: signal.body, category: signal.category, pole_a: signal.pole_a, pole_b: signal.pole_b },
       quadrant: placement.quadrant,
-      choices_it_would_change: (placement.choice_ids ?? []).map((id) => choiceTitleById.get(id)).filter((t): t is string => !!t),
-      answered_with_choices: placement.choice_ids != null,
-      bet: placement.bet,
+      impact: placement.impact_answer === "completely" ? "a lot" : placement.impact_answer === "somewhat" ? "somewhat" : "hardly",
       settled_pole: placement.settled_pole,
+      choices_it_would_change: (placement.choice_ids ?? []).map((id) => choiceTitleById.get(id)).filter((t): t is string => !!t),
     },
     schema: ExplainDotSchema,
     effort: "low",

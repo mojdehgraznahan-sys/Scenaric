@@ -10,7 +10,6 @@ import { z } from "zod";
 import { runStructured } from "@/lib/ai/client";
 import { PERSONA_SCENARIO_ARCHITECT } from "@/lib/ai/personas";
 import { createClient } from "@/lib/supabase/server";
-import { SCENARIO_NAME_POOL } from "@/components/matrix/axis-data";
 import { assertAxisCandidates } from "./matrix";
 import { getOnboardingAnswers } from "./projects";
 import { bothEndings } from "@/lib/onboarding/prompt-context";
@@ -44,13 +43,12 @@ why that combination of pole outcomes is an internally consistent world
 — not just a mashup of two adjectives.
 
 Input: { focal_question, horizon, axis_a: {label, pole_pos, pole_neg},
-         axis_b: {label, pole_pos, pole_neg}, predetermined_signals: [...],
+         axis_b: {label, pole_pos, pole_neg},
+         predetermined_signals: [{ title, body, category, expected: string | null }]
+         /* expected = the end the team expects this force to settle on; null = not decided */,
          wildcard_signals: [...] /* optional shock disruptors you MAY reference in a
          scenario's narrative texture but must never fold into the axis logic itself —
          they are discrete, low-probability events, not part of the continuous 2x2 structure */,
-         name_pool: string[] /* curated evocative names, model must pick
-         from or closely riff on this pool — never invent unrelated
-         proper nouns */,
          onboarding: { good: string|null, bad: string|null, turns: string|null } | null
          /* the user's own stated best/worst endings and turning points from onboarding —
          context only, never a reason to force a quadrant's logic */ }
@@ -70,7 +68,12 @@ Rules:
   precondition to differ), set \`plausible:false\` and explain why in
   \`implausibility_note\` instead of forcing a narrative.
 - Weave in predetermined_signals where relevant — these hold true in
-  ALL 4 quadrants and must not contradict any scenario's logic.
+  ALL 4 quadrants and must not contradict any scenario's logic. When
+  \`expected\` is given, the force has settled that way in every quadrant;
+  never let a scenario assume the opposite end.
+- \`name\`: 2-4 words, evocative and specific to THIS world — drawn from
+  its two pole outcomes and the team's industry and question. No generic
+  place-style names unrelated to the content, no company or person names.
 - \`tagline\` <= 6 words, \`summary\` <= 2 sentences, no invented statistics.
 
 Output schema:
@@ -133,14 +136,15 @@ async function generateScenarioLogics(
 
   const { data: placements, error: placementsError } = await supabase
     .from("matrix_placements_v")
-    .select("signal_id, quadrant")
+    .select("signal_id, quadrant, settled_pole")
     .eq("project_id", projectId);
   if (placementsError) throw placementsError;
-  const quadrantBySignalId = new Map(placements.map((p) => [p.signal_id, p.quadrant]));
+  const placementBySignalId = new Map(placements.map((p) => [p.signal_id, p]));
 
+  // The "Which way do you expect it to go?" answer (Matrix v4) travels with each force.
   const predeterminedSignals = signals
-    .filter((s) => quadrantBySignalId.get(s.id) === "predetermined")
-    .map((s) => ({ title: s.title, body: s.body, category: s.category }));
+    .filter((s) => placementBySignalId.get(s.id)?.quadrant === "predetermined")
+    .map((s) => ({ title: s.title, body: s.body, category: s.category, expected: placementBySignalId.get(s.id)?.settled_pole ?? null }));
 
   const { data: wildcardEvents, error: wildcardEventsError } = await supabase
     .from("events")
@@ -166,7 +170,6 @@ async function generateScenarioLogics(
       axis_b: { label: axisB.label, pole_pos: axisB.polePos, pole_neg: axisB.poleNeg },
       predetermined_signals: predeterminedSignals,
       wildcard_signals: wildcardSignals,
-      name_pool: SCENARIO_NAME_POOL,
       onboarding: bothEndings(onboarding),
     },
     schema: ScenarioLogicsSchema,

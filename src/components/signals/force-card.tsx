@@ -15,6 +15,54 @@ import { EVENT_BASIS_LABELS, type EventBasis } from "@/lib/event-shape";
 import { isPoleOk, arePolesWeak } from "@/lib/poles";
 import { slPole } from "./pole";
 import { Spectrum, EventRow } from "./spectrum";
+import type { ForceCheck } from "@/lib/force-shape";
+
+// "Is this really a driving force?" (force_checks, 0055) — moved here from the Matrix's old side
+// panel (Matrix v4, 2026-12-26), since Signals is where forces are written and edited. Shown only
+// for a current, undismissed verdict that isn't "force". "Use this wording" is an ordinary edit;
+// "Keep as is" dismisses it until the force's wording changes.
+function ForceCheckBanner({ check, onUseWording, onKeep }: { check: ForceCheck; onUseWording?: () => Promise<void>; onKeep?: () => Promise<void> }) {
+  const [busy, setBusy] = React.useState(false);
+  const run = (fn?: () => Promise<void>) => async () => {
+    if (!fn) return;
+    setBusy(true);
+    try {
+      await fn();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2 rounded-[10px] border border-[#FDE68A] bg-[#FFFBEB] p-2.5 text-[12px] leading-[1.5] text-[#92400E]">
+      <span className="text-[12.5px] font-semibold">{check.verdict === "event" ? "This reads like an event, not a force." : "This may not be a force."}</span>
+      <span>{check.reason}</span>
+      {check.evidenceFor && (
+        <span>
+          It reads as evidence for <b className="font-semibold">{check.evidenceFor}</b>, which you already have. It would do more there, as an event.
+        </span>
+      )}
+      {check.proposed && (
+        <div className="flex flex-col gap-0.5 rounded-md border border-[#FDE68A] bg-white px-2.5 py-2">
+          <span className="text-[12.5px] font-semibold text-brand-dark">{check.proposed.title}</span>
+          <span className="text-muted-foreground">← {check.proposed.poleA}</span>
+          <span className="text-muted-foreground">{check.proposed.poleB} →</span>
+        </div>
+      )}
+      <span className="flex flex-wrap gap-1.5">
+        {check.proposed && onUseWording && (
+          <Button variant="primary" size="sm" className="px-2.5 py-1" disabled={busy} onClick={run(onUseWording)}>
+            Use this wording
+          </Button>
+        )}
+        {onKeep && (
+          <Button variant="ghost" size="sm" className="px-2.5 py-1" disabled={busy} onClick={run(onKeep)}>
+            Keep as is
+          </Button>
+        )}
+      </span>
+    </div>
+  );
+}
 
 // CLAUDE_CODE_MATRIX_POLES_PROMPTS.md — shown in place of the Spectrum header whenever a
 // force's poles are too generic/duplicate/title-equal to compare (lib/poles.ts's
@@ -122,9 +170,13 @@ export interface ForceCardProps {
   /** "✦ Suggest events" for both ends at once (draftEventsForForce) — grounded plus imagined, labelled. */
   onSuggestEvents?: () => void;
   suggestingEvents?: boolean;
+  /** A current, undismissed "not a force" verdict, if any (the host filters stale/dismissed). */
+  forceCheck?: ForceCheck;
+  onUseReframe?: () => Promise<void>;
+  onKeepForce?: () => Promise<void>;
 }
 
-export function ForceCard({ sig, events, proposals, busySide, onOpen, onAdd, onGenerate, onAcceptProposal, onDismissProposal, onMatrix, onSavePoles, onSuggestEvents, suggestingEvents }: ForceCardProps) {
+export function ForceCard({ sig, events, proposals, busySide, onOpen, onAdd, onGenerate, onAcceptProposal, onDismissProposal, onMatrix, onSavePoles, onSuggestEvents, suggestingEvents, forceCheck, onUseReframe, onKeepForce }: ForceCardProps) {
   const [more, setMore] = React.useState(false);
   const mine = events.filter((e) => e.links.some((l) => l.signalId === sig.id));
   const order = (list: EventItem[]) => [...list.filter((e) => e.status === "observed"), ...list.filter((e) => e.status !== "observed")];
@@ -151,6 +203,7 @@ export function ForceCard({ sig, events, proposals, busySide, onOpen, onAdd, onG
       <div className="text-[15px] font-semibold leading-[1.3] tracking-[-0.01em]" title={sig.body || ""}>
         {sig.title}
       </div>
+      {forceCheck && <ForceCheckBanner check={forceCheck} onUseWording={onUseReframe} onKeep={onKeepForce} />}
       {arePolesWeak(sig.title, [sig.poleA, sig.poleB]) ? <WeakPoleEditor sig={sig} onSave={onSavePoles} /> : <Spectrum sig={sig} a={sides.a} b={sides.b} onOpen={onOpen} />}
       <div className="grid grid-cols-2 gap-2.5">
         {(["a", "b"] as const).map((side) => {

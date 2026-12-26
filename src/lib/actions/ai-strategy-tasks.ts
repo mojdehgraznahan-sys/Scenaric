@@ -13,21 +13,7 @@ import { NotFoundError } from "@/lib/ai/errors";
 import { PERSONA_STRATEGIC_ADVISOR } from "@/lib/ai/personas";
 import { z } from "zod";
 import { riskFromRobustCount } from "@/lib/strategy-risk";
-
-async function loadPredeterminedElements(supabase: ReturnType<typeof createClient>, projectId: string): Promise<{ id: string; title: string; body: string }[]> {
-  const { data: dots, error: dotsError } = await supabase.from("matrix_dots").select("signal_id").eq("project_id", projectId).eq("bucket", "predetermined");
-  if (dotsError) throw dotsError;
-  if (dots.length === 0) return [];
-  const { data: signalRows, error: signalsError } = await supabase
-    .from("signals")
-    .select("id, title, body")
-    .in(
-      "id",
-      dots.map((d) => d.signal_id)
-    );
-  if (signalsError) throw signalsError;
-  return signalRows;
-}
+import { loadPredeterminedElements } from "@/lib/predetermined";
 
 // ─────────────────────── Task 1: Stress-test this option ───────────────────────
 

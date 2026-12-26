@@ -3,7 +3,6 @@
 // App-wide toast (survives page navigation). Triggered via window.FM_toast(opts).
 // Domain-specific (undo re-axis / open-canvas); coexists with the shadcn Toaster.
 import * as React from "react";
-import { useStore } from "@/lib/store";
 import type { Navigate } from "@/lib/use-navigate";
 
 const { useState, useEffect } = React;
@@ -11,17 +10,15 @@ const { useState, useEffect } = React;
 export interface ToastOpts {
   message: string;
   actionText?: string;
-  action?: "open-canvas" | "undo-reax";
+  action?: "open-canvas";
   duration?: number;
 }
 
 interface FmWindow extends Window {
   FM_toast?: (opts: ToastOpts) => void;
-  __fmUndo?: { scenarios: unknown; critical: unknown } | null;
 }
 
 export function GlobalToast({ navigate }: { navigate: Navigate }) {
-  const store = useStore();
   const [toast, setToast] = useState<(ToastOpts & { ts: number }) | null>(null);
 
   useEffect(() => {
@@ -41,18 +38,7 @@ export function GlobalToast({ navigate }: { navigate: Navigate }) {
   if (!toast) return null;
 
   const doAction = () => {
-    const w = window as FmWindow;
     if (toast.action === "open-canvas") navigate("/futures");
-    else if (toast.action === "undo-reax" && w.__fmUndo) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      store.setScenarios(w.__fmUndo.scenarios as any);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      store.setCriticalUncertainties(w.__fmUndo.critical as any);
-      try {
-        localStorage.removeItem("fm.reaxReview");
-      } catch {}
-      w.__fmUndo = null;
-    }
     setToast(null);
   };
 

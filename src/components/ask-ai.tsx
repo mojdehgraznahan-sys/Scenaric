@@ -64,10 +64,8 @@ import type { SettingsChatResult } from "@/lib/actions/ai-settings-chat";
 import type { KnowledgeChatResult } from "@/lib/actions/ai-knowledge-chat";
 import type { ExplainDotResult, CoverageGapsResult, AlternateAxisPairResult, BucketSummaryResult } from "@/lib/actions/ai-matrix-tasks";
 import type { IndependenceResult } from "@/lib/actions/ai-matrix";
-import { MX_QUADRANT_LABELS, mxPlace2, mxQuadrantOf, mxCnt } from "@/lib/matrix-v3-mapping";
+import { MX4_QUADRANT_LABELS, fallbackPosition, mxQuadrantOf, type DirectionAnswer, type PlansAnswer } from "@/lib/matrix-v4-mapping";
 import type { MatrixChatResult } from "@/lib/actions/ai-matrix-chat";
-import { MxBetPicker, MxChoicePicker } from "@/components/matrix/MatrixV2";
-import { GENERIC_Q1, genericQ2, isRankingQuestionsStale } from "@/lib/ranking-questions";
 import { arePolesWeak } from "@/lib/poles";
 
 interface ChatMsg {
@@ -100,7 +98,7 @@ interface ChatMsg {
   webCitations?: { title: string; url: string }[];
   // Matrix chat (ai-matrix-chat.ts): new wording for one force, applied only on the user's click.
   suggestedReframe?: MatrixChatResult["suggestedReframe"];
-  // Matrix "Walk me through ranking this force": which step of the guided placement this
+  // Matrix "Help me place this force": which step of the guided placement this
   // message is. Client-side only, no model call.
   walkStep?: "q1" | "q2" | "result";
 }
@@ -264,7 +262,7 @@ interface SignalsResultEntry {
 }
 
 // Matrix mode — the six fixed tasks below, plus (since Matrix Phase 3, 2026-12) a grounded
-// "Ask anything…" chat and a guided "Walk me through ranking this force". This DELIBERATELY
+// "Ask anything…" chat and a guided "Help me place this force" (Matrix v4). This DELIBERATELY
 // REVERSES the earlier decision recorded here ("6 canned prompts, not a chat"): the user asked
 // for a chat. Step 4 stays closed-book and the chat may never place or rank a force — see
 // ai-matrix-chat.ts's header. "explain_dot" and "check_independence" need page context (store.matrixAskAiContext,
@@ -1118,17 +1116,18 @@ export function AskAI({
     }
   };
 
-  // ── "Walk me through ranking this force" (Phase 4) ── asks Q1 and Q2 in the chat with the
-  // SAME controls MXAssess uses (MxChoicePicker / MxBetPicker), then places the force through
-  // store.setMatrixPlacementV3 — the same write the Matrix panel makes. No model call; the
-  // questions use the force's drafted wording when fresh, else the generic v3 wording.
+  // ── "Help me place this force" (Matrix v4, 2026-12-26) ── two plain questions, three buttons
+  // each, then the force is placed through store.setMatrixPlacementDrag at a sensible starting
+  // spot (fallbackPosition) — the same write a drag makes; the user can drag it from there. No
+  // model call, and the placement is still the user's own click. Works for a force still in the
+  // Matrix's tray (the Matrix reports a tapped tray chip as the selection too).
   const [walk, setWalk] = React.useState<{
     projectId: string;
     sigId: string;
     title: string;
     poles: [string, string];
-    picked: string[] | null;
-    bet: number | null;
+    plans: PlansAnswer | null;
+    direction: DirectionAnswer | null;
     placing: boolean;
     placed: boolean;
     error: string | null;
@@ -1141,42 +1140,37 @@ export function AskAI({
     const sig = id ? store.signals.find((x) => x.id === id) : undefined;
     return sig && !arePolesWeak(sig.title, [sig.poleA, sig.poleB]) ? sig : undefined;
   })();
-  const questionsFor = (sigId: string) => {
-    const sig = store.signals.find((x) => x.id === sigId);
-    const q = store.rankingQuestions[sigId];
-    const activeTitles = store.strategicChoices.filter((c) => !c.archived).map((c) => c.title);
-    const fresh = sig && q && !isRankingQuestionsStale(q, sig.title, sig.poleA, sig.poleB, activeTitles);
-    return { q1: fresh ? q!.q1 : GENERIC_Q1, q2: fresh ? q!.q2 : genericQ2(store.project.horizon) };
-  };
   const startWalk = () => {
     const projectId = store.activeProjectId;
     if (!walkForce || !projectId) return;
-    setWalk({ projectId, sigId: walkForce.id, title: walkForce.title, poles: [walkForce.poleA, walkForce.poleB], picked: null, bet: null, placing: false, placed: false, error: null });
+    setWalk({ projectId, sigId: walkForce.id, title: walkForce.title, poles: [walkForce.poleA, walkForce.poleB], plans: null, direction: null, placing: false, placed: false, error: null });
     setMatrixChatMessages((m) => [
       ...m,
-      { role: "user", text: `Walk me through ranking "${walkForce.title}".` },
-      { role: "ai", text: questionsFor(walkForce.id).q1, walkStep: "q1" },
+      { role: "user", text: `Help me place "${walkForce.title}".` },
+      { role: "ai", text: "If this went one way or the other, how much would it change your plans?", walkStep: "q1" },
     ]);
   };
   const advanceWalk = (step: "q2" | "result") => {
     if (!walk) return;
+    const by = store.project.horizon ? ` by ${store.project.horizon}` : "";
     setMatrixChatMessages((m) => [
       ...m,
       step === "q2"
-        ? { role: "ai", text: questionsFor(walk.sigId).q2, walkStep: "q2" }
+        ? { role: "ai", text: `Can you tell which way it will go${by}?`, walkStep: "q2" }
         : { role: "ai", text: "Here's where your two answers put it.", walkStep: "result" },
     ]);
   };
   const placeWalk = async () => {
-    if (!walk || walk.picked === null || walk.bet === null || walk.placed) return;
+    if (!walk || walk.plans === null || walk.direction === null || walk.placed) return;
     if (store.activeProjectId !== walk.projectId) return;
     setWalk({ ...walk, placing: true, error: null });
     try {
-      await store.setMatrixPlacementV3(walk.projectId, walk.sigId, walk.picked, walk.bet, []);
+      const pos = fallbackPosition(walk.plans, walk.direction);
+      await store.setMatrixPlacementDrag(walk.projectId, walk.sigId, pos.x, pos.y, pos.plausible === "both" ? null : pos.plausible);
       setWalk((w) => (w ? { ...w, placing: false, placed: true } : w));
     } catch (err) {
-      console.error("[ask-ai] walkthrough placement failed", err);
-      setWalk((w) => (w ? { ...w, placing: false, error: "Couldn't place it — try again, or use the Matrix panel." } : w));
+      console.error("[ask-ai] help-me-place failed", err);
+      setWalk((w) => (w ? { ...w, placing: false, error: "Couldn't place it. Try again, or drag it on the grid." } : w));
     }
   };
   const lastWalkIndex = matrixChatMessages.reduce((last, m, i) => (m.walkStep ? i : last), -1);
@@ -1203,55 +1197,72 @@ export function AskAI({
     }
     if (!m.walkStep || !walk) return null;
     const live = i === lastWalkIndex && !walk.placed;
-    const choiceList = store.strategicChoices.map((c) => ({ id: c.id, title: c.title, detail: c.detail, archived: c.archived }));
+    const choice = (on: boolean) => cn("rounded-lg border px-3 py-1.5 text-left text-[12.5px] leading-[1.35]", on ? "border-brand-dark bg-brand-dark text-white" : "border-border bg-white text-brand-dark hover:bg-bg");
+    const PLANS: [PlansAnswer, string][] = [
+      ["a_lot", "A lot"],
+      ["somewhat", "Somewhat"],
+      ["hardly", "Hardly"],
+    ];
     if (m.walkStep === "q1") {
-      if (!live) {
-        const titles = (walk.picked ?? []).map((id) => store.strategicChoices.find((c) => c.id === id)?.title).filter(Boolean);
-        return <div className="mt-1.5 text-[11.5px] text-muted-foreground">{titles.length ? `Ticked: ${titles.join(", ")}` : "None of these."}</div>;
-      }
+      if (!live) return <div className="mt-1.5 text-[11.5px] text-muted-foreground">{PLANS.find(([k]) => k === walk.plans)?.[1] ?? "—"}</div>;
       return (
-        <div className="mt-2.5 flex flex-col gap-2">
-          <MxChoicePicker
-            choices={choiceList}
-            picked={walk.picked}
-            onToggle={(id) => setWalk((w) => (w ? { ...w, picked: (w.picked ?? []).includes(id) ? (w.picked ?? []).filter((x) => x !== id) : [...(w.picked ?? []), id] } : w))}
-            onNone={() => setWalk((w) => (w ? { ...w, picked: [] } : w))}
-          />
-          <Button variant="soft" size="sm" className="self-start" disabled={walk.picked === null} onClick={() => advanceWalk("q2")}>
-            Next question →
-          </Button>
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {PLANS.map(([k, label]) => (
+            <button
+              key={k}
+              className={choice(walk.plans === k)}
+              onClick={() => {
+                setWalk((w) => (w ? { ...w, plans: k } : w));
+                if (walk.plans === null) advanceWalk("q2");
+              }}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       );
     }
+    const DIRS: [DirectionAnswer, string][] = [
+      ["a", walk.poles[0]],
+      ["either", "Could go either way"],
+      ["b", walk.poles[1]],
+    ];
     if (m.walkStep === "q2") {
-      if (!live) return <div className="mt-1.5 text-[11.5px] text-muted-foreground">Bet: {walk.bet ?? "—"} of 5</div>;
+      if (!live) return <div className="mt-1.5 text-[11.5px] text-muted-foreground">{DIRS.find(([k]) => k === walk.direction)?.[1] ?? "—"}</div>;
       return (
-        <div className="mt-2.5 flex flex-col gap-2">
-          <div className="flex justify-between gap-2 text-[11px] text-muted-foreground">
-            <span>← {walk.poles[0]}</span>
-            <span>{walk.poles[1]} →</span>
-          </div>
-          <MxBetPicker value={walk.bet} onChange={(v) => setWalk((w) => (w ? { ...w, bet: v } : w))} />
-          <Button variant="soft" size="sm" className="self-start" disabled={walk.bet === null} onClick={() => advanceWalk("result")}>
-            See where it lands →
-          </Button>
+        <div className="mt-2.5 flex flex-col gap-1.5">
+          {DIRS.map(([k, label]) => (
+            <button
+              key={k}
+              className={choice(walk.direction === k)}
+              onClick={() => {
+                setWalk((w) => (w ? { ...w, direction: k } : w));
+                if (walk.direction === null) advanceWalk("result");
+              }}
+            >
+              {k === "a" ? "← " : ""}
+              {label}
+              {k === "b" ? " →" : ""}
+            </button>
+          ))}
         </div>
       );
     }
     // result
-    if (walk.picked === null || walk.bet === null) return null;
-    const quadrant = mxQuadrantOf(mxPlace2(walk.picked.length, walk.bet));
+    if (walk.plans === null || walk.direction === null) return null;
+    const quadrant = mxQuadrantOf(fallbackPosition(walk.plans, walk.direction));
     const already = store.matrixPlacements.some((p) => p.signalId === walk.sigId && p.confirmed);
+    const plansText = { a_lot: "It would change your plans a lot", somewhat: "It would change your plans somewhat", hardly: "It would hardly change your plans" }[walk.plans];
+    const dirText = walk.direction === "either" ? "it could go either way" : `you expect "${walk.poles[walk.direction === "a" ? 0 : 1]}"`;
     return (
       <div className="mt-2.5 flex flex-col gap-2 rounded-[10px] border border-border bg-white p-3 text-brand-dark">
-        <div className="font-mono text-[10.5px] uppercase tracking-[0.04em] text-brand-orange">{MX_QUADRANT_LABELS[quadrant]}</div>
+        <div className="font-mono text-[10.5px] uppercase tracking-[0.04em] text-brand-orange">{MX4_QUADRANT_LABELS[quadrant]}</div>
         <div className="text-[12px] leading-[1.5] text-muted-foreground">
-          {walk.picked.length === 0 ? "It changes none of your choices" : `It changes ${mxCnt(walk.picked.length)}`}, and your bet is{" "}
-          {walk.bet === 3 ? "a coin toss" : walk.bet === 1 || walk.bet === 5 ? `sure it ends at "${walk.poles[walk.bet === 1 ? 0 : 1]}"` : `a lean toward "${walk.poles[walk.bet < 3 ? 0 : 1]}"`}.
+          {plansText}, and {dirText}. You can drag it on the grid afterwards.
         </div>
         {walk.error && <div className="text-[12px] text-[#B91C1C]">{walk.error}</div>}
         <Button variant={walk.placed ? "ghost" : "primary"} size="sm" disabled={walk.placed || walk.placing || store.activeProjectId !== walk.projectId} onClick={placeWalk}>
-          {walk.placed ? "Placed ✓" : walk.placing ? "Placing…" : already ? "Move on matrix" : "Place on matrix"}
+          {walk.placed ? "Placed ✓" : walk.placing ? "Placing…" : already ? "Move it there" : "Place it on the grid"}
         </Button>
       </div>
     );
@@ -2143,7 +2154,7 @@ export function AskAI({
                           {r.ok && r.dotExplanation && (
                             <div className="text-[12.5px] leading-[1.5]">
                               <div className="mb-1 font-mono text-[10.5px] uppercase tracking-[0.04em] text-brand-orange">
-                                {MX_QUADRANT_LABELS[r.dotExplanation.quadrant]}
+                                {MX4_QUADRANT_LABELS[r.dotExplanation.quadrant]}
                               </div>
                               <p className="m-0 text-muted-foreground">{r.dotExplanation.explanation}</p>
                             </div>
@@ -2204,10 +2215,10 @@ export function AskAI({
                 <button
                   onClick={startWalk}
                   disabled={!walkForce || !!(walk && !walk.placed && walk.sigId === walkForce?.id)}
-                  title={!walkForce ? "Select a force with both ends named on the Matrix first" : undefined}
+                  title={!walkForce ? "Tap a force on the Matrix (on the grid or in the tray) first. Both its ends need names." : undefined}
                   className="mt-1 rounded-[10px] border border-brand-orange100 bg-brand-orangeLight px-3 py-2.5 text-left text-[12.5px] font-medium text-brand-orange700 transition-[border,background] duration-[120ms] hover:bg-[#FEEBD2] disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  {walkForce ? `Walk me through ranking "${walkForce.title}"` : "Walk me through ranking this force"}
+                  {walkForce ? `Help me place "${walkForce.title}"` : "Help me place a force"}
                 </button>
 
                 <ScenarioChatPanel

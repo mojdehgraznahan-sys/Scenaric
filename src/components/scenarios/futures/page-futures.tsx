@@ -8,6 +8,8 @@
 // own convention for every handoff port, see globals.css's header comment), wired to real data
 // via useFutures instead of the standalone's window.BC/localStorage HOST block.
 import * as React from "react";
+import { PastFuturesButton } from "./past-futures";
+import { keepNewestFutures } from "@/lib/actions/past-futures";
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
@@ -408,7 +410,7 @@ export function PageFutures() {
   const store = useStore();
   const navigate = useNavigate();
   const projectId = store.activeProjectId;
-  const { data, loading, generating, regenerateAll, setTargetYear, setChainScenario, rate, regeneratePostcard, regenerateNarrative, saveNarrativeStory } = useFutures(projectId);
+  const { data, loading, generating, refresh, regenerateAll, setTargetYear, setChainScenario, rate, regeneratePostcard, regenerateNarrative, saveNarrativeStory } = useFutures(projectId);
   const readOnly = store.user.orgRole === "viewer";
   const [open, setOpen] = React.useState<string | null>(null);
   // At most one card is turned over; it turns back if the year changes or the futures regenerate.
@@ -419,16 +421,52 @@ export function PageFutures() {
   }, [projectId, targetYear, generating]);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const triedGenerateRef = React.useRef(false);
+  const [genFailed, setGenFailed] = React.useState(false);
+  const [tidying, setTidying] = React.useState(false);
+  const [tidyError, setTidyError] = React.useState<string | null>(null);
+  const [pastKey, setPastKey] = React.useState(0);
+  // A new set of futures (after "Change axes" or a restore) gets its own one-time attempt.
+  const setKey = (data?.scenarios ?? []).map((s) => s.id).sort().join(",");
 
   React.useEffect(() => {
     triedGenerateRef.current = false;
-  }, [projectId]);
+    setGenFailed(false);
+  }, [projectId, setKey]);
 
+  // Write postcards whenever a live future has none. (This used to run only when the project had
+  // never generated futures at all, so after a change of axes the new four never got postcards
+  // and the page sat on "Building your futures" for good.) Not while two sets are live: tidy first.
   React.useEffect(() => {
-    if (!data || data.generated || generating || triedGenerateRef.current) return;
+    if (!data || generating || triedGenerateRef.current) return;
+    if (data.scenarios.length === 0 || data.scenarios.length > 4) return;
+    if (data.generated && data.scenarios.every((s) => !!s.postcard)) return;
     triedGenerateRef.current = true;
-    regenerateAll().catch((err) => console.error("[futures] failed to generate", err));
+    setGenFailed(false);
+    regenerateAll().catch((err) => {
+      console.error("[futures] failed to generate", err);
+      setGenFailed(true);
+    });
   }, [data, generating, regenerateAll]);
+
+  const afterSetChange = async () => {
+    if (!projectId) return;
+    await Promise.all([refresh(), store.refreshScenarios(projectId), store.reloadMatrix(projectId).catch(() => {})]);
+    setPastKey((k) => k + 1);
+  };
+  const tidy = async () => {
+    if (!projectId) return;
+    setTidying(true);
+    setTidyError(null);
+    try {
+      await keepNewestFutures(projectId);
+      await afterSetChange();
+    } catch (err) {
+      console.error("[futures] couldn't tidy futures", err);
+      setTidyError("Couldn't do that. Try again in a moment.");
+    } finally {
+      setTidying(false);
+    }
+  };
 
   if (!projectId || loading && !data) {
     return <div className="flex-1 p-5 text-sm text-muted-foreground">Loading…</div>;
@@ -478,7 +516,43 @@ export function PageFutures() {
         }
       />
       <div className="flex flex-1 flex-col gap-3.5 p-5">
-        {!allGenerated || generating ? (
+        {projectId && (
+          <div className="flex justify-end empty:hidden">
+            <PastFuturesButton projectId={projectId} onRestored={afterSetChange} refreshKey={pastKey} />
+          </div>
+        )}
+        {data.scenarios.length > 4 ? (
+          <div className="flex flex-col items-start gap-3 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-5 text-[13px] leading-[1.5] text-[#92400E]">
+            <span className="text-[15px] font-semibold">Two sets of futures are showing</span>
+            <span>
+              A change of axes built your new four futures but couldn&apos;t put the previous ones away. Keep the newest set; the others move to Past
+              futures, where you can still read them or bring them back.
+            </span>
+            {tidyError && <span className="text-[#B91C1C]">{tidyError}</span>}
+            <Button variant="primary" size="sm" disabled={tidying} onClick={() => void tidy()}>
+              {tidying ? "Tidying…" : "Keep the newest four"}
+            </Button>
+          </div>
+        ) : genFailed && !generating && !allGenerated ? (
+          <div className="flex flex-col items-start gap-3 rounded-xl border border-border p-5 text-[13px] text-muted-foreground">
+            <span className="text-[15px] font-semibold text-brand-dark">Couldn&apos;t write your futures</span>
+            <span>The AI didn&apos;t finish writing the postcards for your four futures. Nothing is lost; try again.</span>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                triedGenerateRef.current = true;
+                setGenFailed(false);
+                regenerateAll().catch((err) => {
+                  console.error("[futures] failed to generate", err);
+                  setGenFailed(true);
+                });
+              }}
+            >
+              Try again
+            </Button>
+          </div>
+        ) : !allGenerated || generating ? (
           <GeneratingScreen
             xLabel={firstScenario?.xLabel ?? ""}
             yLabel={firstScenario?.yLabel ?? ""}

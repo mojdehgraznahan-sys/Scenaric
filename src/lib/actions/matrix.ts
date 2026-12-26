@@ -250,18 +250,21 @@ export async function updateMatrixDotPosition(projectId: string, signalId: strin
 
 // Server-side boundary for axis selection — the client (page-matrix.tsx, build-scenarios-
 // modal.tsx) already only lets a user pick a critical_uncertainty dot as an axis, but that's
-// a UI convenience, not a guarantee. Reuses getAxisCandidates itself as the single source of
-// truth for "what's a valid axis candidate" rather than re-deriving the bucket check a third
-// time. Called by checkAxisIndependence and buildScenarios before either does real work.
+// a UI convenience, not a guarantee. Called by checkAxisIndependence and buildScenarios (and the
+// re-axis preview) before any of them does real work.
 export async function assertAxisCandidates(projectId: string, signalIds: string[]): Promise<void> {
-  const candidates = await getAxisCandidates(projectId);
-  const candidateIds = new Set(candidates.map((c) => c.signalId));
-  const invalid = signalIds.filter((id) => !candidateIds.has(id));
+  // Matrix v4 (2026-12-26): candidates are forces placed in the top-right quadrant of the current
+  // grid (matrix_placements_v.quadrant = 'critical'), the same rule set_axes enforces. This used
+  // to read the retired star-rating matrix_dots buckets, which rejected any force placed since
+  // v2 unless its stale bucket happened to agree, so the independence check, the re-axis preview
+  // and Build all failed for dragged forces. Unconfirmed (older) placements count: picking one as
+  // an axis confirms it where it sits (reaxis-modal.tsx).
+  const supabase = createClient();
+  const { data, error } = await supabase.from("matrix_placements_v").select("signal_id").eq("project_id", projectId).eq("quadrant", "critical").in("signal_id", signalIds);
+  if (error) throw error;
+  const ok = new Set(data.map((r) => r.signal_id));
+  const invalid = signalIds.filter((id) => !ok.has(id));
   if (invalid.length > 0) {
-    throw new Error(
-      `Axis selection rejected: signal(s) ${invalid.join(", ")} are not in the Critical Uncertainties bucket ` +
-        `(impact >= 4, uncertainty High). Schwartz's method requires axes to come from the highest-impact/` +
-        `highest-uncertainty forces only.`
-    );
+    throw new Error("Both forces must be in the top-right corner of the grid (they change your plans a lot and could go either way).");
   }
 }

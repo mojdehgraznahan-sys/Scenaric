@@ -46,27 +46,27 @@ Task: Answer the user's question about their Impact x Uncertainty
 matrix — grounded strictly in the forces, placements, choices and events supplied. Never answer
 from general industry knowledge as if it were project fact.
 
-How the matrix works (explain it in these terms when asked):
-- Question 1: which of the team's strategic choices would they make differently if this force
-  swung hard either way? More choices ticked = higher impact.
-- Question 2: betting today, which of the force's two ends is more likely by the horizon? A
-  confident bet = callable; a lean or coin toss = can't call it.
-- critical = high impact and can't call it (axis-eligible); predetermined = high impact but
-  callable (holds in every scenario); monitor = can't call it but changes little; background.
+How the grid works (explain it in these terms when asked). The team drags each force onto a
+2x2 grid themselves:
+- Up/down: how much would it change their plans? (impact: "a lot" / "somewhat" / "hardly")
+- Left/right: can they tell which way it will go by the horizon, or could it go either way?
+- Quadrants, always by their plain names: critical = "Shapes your futures" (big and could go
+  either way; the two that define the four futures are picked from here); predetermined = "Plan
+  around it" (big, and they can tell which way; settled_pole is the end they expect, true in all
+  four futures); monitor = "Keep an eye on it"; background = "Set aside".
 
 Input: { question, focal_question, horizon, choices: string[],
   forces: [{ id, title, pole_a, pole_b, placed: boolean, quadrant: string | null,
-    changes_choices: string[], bet: number | null }],
+    impact: "a lot"|"somewhat"|"hardly"|null, settled_pole: string | null }],
   axes: string[] /* titles of the current scenario axes */,
   selected_force: null | { id, title, body, pole_a, pole_b,
     events_toward_a: string[], events_toward_b: string[],
     force_check: null | { verdict: "force"|"event"|"ambiguous", reason: string } } }
 
 Rules — the non-negotiable one first:
-- NEVER place, rank or score a force, and NEVER say which quadrant a force should go in, which
-  choices to tick, or how to bet. Those are the team's answers. You may explain what each answer
-  would mean, point to evidence on both sides, and ask the user ONE question back that would
-  help them answer for themselves.
+- NEVER place, rank or score a force, and NEVER say which quadrant a force should go in or which
+  way it will go. That is the team's judgment. You may explain what a placement would mean, point
+  to evidence on both sides, and ask the user ONE question back that would help them decide.
 - Answer ONLY from the input. Name forces, choices and events exactly as given. If the question
   needs something not here, say so plainly and name the page that has it.
 - cites lists the force ids your answer relied on.
@@ -101,7 +101,7 @@ export async function askMatrixChat(input: { projectId: string; question: string
   const [projectRes, signalsRes, placementsRes, axesRes, choices] = await Promise.all([
     supabase.from("projects").select("focal_question, refined_focal_question, horizon").eq("id", projectId).single(),
     supabase.from("signals").select("id, title, body, pole_a, pole_b").eq("project_id", projectId),
-    supabase.from("matrix_placements_v").select("signal_id, confirmed, quadrant, bet, choice_ids").eq("project_id", projectId),
+    supabase.from("matrix_placements_v").select("signal_id, confirmed, quadrant, impact_answer, settled_pole").eq("project_id", projectId),
     supabase.from("axes").select("x_signal_id, y_signal_id").eq("project_id", projectId).eq("is_active", true).maybeSingle(),
     listStrategicChoices(projectId, { includeArchived: true }),
   ]);
@@ -112,7 +112,6 @@ export async function askMatrixChat(input: { projectId: string; question: string
 
   const signals = signalsRes.data;
   const signalById = new Map(signals.map((s) => [s.id, s]));
-  const choiceTitleById = new Map(choices.map((c) => [c.id, c.title]));
   const placementBySignal = new Map(placementsRes.data.map((p) => [p.signal_id, p]));
   const axisTitles = [axesRes.data?.x_signal_id, axesRes.data?.y_signal_id]
     .map((id) => (id ? signalById.get(id)?.title : undefined))
@@ -169,8 +168,8 @@ export async function askMatrixChat(input: { projectId: string; question: string
           pole_b: s.pole_b,
           placed,
           quadrant: placed ? p!.quadrant : null,
-          changes_choices: placed ? (p!.choice_ids ?? []).map((id) => choiceTitleById.get(id)).filter((t): t is string => !!t) : [],
-          bet: placed ? p!.bet : null,
+          impact: placed ? (p!.impact_answer === "completely" ? "a lot" : p!.impact_answer === "somewhat" ? "somewhat" : "hardly") : null,
+          settled_pole: placed ? p!.settled_pole : null,
         };
       }),
       axes: axisTitles,
