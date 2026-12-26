@@ -19,6 +19,8 @@ import { toTrackedEvent, type TrackedEventRow } from "@/lib/decision-tracking";
 import { DcSpark, DcTrend, DcScenarioDots, DcActionCard, DcBriefing, PHASE_LABEL, type ScenarioLite } from "@/components/decision-ui";
 import { slPole } from "@/components/signals/pole";
 import type { ActionCardRow } from "@/components/decision-ui";
+import { TrackEventsPanel } from "@/components/monitoring/track-events-panel";
+import { untrackEvent } from "@/lib/actions/event-monitoring";
 
 type Filter = "All" | "Changed" | "Helps target" | "Works against";
 
@@ -36,7 +38,23 @@ export function PageMonitoring() {
   const eventById = React.useMemo(() => new Map(store.events.map((e) => [e.id, e])), [store.events]);
   const signalById = React.useMemo(() => new Map(store.signals.map((s) => [s.id, s])), [store.signals]);
 
-  const { data, loading, actOnCard, reviewDiscovery } = useDecisions(projectId);
+  const { data, loading, refresh, actOnCard, reviewDiscovery } = useDecisions(projectId);
+  const readOnly = store.user.orgRole === "viewer";
+  const trackedIds = React.useMemo(() => new Set((data?.tracked ?? []).map((t) => t.eventId)), [data?.tracked]);
+  // Two-step "Stop tracking" on a tracked row: first click asks, second click removes.
+  const [confirmUntrack, setConfirmUntrack] = React.useState<string | null>(null);
+  const stopTracking = async (eventId: string) => {
+    if (!projectId) return;
+    try {
+      await untrackEvent(projectId, eventId);
+      if (store.monitoringAskAiContext?.selectedEvent?.id === eventId) store.setMonitoringAskAiContext({ selectedEvent: null });
+      await refresh();
+    } catch (err) {
+      console.error("[monitoring] failed to stop tracking event", err);
+    } finally {
+      setConfirmUntrack(null);
+    }
+  };
   const [filter, setFilter] = React.useState<Filter>("All");
   const [briefingOpen, setBriefingOpen] = React.useState(false);
 
@@ -92,11 +110,11 @@ export function PageMonitoring() {
           <h2 className="m-0 text-lg font-semibold">Monitoring</h2>
           <div className="mt-0.5 text-[13px] text-muted-foreground">Which future is arriving, what moved it, and what to do about it.</div>
           <div className="mt-4 rounded-[10px] border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
-            Monitoring starts once your storyline links events to scenarios.{" "}
-            <button onClick={() => navigate("/storyline")} className="font-semibold text-brand-orange700 underline">
-              Go to Storyline
-            </button>
+            Monitoring starts once you track events: link each one to the futures it would signal, below.
           </div>
+        </div>
+        <div className="mt-4">
+          <TrackEventsPanel projectId={projectId} events={store.events} trackedIds={trackedIds} scenarios={scenariosLite} readOnly={readOnly} onTracked={refresh} />
         </div>
       </div>
     );
@@ -328,6 +346,27 @@ export function PageMonitoring() {
                         {d ? `${LIKELIHOOD_LEVELS[model.hist[0]]} → ` : ""}
                         {LIKELIHOOD_LEVELS[last]}
                       </span>
+                      {!readOnly &&
+                        (confirmUntrack === row.eventId ? (
+                          <span className="flex items-center gap-1.5 text-[11px]" onClick={(e) => e.stopPropagation()}>
+                            <button onClick={() => stopTracking(row.eventId)} className="font-semibold text-[#B91C1C]">
+                              Stop tracking
+                            </button>
+                            <button onClick={() => setConfirmUntrack(null)} className="text-text-3">
+                              Keep
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setConfirmUntrack(row.eventId);
+                            }}
+                            className="text-[11px] text-text-3 hover:text-[#B91C1C]"
+                          >
+                            Stop tracking
+                          </button>
+                        ))}
                     </div>
                   </div>
                 );
@@ -438,6 +477,8 @@ export function PageMonitoring() {
             </div>
           </div>
         </div>
+
+        <TrackEventsPanel projectId={projectId} events={store.events} trackedIds={trackedIds} scenarios={scenariosLite} readOnly={readOnly} onTracked={refresh} />
       </div>
       {briefingOpen && <DcBriefing onClose={() => setBriefingOpen(false)} projectName={store.project.name} data={data} scenarios={scenariosLite} />}
     </div>

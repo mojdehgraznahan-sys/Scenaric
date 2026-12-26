@@ -15,6 +15,7 @@ import { runStructured } from "@/lib/ai/client";
 import { NotFoundError, ValidationError } from "@/lib/ai/errors";
 import { PERSONA_STRATEGIC_ADVISOR } from "@/lib/ai/personas";
 import { getProjectAiSettings } from "./project-ai-settings";
+import { getFuturesProgress } from "@/lib/scenarios/futures-progress";
 import { riskFromRobustCount } from "@/lib/strategy-risk";
 import { getOnboardingAnswers } from "./projects";
 import { decisionFraming } from "@/lib/onboarding/prompt-context";
@@ -116,17 +117,17 @@ export async function generateStrategicOptions(projectId: string): Promise<Gener
   // AI Analyst tab's "Use Schwartz framework strictly" toggle (project_ai_settings.
   // strict_schwartz_mode, default true) — when on, requires the same real prerequisite data
   // the Futures and Monitoring steps check (narrative on all 4 scenarios, ≥12 tracked events —
-  // 0062_step_status_per_step.sql) before this product extension can run at all. Implications
+  // 0065_futures_step_reads_futures_narratives.sql) before this product extension can run at all. Implications
   // are no longer required: nothing in the app creates them any more. When off, only this readiness check is skipped —
   // compute_steps_complete itself, and every other core-step data rule, is untouched either way.
   const aiSettings = await getProjectAiSettings(projectId, supabase);
   if (aiSettings.strict_schwartz_mode) {
-    const [{ count: narrativeCount }, { data: eventLinks }] = await Promise.all([
-      supabase.from("scenarios").select("id", { count: "exact", head: true }).eq("project_id", projectId).not("narrative", "is", null),
+    const [futures, { data: eventLinks }] = await Promise.all([
+      getFuturesProgress(supabase, projectId),
       supabase.from("event_scenario_links").select("event_id").eq("project_id", projectId),
     ]);
     const trackedEventCount = new Set((eventLinks ?? []).map((l) => l.event_id)).size;
-    if ((narrativeCount ?? 0) < 4 || trackedEventCount < 12) {
+    if (futures.withNarrative < 4 || trackedEventCount < 12) {
       throw new ValidationError(
         "Strict Schwartz Mode is on — finish Futures (narratives for all 4 scenarios) and Monitoring (≥12 tracked events) before generating strategic options, or turn off strict mode in Settings → AI Analyst to generate early."
       );

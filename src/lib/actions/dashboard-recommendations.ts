@@ -18,6 +18,7 @@ import { runStructured } from "@/lib/ai/client";
 import { PERSONA_STRATEGIC_ADVISOR } from "@/lib/ai/personas";
 import { getProjectDashboard } from "./dashboard";
 import { firstOpenStep, type StepId, type StepStatus } from "@/lib/step-tracker";
+import { getFuturesProgress } from "@/lib/scenarios/futures-progress";
 
 export interface NextGate {
   /** The first step (step-tracker.ts's STEPS) that isn't done yet. */
@@ -67,14 +68,9 @@ export async function getNextGate(projectId: string, status: StepStatus): Promis
       return gate(data ? 1 : 0, 1);
     }
     case "futures": {
-      // Two conditions: 4 plausible scenarios, then a narrative on all 4. Report whichever is short.
-      const [plausible, narratives] = await Promise.all([
-        supabase.from("scenarios").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("plausible", true),
-        supabase.from("scenarios").select("id", { count: "exact", head: true }).eq("project_id", projectId).not("narrative", "is", null),
-      ]);
-      if (plausible.error) throw plausible.error;
-      if (narratives.error) throw narratives.error;
-      return (plausible.count ?? 0) < 4 ? gate(plausible.count ?? 0, 4) : gate(narratives.count ?? 0, 4);
+      // 4 plausible current scenarios, then a narrative on all 4. Report whichever is short.
+      const p = await getFuturesProgress(supabase, projectId);
+      return p.plausible < 4 ? gate(p.plausible, 4) : gate(p.withNarrative, 4);
     }
     case "monitoring": {
       // Distinct events with at least one event_scenario_links row for the project.
