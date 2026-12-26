@@ -299,7 +299,7 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
         <div>
           <div className="text-sm font-semibold">Your story</div>
           <div className="mt-0.5 text-xs text-muted-foreground">
-            The AI&apos;s narrative of the uncertainties you face, ending with your focal question. Edit it here; it saves as you type.
+            Where you stand, what you can&apos;t yet know, and the big question you want answered. Change anything you like; it saves as you type.
           </div>
         </div>
         {narrative || writeNow ? (

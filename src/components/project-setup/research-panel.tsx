@@ -79,7 +79,7 @@ export function ResearchPanel({
           <span className="text-[12.5px] leading-[1.5] text-[#4B5563]">
             {research
               ? "Findings go into your Knowledge Base and feed the narrative."
-              : `Ask the AI to scan ${industry.toLowerCase()} for competitor moves, regulation, market shifts and news.`}
+              : `Get a quick read on what's changing in ${industry.toLowerCase()}: competitor moves, new regulation, market shifts and recent news.`}
           </span>
           {!readOnly && (
             <Button variant="ghost" size="sm" className="self-start" disabled={busy || research?.runsLeftThisHour === 0} onClick={run}>
