@@ -71,9 +71,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
         <AiCreditsBanner />
         <TopBar page={page} />
-        <div style={{ flex: 1, overflow: "hidden", display: "flex" }}>{children}</div>
+        {/* Keyed on the active project: switching projects remounts the page, so no page can keep
+            showing the previous project's data in its own state while the new project loads
+            (Signals showed another project's forces right after onboarding, 2026-12-26). */}
+        <div style={{ flex: 1, overflow: "hidden", display: "flex" }}>
+          <React.Fragment key={store.activeProjectId ?? "no-project"}>{children}</React.Fragment>
+        </div>
       </div>
       <AskAI
+        // Same reason: chat history, selections and results belong to one project.
+        key={store.activeProjectId ?? "no-project"}
         context={
           page === "matrix"
             ? "matrix"

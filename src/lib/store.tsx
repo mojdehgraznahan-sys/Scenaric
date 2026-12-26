@@ -707,10 +707,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // Clear first, on every switch: never show the previous project's data while this one loads.
+    setMatrixDots([]);
+    setPendingScoringCount(0);
+    setPendingScoringIds([]);
     if (!activeProjectId) {
-      setMatrixDots([]);
-      setPendingScoringCount(0);
-      setPendingScoringIds([]);
       setMatrixDotsLoading(false);
       return;
     }
@@ -729,12 +730,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [forceChecks, setForceChecksState] = useState<Record<string, ForceCheck>>({});
 
   useEffect(() => {
+    // Clear first, on every switch: never show the previous project's data while this one loads.
+    setMatrixPlacements([]);
+    setScenarioAxisIdsState([]);
+    setAxisHeadlinesState({});
+    setStrategicChoicesState([]);
+    setForceChecksState({});
     if (!activeProjectId) {
-      setMatrixPlacements([]);
-      setScenarioAxisIdsState([]);
-      setAxisHeadlinesState({});
-      setStrategicChoicesState([]);
-      setForceChecksState({});
       setMatrixPlacementsLoading(false);
       return;
     }
@@ -851,8 +853,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // Clear first, on every switch: never show the previous project's data while this one loads.
+    setSignalsState([]);
     if (!activeProjectId) {
-      setSignalsState([]);
       setSignalsLoading(false);
       return;
     }
@@ -942,8 +945,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // Clear first, on every switch: never show the previous project's data while this one loads.
+    setEventsState([]);
     if (!activeProjectId) {
-      setEventsState([]);
       setEventsLoading(false);
       return;
     }
@@ -1135,8 +1139,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // Clear first, on every switch: never show the previous project's data while this one loads.
+    setScenarios([]);
     if (!activeProjectId) {
-      setScenarios([]);
       setScenariosLoading(false);
       return;
     }
