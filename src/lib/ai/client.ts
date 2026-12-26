@@ -7,6 +7,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { AIGenerationFailedError, ResearchModeNotAllowedError } from "./errors";
 import { AICreditsExhaustedError, isCreditsExhaustedApiError } from "./credits";
 
@@ -158,6 +159,10 @@ interface RunStructuredOptions<T extends z.ZodTypeAny> {
    *  a final failure after 2 real attempts is rarely a transient blip worth re-trying on every
    *  subsequent load — this bounds that to once per cooldown window instead of forever. */
   failureCooldownMs?: number;
+  /** The workspace this call's usage counts against (Settings › Billing). Normally left out:
+   *  it's taken from the project, or for a call with no project yet (onboarding) from the
+   *  signed-in user's workspace. Pass it only where neither exists, e.g. a background job. */
+  orgId?: string | null;
 }
 
 // Admin client — same reasoning as logRun below: a cache lookup shouldn't depend on the
@@ -222,8 +227,53 @@ function confidenceFrom(output: unknown): string | null {
   return null;
 }
 
+// Which workspace an AI call belongs to (ai_runs.org_id, 0064). Project → org lookups are
+// cached per server instance: a project never changes workspace. Best effort: a call is never
+// blocked because its workspace couldn't be worked out; its usage is then logged without one.
+const orgIdByProject = new Map<string, string>();
+async function resolveOrgId(projectId: string | null, explicit: string | null | undefined): Promise<string | null> {
+  if (explicit) return explicit;
+  try {
+    if (projectId) {
+      const cached = orgIdByProject.get(projectId);
+      if (cached) return cached;
+      const { data, error } = await createAdminClient().from("projects").select("org_id").eq("id", projectId).maybeSingle();
+      if (error) throw error;
+      if (data?.org_id) {
+        if (orgIdByProject.size > 1000) orgIdByProject.clear();
+        orgIdByProject.set(projectId, data.org_id);
+      }
+      return data?.org_id ?? null;
+    }
+    // No project yet: the signed-in user's workspace (the viewed one, for a super admin in view-as).
+    // Outside a user's request (e.g. a cron job) there's no session and this is null.
+    const { data, error } = await createClient().rpc("current_org_id");
+    if (error) throw error;
+    return data ?? null;
+  } catch (err) {
+    console.error("[ai/client] couldn't work out the workspace for an AI call", err);
+    return null;
+  }
+}
+
+/** Token counts summed over every attempt of one runStructured call. */
+type TokenUsage = Pick<Anthropic.Usage, "input_tokens" | "output_tokens"> & {
+  cache_creation_input_tokens: number;
+  cache_read_input_tokens: number;
+};
+function addUsage(total: TokenUsage | null, u: Anthropic.Usage | null | undefined): TokenUsage | null {
+  if (!u) return total;
+  return {
+    input_tokens: (total?.input_tokens ?? 0) + (u.input_tokens ?? 0),
+    output_tokens: (total?.output_tokens ?? 0) + (u.output_tokens ?? 0),
+    cache_creation_input_tokens: (total?.cache_creation_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0),
+    cache_read_input_tokens: (total?.cache_read_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
+  };
+}
+
 async function logRun(args: {
   projectId: string | null;
+  orgId: string | null;
   step: string;
   promptVersion: string;
   inputHash: string;
@@ -232,7 +282,7 @@ async function logRun(args: {
   batchId: string | null;
   usedWebSearch: boolean;
   page: string | null;
-  usage: Anthropic.Usage | null;
+  usage: TokenUsage | null;
 }) {
   // Service-role client: audit-log writes shouldn't depend on the acting user's own row
   // permissions, and this is the only way to log a pre-project call (project_id: null),
@@ -240,6 +290,7 @@ async function logRun(args: {
   const supabase = createAdminClient();
   const { error } = await supabase.from("ai_runs").insert({
     project_id: args.projectId,
+    org_id: args.orgId,
     step: args.step,
     prompt_version: args.promptVersion,
     input_hash: args.inputHash,
@@ -294,6 +345,8 @@ export async function runStructured<T extends z.ZodTypeAny>(opts: RunStructuredO
   } = opts;
   const promptVersion = opts.promptVersion || "v1";
   const inputHash = inputHashFor(input);
+  // Looked up in parallel with the AI call itself; only needed when logging.
+  const orgIdPromise = resolveOrgId(projectId, opts.orgId);
 
   // Loud, request-time enforcement of SCHWARTZ_METHODOLOGY_SKILL.md's research-mode policy —
   // fires before any Anthropic call is made, so a disallowed step can never silently get
@@ -349,6 +402,8 @@ export async function runStructured<T extends z.ZodTypeAny>(opts: RunStructuredO
   };
 
   let lastReason: "refusal" | "schema_validation_failed" = "schema_validation_failed";
+  // Every attempt costs tokens, including one that's retried, so all of them count.
+  let spent: TokenUsage | null = null;
 
   for (let i = 0; i < 2; i++) {
     // .parse() can either return parsed_output: null / stop_reason: "refusal" on a normal
@@ -374,6 +429,7 @@ export async function runStructured<T extends z.ZodTypeAny>(opts: RunStructuredO
       continue;
     }
 
+    spent = addUsage(spent, response.usage);
     if (response.stop_reason === "refusal") {
       lastReason = "refusal";
       continue;
@@ -385,6 +441,7 @@ export async function runStructured<T extends z.ZodTypeAny>(opts: RunStructuredO
 
     await logRun({
       projectId,
+      orgId: await orgIdPromise,
       step,
       promptVersion,
       inputHash,
@@ -393,7 +450,7 @@ export async function runStructured<T extends z.ZodTypeAny>(opts: RunStructuredO
       batchId,
       usedWebSearch: !!webSearch,
       page,
-      usage: response.usage,
+      usage: spent,
     });
     await setCreditsExhausted(false);
     return response.parsed_output;
@@ -401,6 +458,7 @@ export async function runStructured<T extends z.ZodTypeAny>(opts: RunStructuredO
 
   await logRun({
     projectId,
+    orgId: await orgIdPromise,
     step,
     promptVersion,
     inputHash,
@@ -409,7 +467,7 @@ export async function runStructured<T extends z.ZodTypeAny>(opts: RunStructuredO
     batchId,
     usedWebSearch: !!webSearch,
     page,
-    usage: null,
+    usage: spent,
   });
   throw new AIGenerationFailedError(step, lastReason, 2);
 }

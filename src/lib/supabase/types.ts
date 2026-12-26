@@ -1526,11 +1526,13 @@ export interface Database {
           output_tokens: number | null;
           cache_creation_input_tokens: number | null;
           cache_read_input_tokens: number | null;
+          org_id: string | null;
           created_at: string;
         };
         Insert: {
           id?: string;
           project_id?: string | null;
+          org_id?: string | null;
           step: string;
           prompt_version: string;
           input_hash: string;
@@ -2578,6 +2580,19 @@ export interface Database {
       compute_steps_complete: {
         Args: { p_project_id: string };
         Returns: number;
+      };
+      workspace_ai_usage: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          project_id: string | null;
+          project_name: string | null;
+          month: string;
+          call_count: number;
+          input_tokens: number;
+          output_tokens: number;
+          cache_creation_input_tokens: number;
+          cache_read_input_tokens: number;
+        }[];
       };
       compute_step_status: {
         Args: { p_project_id: string };

@@ -1,23 +1,12 @@
 "use server";
 
-// GET /projects/:id/ai-usage — Settings page's Billing tab. Rolls up ai_runs' token columns
-// (0051_ai_runs_token_usage.sql) for one project via project_ai_token_totals, then estimates
-// $ cost client-side since the Anthropic API never returns cost directly.
+// AI token usage and its estimated cost. Costs come from src/lib/ai/usage-cost.ts (the one
+// price table), since the Anthropic API returns token counts, never prices.
+//  * getWorkspaceAiUsage — Settings › Billing: the whole workspace.
+//  * getProjectAiUsage — one project, for GET /projects/:id/ai-usage (no longer used by the UI).
 import { createClient } from "@/lib/supabase/server";
-
-// claude-sonnet-5 is the one model every runStructured() call uses (client.ts's MODEL) —
-// no per-call model selection exists today, so a single fixed rate table is accurate for
-// every row. Base input/output rates are Anthropic's published per-1M-token price; the cache
-// write/read rates are the standard ephemeral-cache multipliers (1.25x / 0.1x of the base
-// input rate) applied to every call here, since runStructured always caches its system
-// preamble (client.ts's cache_control). Revisit this table if MODEL ever changes or a
-// call site gets a per-call model override.
-const SONNET_5_RATE_PER_MTOK = {
-  input: 2.0,
-  output: 10.0,
-  cacheWrite: 2.5,
-  cacheRead: 0.2,
-};
+import { summariseWorkspaceUsage, type WorkspaceAiUsage } from "@/lib/ai/workspace-usage";
+import { estimateCostUsd } from "@/lib/ai/usage-cost";
 
 export interface ProjectAiUsage {
   callCount: number;
@@ -39,12 +28,7 @@ export async function getProjectAiUsage(projectId: string): Promise<ProjectAiUsa
   const cacheCreationInputTokens = data.cache_creation_input_tokens;
   const cacheReadInputTokens = data.cache_read_input_tokens;
 
-  const estimatedCostUsd =
-    (inputTokens * SONNET_5_RATE_PER_MTOK.input +
-      outputTokens * SONNET_5_RATE_PER_MTOK.output +
-      cacheCreationInputTokens * SONNET_5_RATE_PER_MTOK.cacheWrite +
-      cacheReadInputTokens * SONNET_5_RATE_PER_MTOK.cacheRead) /
-    1_000_000;
+  const estimatedCostUsd = estimateCostUsd({ inputTokens, outputTokens, cacheCreationInputTokens, cacheReadInputTokens });
 
   return {
     callCount: data.call_count,
@@ -54,4 +38,14 @@ export async function getProjectAiUsage(projectId: string): Promise<ProjectAiUsa
     cacheReadInputTokens,
     estimatedCostUsd,
   };
+}
+
+// The signed-in user's workspace AI usage — this month, last month, all time, recent months
+// and each project — from workspace_ai_usage() (0064), which only reads the caller's own
+// workspace. Nothing is charged: during the beta this is shown for information only.
+export async function getWorkspaceAiUsage(): Promise<WorkspaceAiUsage> {
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc("workspace_ai_usage");
+  if (error) throw error;
+  return summariseWorkspaceUsage(data ?? []);
 }

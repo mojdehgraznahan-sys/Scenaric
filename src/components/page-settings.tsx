@@ -14,7 +14,9 @@ import { SettingsProjectTab } from "@/components/settings-project-tab";
 import type { ProjectAiSettings } from "@/lib/actions/project-ai-settings";
 import type { IntegrationCard } from "@/lib/actions/project-integrations";
 import type { ProjectBilling } from "@/lib/actions/billing";
-import type { ProjectAiUsage } from "@/lib/actions/ai-usage";
+import { getWorkspaceAiUsage } from "@/lib/actions/ai-usage";
+import type { UsageTotals, WorkspaceAiUsage } from "@/lib/ai/workspace-usage";
+import { AI_MODEL_LABEL } from "@/lib/ai/usage-cost";
 
 const TABS = ["Project", "Team", "AI Analyst", "Integrations", "Billing"];
 
@@ -190,7 +192,8 @@ export function PageSettings() {
 
   // ---- Billing tab ----
   const [billing, setBilling] = React.useState<ProjectBilling | null>(null);
-  const [aiUsage, setAiUsage] = React.useState<ProjectAiUsage | null>(null);
+  const [aiUsage, setAiUsage] = React.useState<WorkspaceAiUsage | null>(null);
+  const [aiUsageError, setAiUsageError] = React.useState(false);
 
   React.useEffect(() => {
     if (!projectId) return;
@@ -210,23 +213,23 @@ export function PageSettings() {
     };
   }, [projectId]);
 
+  // Workspace-wide, not per project: loaded when the Billing tab opens, fresh each time.
   React.useEffect(() => {
-    if (!projectId) return;
+    if (tab !== "Billing") return;
     let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`/api/projects/${projectId}/ai-usage`);
-        if (!res.ok) throw new Error(`Request failed (${res.status}).`);
-        const data = await res.json();
-        if (!cancelled) setAiUsage(data);
-      } catch (err) {
+    setAiUsageError(false);
+    getWorkspaceAiUsage()
+      .then((u) => {
+        if (!cancelled) setAiUsage(u);
+      })
+      .catch((err) => {
         console.error("[settings] failed to load AI usage", err);
-      }
-    })();
+        if (!cancelled) setAiUsageError(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [tab]);
 
   return (
     <div className="scroll-y flex-1 overflow-y-auto p-5">
@@ -366,38 +369,114 @@ export function PageSettings() {
                 Manage subscription
               </Button>
 
-              <div className="mt-6 rounded-[10px] border border-border bg-bg p-4">
-                <div className="mb-1 font-mono text-[11px] uppercase tracking-[0.06em] text-text-3">AI USAGE — THIS PROJECT</div>
-                {aiUsage ? (
-                  <>
-                    <div className="mt-2 grid grid-cols-3 gap-3">
-                      <div>
-                        <div className="text-xl font-semibold tracking-[-0.015em]">{aiUsage.callCount.toLocaleString()}</div>
-                        <div className="text-[12px] text-muted-foreground">AI calls logged</div>
-                      </div>
-                      <div>
-                        <div className="text-xl font-semibold tracking-[-0.015em]">
-                          {(aiUsage.inputTokens + aiUsage.outputTokens).toLocaleString()}
-                        </div>
-                        <div className="text-[12px] text-muted-foreground">tokens (in + out)</div>
-                      </div>
-                      <div>
-                        <div className="text-xl font-semibold tracking-[-0.015em]">${aiUsage.estimatedCostUsd.toFixed(2)}</div>
-                        <div className="text-[12px] text-muted-foreground">estimated spend</div>
-                      </div>
-                    </div>
-                    <p className="m-0 mt-3 text-[12px] text-muted-foreground">
-                      Estimated from logged token counts at Claude Sonnet 5&apos;s published rates — not an actual invoice.
-                    </p>
-                  </>
-                ) : (
-                  <div className="text-[13px] text-muted-foreground">Loading…</div>
-                )}
+              <div className="mt-6">
+                <WorkspaceAiUsagePanel usage={aiUsage} failed={aiUsageError} />
               </div>
             </div>
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+// ---- Billing › AI usage (workspace) ----
+
+const fmtTokens = (n: number) =>
+  n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1)}k` : n.toLocaleString();
+const fmtUsd = (n: number) => (n > 0 && n < 0.01 ? "< $0.01" : `$${n.toFixed(2)}`);
+const fmtMonth = (key: string, opts: Intl.DateTimeFormatOptions = { month: "long", year: "numeric" }) =>
+  new Date(`${key}T00:00:00Z`).toLocaleDateString(undefined, { ...opts, timeZone: "UTC" });
+
+function UsageStat({ label, totals }: { label: string; totals: UsageTotals }) {
+  return (
+    <div className="rounded-lg border border-border bg-white p-3">
+      <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">{label}</div>
+      <div className="mt-1 text-xl font-semibold tracking-[-0.015em]">{fmtTokens(totals.totalTokens)}</div>
+      <div className="text-[12px] text-muted-foreground">
+        tokens · {totals.callCount.toLocaleString()} AI call{totals.callCount === 1 ? "" : "s"}
+      </div>
+      <div className="mt-1 text-[12px] text-[#374151]">≈ {fmtUsd(totals.estimatedCostUsd)}</div>
+    </div>
+  );
+}
+
+function WorkspaceAiUsagePanel({ usage, failed }: { usage: WorkspaceAiUsage | null; failed: boolean }) {
+  const maxMonth = Math.max(1, ...(usage?.months.map((m) => m.totals.totalTokens) ?? [0]));
+  return (
+    <div className="rounded-[10px] border border-border bg-bg p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-3">AI usage — this workspace</div>
+        <span className="rounded-full bg-[#ECFDF5] px-2 py-px text-[11px] font-medium text-[#047857]">Free during the beta</span>
+      </div>
+      <p className="m-0 mt-1 text-[12.5px] leading-[1.5] text-muted-foreground">
+        Every AI feature in every project of this workspace counts here. AI use isn&apos;t charged during the beta; this shows how much your
+        workspace uses.
+      </p>
+
+      {failed ? (
+        <div className="mt-3 text-[13px] text-[#B91C1C]">Couldn&apos;t load AI usage. Try again in a moment.</div>
+      ) : !usage ? (
+        <div className="mt-3 text-[13px] text-muted-foreground">Loading…</div>
+      ) : usage.allTime.callCount === 0 ? (
+        <div className="mt-3 text-[13px] text-muted-foreground">No AI usage yet.</div>
+      ) : (
+        <>
+          <div className="mt-3 grid grid-cols-3 gap-3 max-[700px]:grid-cols-1">
+            <UsageStat label={`This month · ${fmtMonth(usage.months[0].month, { month: "short" })}`} totals={usage.thisMonth} />
+            <UsageStat label={`Last month · ${fmtMonth(usage.months[1].month, { month: "short" })}`} totals={usage.lastMonth} />
+            <UsageStat label="All time" totals={usage.allTime} />
+          </div>
+
+          <div className="mt-4">
+            <div className="mb-1.5 text-[12.5px] font-semibold">Last {usage.months.length} months</div>
+            <div className="flex flex-col gap-1">
+              {usage.months.map((m) => (
+                <div key={m.month} className="grid grid-cols-[110px_minmax(0,1fr)_120px] items-center gap-2 text-[12px]">
+                  <span className="text-muted-foreground">{fmtMonth(m.month, { month: "short", year: "numeric" })}</span>
+                  <div className="h-2 overflow-hidden rounded-full bg-[#F3F4F6]">
+                    <div className="h-full rounded-full bg-brand-orange" style={{ width: `${(m.totals.totalTokens / maxMonth) * 100}%` }} />
+                  </div>
+                  <span className="text-right text-[#374151]">
+                    {fmtTokens(m.totals.totalTokens)} · {fmtUsd(m.totals.estimatedCostUsd)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <div className="mb-1.5 text-[12.5px] font-semibold">By project</div>
+            <table className="w-full border-collapse text-[12.5px]">
+              <thead>
+                <tr className="text-left font-mono text-[10.5px] uppercase tracking-[0.05em] text-text-3">
+                  <th className="py-1 font-medium">Project</th>
+                  <th className="py-1 text-right font-medium">This month</th>
+                  <th className="py-1 text-right font-medium">All time</th>
+                  <th className="py-1 text-right font-medium">≈ Cost (all time)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {usage.byProject.map((p) => (
+                  <tr key={p.projectId ?? "none"} className="border-t border-border">
+                    <td className="py-1.5">
+                      {p.projectId ? p.name ?? "Untitled project" : <span className="text-muted-foreground">Project setup and deleted projects</span>}
+                    </td>
+                    <td className="py-1.5 text-right">{fmtTokens(p.thisMonth.totalTokens)}</td>
+                    <td className="py-1.5 text-right">{fmtTokens(p.allTime.totalTokens)}</td>
+                    <td className="py-1.5 text-right">{fmtUsd(p.allTime.estimatedCostUsd)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <p className="m-0 mt-3 text-[11.5px] leading-[1.5] text-muted-foreground">
+            Costs are estimates from token counts at {AI_MODEL_LABEL}&apos;s published rates, not an invoice. Months are calendar months in UTC.
+            Usage from before this view existed only counts where it was linked to a project.
+          </p>
+        </>
+      )}
     </div>
   );
 }
