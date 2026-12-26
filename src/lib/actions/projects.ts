@@ -12,6 +12,7 @@ import type { Database } from "@/lib/supabase/types";
 import { ValidationError } from "@/lib/ai/errors";
 import { nextCopyName } from "@/lib/projects/name";
 import { assertProjectRenameAvailable, duplicateNameError, orgProjectNames } from "@/lib/projects/name-guard";
+import { pickSections, writeNarrative } from "@/lib/onboarding/narrative-store";
 
 // company (0060) is omitted: list_projects_with_progress returns a fixed column list without it.
 export type ProjectRow = Omit<Database["public"]["Tables"]["projects"]["Row"], "company">;
@@ -119,6 +120,8 @@ export async function renameProject(id: string, rawName: string): Promise<Projec
   return data;
 }
 
+// Copies the project's basics and its setup (Settings › Project): the onboarding answers and the
+// current story. Research, signals, scenarios and everything later are not copied.
 export async function duplicateProject(id: string): Promise<ProjectRow> {
   const supabase = createClient();
   const { data: source, error: readError } = await supabase.from("projects").select("*").eq("id", id).single();
@@ -135,14 +138,55 @@ export async function duplicateProject(id: string): Promise<ProjectRow> {
       // "X (Copy)", or "X (Copy 2)", … when an earlier copy already has that name.
       name: nextCopyName(source.name, (await orgProjectNames(supabase, source.org_id)).map((p) => p.name)),
       focal_question: source.focal_question,
+      refined_focal_question: source.refined_focal_question,
       horizon: source.horizon,
       industry: source.industry,
+      company: source.company,
       summary: source.summary,
       created_by: user?.id,
     })
     .select()
     .single();
   if (error) throw duplicateNameError(error);
+
+  const [{ data: answers, error: answersReadError }, { data: story, error: storyReadError }] = await Promise.all([
+    supabase.from("onboarding_answers").select("*").eq("project_id", id).maybeSingle(),
+    supabase.from("project_narratives").select("*").eq("project_id", id).maybeSingle(),
+  ]);
+  if (answersReadError) throw answersReadError;
+  if (storyReadError) throw storyReadError;
+
+  if (answers) {
+    // Same answers and setup status: a finished setup stays finished, an unfinished one shows
+    // "Finish setup" on the copy too.
+    const { error: answersError } = await supabase.from("onboarding_answers").insert({
+      project_id: data.id,
+      company_name: answers.company_name,
+      keeps_awake: answers.keeps_awake,
+      decision_5to10yr: answers.decision_5to10yr,
+      owner_and_deadline: answers.owner_and_deadline,
+      if_wrong_breaks: answers.if_wrong_breaks,
+      oracle_q1: answers.oracle_q1,
+      oracle_q2: answers.oracle_q2,
+      oracle_q3: answers.oracle_q3,
+      best_case_and_path: answers.best_case_and_path,
+      worst_case_and_pivots: answers.worst_case_and_pivots,
+      turning_points: answers.turning_points,
+      inevitable: answers.inevitable,
+      genuinely_uncertain: answers.genuinely_uncertain,
+      dependencies: answers.dependencies,
+      uncertain_most: answers.uncertain_most,
+      need_to_know: answers.need_to_know,
+      completed_at: answers.completed_at,
+      updated_by: user?.id ?? null,
+    });
+    if (answersError) throw answersError;
+  }
+  if (story) {
+    // Through the story's own save, so the copy starts with a version and a matching focal question.
+    await writeNarrative(supabase, data.id, pickSections(story), { edited: story.edited, source: story.source, reason: "autosave" });
+  }
+
   revalidatePath("/projects");
   return data;
 }

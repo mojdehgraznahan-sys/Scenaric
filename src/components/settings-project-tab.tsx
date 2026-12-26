@@ -18,13 +18,13 @@ import { FIELD_LABEL, HorizonCards, INPUT_CLASS, IndustrySelect } from "@/compon
 import { ResearchPanel } from "@/components/project-setup/research-panel";
 import { NarrativeEditor } from "@/components/project-setup/narrative-editor";
 import { countAnswered, fill, fillContext, isIndustry, QUESTION_SETS, TOTAL_QUESTIONS, type AnswerKey, type Answers, type Horizon } from "@/lib/onboarding/config";
-import { getSetupState, saveAnswers, updateProjectBasics, type SetupState } from "@/lib/actions/onboarding-v3";
+import { getSetupState, type SetupState } from "@/lib/actions/onboarding-v3";
+import { useAnswersAutosave, useBasicsAutosave } from "@/components/project-setup/autosave";
 import { getNarrative } from "@/lib/actions/narrative";
 import type { IndustryResearch } from "@/lib/actions/ai-industry-research";
 import type { StoredNarrative } from "@/lib/onboarding/narrative-store";
 import type { OrgRole } from "@/lib/supabase/types";
 
-const SAVE_DEBOUNCE_MS = 500;
 
 function errorText(err: unknown, fallback: string): string {
   const m = err instanceof Error ? err.message : "";
@@ -52,7 +52,6 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
   const [writeNow, setWriteNow] = React.useState(false);
 
   const [open, setOpen] = React.useState<string | null>(QUESTION_SETS[0].id);
-  const [savingAnswers, setSavingAnswers] = React.useState(false);
   const [answersError, setAnswersError] = React.useState<string | null>(null);
 
   // ── Load ──
@@ -103,73 +102,34 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
     return () => window.removeEventListener("fm:project-settings-updated", onUpdated);
   }, [projectId, store]);
 
-  // ── Basics autosave (500 ms) ──
-  const lastSaved = React.useRef<string>("");
-  React.useEffect(() => {
-    if (!projectId || loadedFor.current !== projectId || readOnly) return;
-    const snapshot = JSON.stringify({ name, horizon, company, industry });
-    if (!lastSaved.current) {
-      lastSaved.current = snapshot; // the values just loaded — nothing to save
-      return;
-    }
-    if (snapshot === lastSaved.current || name.trim().length < 2 || nameTaken) return;
-    const t = setTimeout(async () => {
-      try {
-        await updateProjectBasics(projectId, {
-          name,
-          horizon,
-          company,
-          // Industry is only ever sent once the user has chosen one; it can't be cleared.
-          ...(isIndustry(industry) ? { industry } : {}),
-        });
-        lastSaved.current = snapshot;
-        setSavedAt(Date.now());
-        // Sidebar, top bar and other pages read the project list.
-        store.refreshProjects().catch(() => {});
-      } catch (err) {
-        toast(errorText(err, "Couldn't save that change — try again."));
-      }
-    }, SAVE_DEBOUNCE_MS);
-    return () => clearTimeout(t);
-  }, [projectId, readOnly, name, horizon, company, industry, nameTaken, store, toast, state]);
-  React.useEffect(() => {
-    lastSaved.current = "";
-  }, [projectId]);
-
-  // ── Answers: autosave 500 ms after typing stops (same as onboarding) ──
-  // Only changed keys are sent. On failure the text stays where it is and the next keystroke
-  // retries — nothing the user typed is thrown away. Anything pending is saved before the
-  // project changes or the page closes.
-  const pendingAnswers = React.useRef<{ projectId: string | null; patch: Answers }>({ projectId: null, patch: {} });
-  const answersTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flushAnswers = React.useCallback(async () => {
-    if (answersTimer.current) clearTimeout(answersTimer.current);
-    answersTimer.current = null;
-    const { projectId: target, patch } = pendingAnswers.current;
-    pendingAnswers.current = { projectId: target, patch: {} };
-    if (!target || Object.keys(patch).length === 0) return;
-    setSavingAnswers(true);
-    try {
-      await saveAnswers(target, patch);
+  // ── Autosave (shared with onboarding: project-setup/autosave.ts) ──
+  // Basics save whenever they change and the name is valid; the industry is sent once chosen.
+  useBasicsAutosave({
+    projectId,
+    ready: !!state && loadedFor.current === projectId,
+    basics: { name, horizon, company, industry },
+    canSave: !readOnly && name.trim().length >= 2 && !nameTaken,
+    onSaved: () => {
+      setSavedAt(Date.now());
+      // Sidebar, top bar and other pages read the project list.
+      store.refreshProjects().catch(() => {});
+    },
+    onError: (err) => toast(errorText(err, "Couldn't save that change — try again.")),
+  });
+  const answersAutosave = useAnswersAutosave({
+    projectId,
+    onSaved: () => {
       setAnswersError(null);
       setSavedAt(Date.now());
-    } catch (err) {
-      // Keep it queued (newer keystrokes win) so the next change retries it.
-      pendingAnswers.current = { projectId: target, patch: { ...patch, ...pendingAnswers.current.patch } };
-      setAnswersError(errorText(err, "Your last answer didn't save. Keep typing to try again."));
-    } finally {
-      setSavingAnswers(false);
-    }
-  }, []);
+    },
+    onError: (err) => setAnswersError(errorText(err, "Your last answer didn't save. Keep typing to try again.")),
+  });
+  const savingAnswers = answersAutosave.saving;
   const setAnswer = (id: AnswerKey, value: string) => {
     if (!projectId || readOnly) return;
     setAnswers((a) => ({ ...a, [id]: value }));
-    pendingAnswers.current = { projectId, patch: { ...pendingAnswers.current.patch, [id]: value } };
-    if (answersTimer.current) clearTimeout(answersTimer.current);
-    answersTimer.current = setTimeout(flushAnswers, SAVE_DEBOUNCE_MS);
+    answersAutosave.queue(id, value);
   };
-  // Save anything pending when switching project or leaving the page.
-  React.useEffect(() => () => void flushAnswers(), [projectId, flushAnswers]);
 
   const onNarrativeSaved = React.useCallback(
     (n: StoredNarrative) => {

@@ -42,7 +42,8 @@ import {
 } from "@/lib/onboarding/config";
 import { DUPLICATE_PROJECT_NAME_MESSAGE, isProjectNameTaken } from "@/lib/projects/name";
 import { AiCreditsBanner } from "@/components/ai-credits-banner";
-import { completeOnboarding, createSetupProject, getSetupState, saveAnswers, updateProjectBasics } from "@/lib/actions/onboarding-v3";
+import { useAnswersAutosave, useBasicsAutosave } from "@/components/project-setup/autosave";
+import { completeOnboarding, createSetupProject, getSetupState } from "@/lib/actions/onboarding-v3";
 import { draftStrategicChoices } from "@/lib/actions/ai-choices";
 import { suggestForces } from "@/lib/actions/ai-suggest-forces";
 import type { IndustryResearch } from "@/lib/actions/ai-industry-research";
@@ -50,7 +51,6 @@ import type { StoredNarrative } from "@/lib/onboarding/narrative-store";
 
 // "Use the example project" / "Fill with example answers" — demo builds only.
 const DEMO = process.env.NEXT_PUBLIC_DEMO === "1";
-const SAVE_DEBOUNCE_MS = 500;
 
 type Phase = "project" | "story" | "narrative";
 
@@ -157,44 +157,24 @@ function Onboarding() {
     return creatingRef.current;
   }, [projectId, name, nameTaken, horizon, company, industry, store]);
 
-  // ── Basics autosave, once the project exists ──
-  const basicsLoaded = React.useRef(false);
-  React.useEffect(() => {
-    if (!projectId || loading) return;
-    if (!basicsLoaded.current) {
-      basicsLoaded.current = true; // skip the save triggered by loading/creating itself
-      return;
-    }
-    if (name.trim().length < 2 || nameTaken || !isIndustry(industry)) return;
-    const t = setTimeout(() => {
-      updateProjectBasics(projectId, { name, horizon, company, industry: industry! }).catch((err) => setError(errorText(err, "Couldn't save the project basics.")));
-    }, SAVE_DEBOUNCE_MS);
-    return () => clearTimeout(t);
-  }, [projectId, loading, name, nameTaken, horizon, company, industry]);
-
-  // ── Answers autosave (500 ms after the last keystroke) ──
-  const pending = React.useRef<Answers>({});
-  const flushTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flush = React.useCallback(async () => {
-    if (flushTimer.current) clearTimeout(flushTimer.current);
-    flushTimer.current = null;
-    const patch = pending.current;
-    pending.current = {};
-    if (!projectId || Object.keys(patch).length === 0) return;
-    try {
-      await saveAnswers(projectId, patch);
-    } catch (err) {
-      pending.current = { ...patch, ...pending.current };
-      setError(errorText(err, "Couldn't save your last answer — it'll retry as you type."));
-    }
-  }, [projectId]);
+  // ── Autosave, once the project exists (shared with Settings › Project: project-setup/autosave.ts) ──
+  // Onboarding saves the basics only once an industry is chosen; it's required to continue.
+  useBasicsAutosave({
+    projectId,
+    ready: !loading,
+    basics: { name, horizon, company, industry },
+    canSave: name.trim().length >= 2 && !nameTaken && isIndustry(industry),
+    onError: (err) => setError(errorText(err, "Couldn't save the project basics.")),
+  });
+  const answersAutosave = useAnswersAutosave({
+    projectId,
+    onError: (err) => setError(errorText(err, "Couldn't save your last answer — it'll retry as you type.")),
+  });
+  const flush = answersAutosave.flush;
   const setAnswer = (id: AnswerKey, value: string) => {
     setAnswers((a) => ({ ...a, [id]: value }));
-    pending.current[id] = value;
-    if (flushTimer.current) clearTimeout(flushTimer.current);
-    flushTimer.current = setTimeout(flush, SAVE_DEBOUNCE_MS);
+    answersAutosave.queue(id, value);
   };
-  React.useEffect(() => () => void flush(), [flush]);
 
   // ── Navigation between steps ──
   const startStory = async () => {
