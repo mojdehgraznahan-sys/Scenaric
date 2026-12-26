@@ -1798,6 +1798,24 @@ export interface Database {
         };
         Relationships: [];
       };
+      ai_service_status: {
+        Row: {
+          id: boolean;
+          credits_exhausted_at: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: boolean;
+          credits_exhausted_at?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: boolean;
+          credits_exhausted_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       project_ai_settings: {
         Row: {
           project_id: string;

@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { SideNav } from "@/components/side-nav";
 import { TopBar } from "@/components/top-bar";
 import { GlobalToast } from "@/components/global-toast";
+import { AiCreditsBanner } from "@/components/ai-credits-banner";
 import { AskAI } from "@/components/ask-ai";
 import { useNavigate } from "@/lib/use-navigate";
 import { useScenarioShortcuts } from "@/components/storyline/scenario-context-header";
@@ -68,6 +69,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             You have view-only access to this workspace. Ask an owner if you need to make changes.
           </div>
         )}
+        <AiCreditsBanner />
         <TopBar page={page} />
         <div style={{ flex: 1, overflow: "hidden", display: "flex" }}>{children}</div>
       </div>

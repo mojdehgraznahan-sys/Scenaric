@@ -4,6 +4,8 @@
 // and doesn't pull the real SDK into the client bundle either.
 import type { APIError } from "@anthropic-ai/sdk";
 
+export { AICreditsExhaustedError, AI_CREDITS_EXHAUSTED_CODE, AI_CREDITS_EXHAUSTED_MESSAGE, isCreditsExhaustedApiError } from "./credits";
+
 export class AIGenerationFailedError extends Error {
   constructor(
     public readonly step: string,

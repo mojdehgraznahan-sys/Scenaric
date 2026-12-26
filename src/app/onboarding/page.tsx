@@ -41,6 +41,7 @@ import {
   type Horizon,
 } from "@/lib/onboarding/config";
 import { DUPLICATE_PROJECT_NAME_MESSAGE, isProjectNameTaken } from "@/lib/projects/name";
+import { AiCreditsBanner } from "@/components/ai-credits-banner";
 import { completeOnboarding, createSetupProject, getSetupState, saveAnswers, updateProjectBasics } from "@/lib/actions/onboarding-v3";
 import { draftStrategicChoices } from "@/lib/actions/ai-choices";
 import { suggestForces } from "@/lib/actions/ai-suggest-forces";
@@ -268,6 +269,7 @@ function Onboarding() {
 
   return (
     <div data-screen-label="Onboarding v3" className="flex min-h-screen flex-col bg-[#F5F5F5]">
+      <AiCreditsBanner />
       <div className="flex items-center border-b border-border bg-white px-8 py-3.5">
         <div className="flex items-center gap-2.5">
           <Icons.Logo size={26} />

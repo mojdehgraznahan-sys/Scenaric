@@ -13,16 +13,22 @@ import {
   ForbiddenError,
   isRlsViolation,
   VIEW_ONLY_MESSAGE,
+  AICreditsExhaustedError,
 } from "@/lib/ai/errors";
 
 export interface ApiErrorBody {
   error: string;
+  /** "ai_credits_exhausted" when Claude credits have run out (src/lib/ai/credits.ts). */
+  code?: string;
   // Only present for AIWebSearchError — lets the client tell a rate limit (429) from a
   // permission/auth problem (403/401) without this file guessing at every status code itself.
   cause?: { status: number | undefined; type: string | null };
 }
 
 export function errorResponse(err: unknown): NextResponse<ApiErrorBody> {
+  if (err instanceof AICreditsExhaustedError) {
+    return NextResponse.json({ error: err.message, code: err.code }, { status: 402 });
+  }
   if (err instanceof StorylineScenarioNotFoundError || err instanceof NotFoundError) {
     return NextResponse.json({ error: err.message }, { status: 404 });
   }
@@ -49,6 +55,7 @@ export function errorResponse(err: unknown): NextResponse<ApiErrorBody> {
 // (e.g. /generate, where one half failing shouldn't turn the whole response into an error
 // status) rather than as the response itself.
 export function describeError(err: unknown): string {
+  if (err instanceof AICreditsExhaustedError) return err.message;
   if (err instanceof StorylineScenarioNotFoundError || err instanceof NotFoundError) return err.message;
   if (err instanceof ValidationError) return err.message;
   if (err instanceof ResearchModeNotAllowedError || err instanceof ForbiddenError) return err.message;

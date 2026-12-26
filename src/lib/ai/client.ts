@@ -8,6 +8,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AIGenerationFailedError, ResearchModeNotAllowedError } from "./errors";
+import { AICreditsExhaustedError, isCreditsExhaustedApiError } from "./credits";
 
 export { AIGenerationFailedError, ResearchModeNotAllowedError };
 
@@ -256,6 +257,19 @@ async function logRun(args: {
   if (error) console.error("[ai/client] failed to log ai_runs", error);
 }
 
+// ai_service_status (0063): set when Anthropic says the account is out of credit, cleared by the
+// next successful call. The banner (ai-credits-banner.tsx) reads it. Best effort: a failed
+// write is logged, never allowed to hide the real AI result or error.
+async function setCreditsExhausted(exhausted: boolean) {
+  const supabase = createAdminClient();
+  const now = new Date().toISOString();
+  let query = supabase.from("ai_service_status").update({ credits_exhausted_at: exhausted ? now : null, updated_at: now }).eq("id", true);
+  // Only the first failure sets the time; a success only writes when there is something to clear.
+  query = exhausted ? query.is("credits_exhausted_at", null) : query.not("credits_exhausted_at", "is", null);
+  const { error } = await query;
+  if (error) console.error("[ai/client] failed to update ai_service_status", error);
+}
+
 /**
  * Runs one structured-output call against Claude, validated against `schema` via the
  * SDK's built-in structured-output support. Retries once on a schema-validation failure
@@ -350,6 +364,11 @@ export async function runStructured<T extends z.ZodTypeAny>(opts: RunStructuredO
       // schema-validation failure — masking it here would discard status/type the caller
       // needs (e.g. distinguishing "web search unavailable" from "model gave bad JSON").
       // Only genuine parse/shape failures (truncated/unparseable JSON) fall through to retry.
+      if (isCreditsExhaustedApiError(err)) {
+        // Out of Claude credit: retrying can't help, and every caller should say so plainly.
+        await setCreditsExhausted(true);
+        throw new AICreditsExhaustedError();
+      }
       if (err instanceof Anthropic.APIError) throw err;
       lastReason = "schema_validation_failed";
       continue;
@@ -376,6 +395,7 @@ export async function runStructured<T extends z.ZodTypeAny>(opts: RunStructuredO
       page,
       usage: response.usage,
     });
+    await setCreditsExhausted(false);
     return response.parsed_output;
   }
 
