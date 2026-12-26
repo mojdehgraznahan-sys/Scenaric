@@ -15,6 +15,12 @@ import { useFutures } from "@/lib/use-futures";
 import { ScenarioYearHeader } from "@/components/scenarios/scenario-year-header";
 import { fmt, DESIR, GRID_ORDER } from "@/lib/scenarios/backcast";
 import type { FuturesScenario } from "@/lib/actions/futures";
+import { ChainCardBack } from "@/components/scenarios/futures/chain-card-back";
+
+// The flip: one card at a time turns over to show its event chain (chain-card-back.tsx). Both
+// faces share one grid cell; the back gets this much height at least, and scrolls inside it.
+const FLIPPED_MIN_HEIGHT = 480;
+const FLIP_MS = 500;
 
 function DesirabilityPicker({ value, onChange }: { value: number | null; onChange: (v: number) => void }) {
   const cur = DESIR.find((d) => d[0] === value);
@@ -67,6 +73,9 @@ function PostcardCard({
   onRegenerate,
   onRate,
   busy,
+  flipped,
+  onFlip,
+  back,
 }: {
   scenario: FuturesScenario;
   year: number;
@@ -76,11 +85,34 @@ function PostcardCard({
   onRegenerate: () => void;
   onRate: (v: number) => void;
   busy: boolean;
+  flipped: boolean;
+  onFlip: () => void;
+  back: React.ReactNode;
 }) {
   const pc = scenario.postcard;
   const color = scenario.color ?? "#9CA3AF";
+  // The back is mounted while flipped and through the turn back, then unmounted so the three
+  // other cards never load their chains.
+  const [backMounted, setBackMounted] = React.useState(flipped);
+  React.useEffect(() => {
+    if (flipped) {
+      setBackMounted(true);
+      return;
+    }
+    const t = setTimeout(() => setBackMounted(false), FLIP_MS);
+    return () => clearTimeout(t);
+  }, [flipped]);
+  // The hidden face is inert: no tabbing into it, and screen readers skip it.
+  const inert = (hidden: boolean) => (hidden ? ({ inert: "", "aria-hidden": true } as Record<string, unknown>) : {});
+
   return (
-    <div className={`flex flex-col overflow-hidden rounded-[14px] border border-border bg-white transition-opacity ${busy ? "opacity-55" : ""}`}>
+    <div className="relative [perspective:1600px]" style={{ minHeight: flipped ? FLIPPED_MIN_HEIGHT : undefined }}>
+      <div
+        className="relative h-full transition-transform ease-in-out [transform-style:preserve-3d] motion-reduce:transition-none"
+        style={{ transform: flipped ? "rotateY(180deg)" : "none", transitionDuration: `${FLIP_MS}ms` }}
+      >
+        <div className="h-full [backface-visibility:hidden]" {...inert(flipped)}>
+    <div className={`flex h-full flex-col overflow-hidden rounded-[14px] border border-border bg-white transition-opacity ${busy ? "opacity-55" : ""}`}>
       <div className="h-1" style={{ background: color }} />
       <div className="flex flex-1 flex-col gap-2.5 p-[18px] pb-[14px] pt-4">
         <div className="flex justify-between gap-3">
@@ -108,10 +140,19 @@ function PostcardCard({
           <Button variant="ghost" size="sm" onClick={onRegenerate} disabled={busy}>
             {busy ? "Rewriting…" : "Regenerate"}
           </Button>
+          <Button variant="ghost" size="sm" className="ml-auto" onClick={onFlip} title="Turn the card over to see this future's event chain">
+            ↻ Event chain
+          </Button>
         </div>
       </div>
       <div className="border-t border-[#F3F4F6] bg-[#FCFCFB] p-[14px] pt-3">
         <DesirabilityPicker value={scenario.desirability} onChange={onRate} />
+      </div>
+    </div>
+        </div>
+        <div className="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)]" {...inert(!flipped)}>
+          {backMounted && back}
+        </div>
       </div>
     </div>
   );
@@ -367,8 +408,15 @@ export function PageFutures() {
   const store = useStore();
   const navigate = useNavigate();
   const projectId = store.activeProjectId;
-  const { data, loading, generating, regenerateAll, setTargetYear, rate, regeneratePostcard, regenerateNarrative, saveNarrativeStory } = useFutures(projectId);
+  const { data, loading, generating, regenerateAll, setTargetYear, setChainScenario, rate, regeneratePostcard, regenerateNarrative, saveNarrativeStory } = useFutures(projectId);
+  const readOnly = store.user.orgRole === "viewer";
   const [open, setOpen] = React.useState<string | null>(null);
+  // At most one card is turned over; it turns back if the year changes or the futures regenerate.
+  const [flippedId, setFlippedId] = React.useState<string | null>(null);
+  const targetYear = data?.targetYear;
+  React.useEffect(() => {
+    setFlippedId(null);
+  }, [projectId, targetYear, generating]);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const triedGenerateRef = React.useRef(false);
 
@@ -474,6 +522,23 @@ export function PageFutures() {
                     onRegenerate={() => regen(s.id)}
                     onRate={(v) => rate(s.id, v)}
                     busy={busyId === s.id}
+                    flipped={flippedId === s.id}
+                    onFlip={() => setFlippedId(s.id)}
+                    back={
+                      <ChainCardBack
+                        scenario={{ id: s.id, name: s.name, color: s.color, tagline: s.tagline }}
+                        startYear={startYear}
+                        targetYear={data.targetYear}
+                        readOnly={readOnly}
+                        onFlipBack={() => setFlippedId(null)}
+                        onOpenStoryline={() => {
+                          // Storyline opens on whichever scenario was last chosen; make it this one.
+                          setChainScenario(s.id)
+                            .catch((err) => console.error("[futures] failed to select scenario for storyline", err))
+                            .finally(() => navigate("/storyline"));
+                        }}
+                      />
+                    }
                   />
                 );
               })}

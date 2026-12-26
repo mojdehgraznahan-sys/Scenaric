@@ -12,16 +12,13 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { chainEventScore, chainEventTier, LIKELIHOOD_LABELS, IMPACT_LABELS, MAX_PER_YEAR } from "@/lib/scenarios/backcast";
 import type { ChainEventResult } from "@/lib/actions/ai-futures";
+import { StoryForm, INFLUENCE_LABELS, blankChainEvent, type StoryFormInit } from "@/components/scenarios/chain-form";
+import { applyEdit, insertNewEvent, removeEvent, sortSequence, swapWithNeighbour, toggleLink as toggleChainLink } from "@/lib/scenarios/chain-ops";
 
 const SC_COL = 208;
 const SC_GAP = 44;
 const SC_NOW = 132;
 const SC_END = 220;
-const SC_INF: Record<"high" | "some" | "none", string> = { high: "You can shape this", some: "You can nudge this", none: "Outside your control" };
-
-function sortSequence(evs: ChainEventResult[]): ChainEventResult[] {
-  return [...evs].sort((a, b) => a.year - b.year || a.sort - b.sort);
-}
 
 function RatingButtons({ label, value, onChange, names }: { label: string; value: number | null; onChange: (v: number) => void; names: string[] }) {
   return (
@@ -88,106 +85,6 @@ function LikelihoodImpactPlot({ events, color }: { events: ChainEventResult[]; c
   );
 }
 
-interface StoryFormInit {
-  id: string;
-  year: number;
-  title: string;
-  why: string;
-  analog: string;
-  forces: string[];
-  indicator: string;
-  threshold: string;
-  influence: "high" | "some" | "none";
-  likelihood: number | null;
-  impact: number | null;
-  createdBy: "ai" | "user";
-  links: string[];
-  sort: number;
-}
-
-function StoryForm({
-  init,
-  years,
-  suggestions,
-  isNew,
-  onSave,
-  onCancel,
-}: {
-  init: StoryFormInit;
-  years: number[];
-  suggestions: ChainEventResult[];
-  isNew: boolean;
-  onSave: (f: StoryFormInit) => void;
-  onCancel: () => void;
-}) {
-  const [f, setF] = React.useState(init);
-  const set = (p: Partial<StoryFormInit>) => setF((prev) => ({ ...prev, ...p }));
-  const ok = f.title.trim().length >= 4;
-  return (
-    <div className="flex flex-col gap-2">
-      {isNew && suggestions.length > 0 && (
-        <div className="flex flex-col gap-1.5 pb-1.5">
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-text-3">Suggested for this future</span>
-          <div className="flex flex-wrap gap-1.5">
-            {suggestions.map((x) => (
-              <button
-                key={x.id}
-                onClick={() => setF({ ...f, title: x.title, why: x.why, analog: x.analog, forces: x.forces, indicator: x.indicator, threshold: x.threshold, influence: x.influence })}
-                className={`rounded-lg border px-2.5 py-[5px] text-left text-xs ${f.title === x.title ? "border-brand-dark bg-[#F3F4F6]" : "border-border bg-white"}`}
-              >
-                {x.title}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-2">
-        <select className="rounded-md border border-border px-2 text-sm" value={f.year} onChange={(e) => set({ year: +e.target.value })}>
-          {years.map((y) => (
-            <option key={y} value={y}>
-              {y}
-            </option>
-          ))}
-        </select>
-        <input className="rounded-md border border-border px-2 py-1.5 text-sm" value={f.title} placeholder="What happens? Short, concrete, observable" onChange={(e) => set({ title: e.target.value })} />
-      </div>
-      <span className="text-[11.5px] font-medium text-[#6B7280]">Leads to the next event because…</span>
-      <textarea className="rounded-md border border-border px-2 py-1.5 text-sm" rows={2} value={f.why} placeholder="Why this has to happen before the next step" onChange={(e) => set({ why: e.target.value })} />
-      <span className="text-[11.5px] font-medium text-[#6B7280]">Seen before in</span>
-      <input className="rounded-md border border-border px-2 py-1.5 text-sm" value={f.analog} placeholder="A precedent from another industry or region" onChange={(e) => set({ analog: e.target.value })} />
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2">
-        <input
-          className="rounded-md border border-border px-2 py-1.5 text-sm"
-          value={f.forces.join(", ")}
-          placeholder="Forces, comma separated"
-          onChange={(e) => set({ forces: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })}
-        />
-        <input className="rounded-md border border-border px-2 py-1.5 text-sm" value={f.indicator} placeholder="Early indicator to watch" onChange={(e) => set({ indicator: e.target.value })} />
-        <input className="rounded-md border border-border px-2 py-1.5 text-sm" value={f.threshold} placeholder="Counts as happened when…" onChange={(e) => set({ threshold: e.target.value })} />
-      </div>
-      <div className="flex flex-wrap items-center gap-1">
-        <span className="mr-1 text-[11.5px] font-medium text-[#6B7280]">Can you influence it?</span>
-        {(["high", "some", "none"] as const).map((k) => (
-          <button
-            key={k}
-            onClick={() => set({ influence: k })}
-            className={`rounded-[7px] border px-2.5 py-1 text-xs ${f.influence === k ? "border-brand-dark bg-brand-dark text-white" : "border-border bg-white text-[#374151]"}`}
-          >
-            {SC_INF[k]}
-          </button>
-        ))}
-      </div>
-      <div className="flex gap-1.5 pt-0.5">
-        <Button variant="primary" size="sm" disabled={!ok} onClick={() => onSave(f)}>
-          {isNew ? "Add to chain" : "Save event"}
-        </Button>
-        <Button variant="ghost" size="sm" onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
-    </div>
-  );
-}
 
 export function StoryChain({
   scenario,
@@ -314,36 +211,20 @@ export function StoryChain({
   };
 
   const step = (id: string, dir: 1 | -1) => {
-    const i = idx.get(id);
-    if (i == null) return;
-    const n = evs[i + dir];
-    if (!n) return;
-    const a = evs[i];
-    const list = evs.slice();
-    list[i] = { ...n, year: a.year, sort: a.sort };
-    list[i + dir] = { ...a, year: n.year, sort: n.sort };
-    save(list);
+    if (!idx.has(id)) return;
+    save(swapWithNeighbour(evs, id, dir));
   };
 
   const del = (id: string) => {
-    save(evs.filter((e) => e.id !== id).map((e) => ({ ...e, links: e.links.filter((l) => l !== id) })));
+    save(removeEvent(evs, id));
     setSel(null);
-    setForm(null);
-  };
-
-  const insertAt = (afterId: string | null, ev: ChainEventResult) => {
-    const list = evs.slice();
-    const at = afterId ? (idx.get(afterId) ?? -1) + 1 : 0;
-    list.splice(at, 0, ev);
-    save(list);
-    setSel(ev.id);
     setForm(null);
   };
 
   const blank = (year: number, afterId: string | null, atEnd: boolean): { afterId: string | null; atEnd: boolean; init: StoryFormInit } => ({
     afterId,
     atEnd,
-    init: { id: `new-${Date.now()}`, year, title: "", why: "", analog: "", forces: [], indicator: "", threshold: "", influence: "some", likelihood: null, impact: null, createdBy: "user", links: [], sort: 0 },
+    init: blankChainEvent(year),
   });
 
   const addIn = (year: number) => {
@@ -368,10 +249,8 @@ export function StoryChain({
   };
 
   const toggleLink = (fromId: string, toId: string) => {
-    const e = evs[idx.get(fromId) ?? -1];
-    if (!e) return;
-    const L = e.links;
-    save(evs.map((x) => (x.id === fromId ? { ...x, links: L.includes(toId) ? L.filter((v) => v !== toId) : [...L, toId] } : x)));
+    if (!idx.has(fromId)) return;
+    save(toggleChainLink(evs, fromId, toId));
   };
 
   const gen = async () => {
@@ -745,32 +624,14 @@ export function StoryChain({
                   const fe: ChainEventResult = { ...f };
                   if (editing) {
                     const old = evs[idx.get(f.id) ?? -1];
-                    if (old && old.year !== f.year) {
-                      if (count(f.year, f.id) >= MAX_PER_YEAR) return full(f.year);
-                      const rest = evs.filter((e) => e.id !== f.id);
-                      let at = 0;
-                      rest.forEach((e, k) => {
-                        if (e.year <= f.year) at = k + 1;
-                      });
-                      rest.splice(at, 0, fe);
-                      save(rest);
-                    } else {
-                      save(evs.map((e) => (e.id === f.id ? fe : e)));
-                    }
+                    if (old && old.year !== f.year && count(f.year, f.id) >= MAX_PER_YEAR) return full(f.year);
+                    save(applyEdit(evs, fe));
                     setForm(null);
                   } else {
-                    const y = f.year;
-                    if (count(y) >= MAX_PER_YEAR) return full(y);
-                    const af = form.afterId ? evs[idx.get(form.afterId) ?? -1] : undefined;
-                    let a: string | null = null;
-                    evs.forEach((e) => {
-                      if (af && e.year === y) {
-                        if (e.id === af.id) a = af.id;
-                      } else if (form.atEnd ? e.year <= y : e.year < y) {
-                        a = e.id;
-                      }
-                    });
-                    insertAt(a, fe);
+                    if (count(f.year) >= MAX_PER_YEAR) return full(f.year);
+                    save(insertNewEvent(evs, fe, form.afterId, form.atEnd));
+                    setSel(fe.id);
+                    setForm(null);
                   }
                 }}
               />
@@ -843,7 +704,7 @@ export function StoryChain({
                       </span>
                     ))}
                     <span className="rounded-full px-2 py-[2px] text-[11px]" style={{ background: selEv.influence === "none" ? "#F3F4F6" : "#ECFDF5", color: selEv.influence === "none" ? "#6B7280" : "#047857" }}>
-                      {SC_INF[selEv.influence]}
+                      {INFLUENCE_LABELS[selEv.influence]}
                     </span>
                   </div>
                   {selEv.indicator && (

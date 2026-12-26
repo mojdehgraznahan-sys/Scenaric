@@ -169,7 +169,11 @@ export interface UseEventChainResult {
   rate: (eventId: string, patch: { likelihood?: number; impact?: number }) => void;
 }
 
-export function useEventChain(scenarioId: string | null, startYear: number, targetYear: number): UseEventChainResult {
+// autoGenerate (default true, Storyline's behaviour): when a scenario has no chain yet, ask the AI
+// to build one straight away. The Futures card back passes false, so merely flipping a card
+// never starts an AI run — it offers "Build with AI" instead (regenerate).
+export function useEventChain(scenarioId: string | null, startYear: number, targetYear: number, opts: { autoGenerate?: boolean } = {}): UseEventChainResult {
+  const autoGenerate = opts.autoGenerate ?? true;
   const [events, setEvents] = React.useState<ChainEventResult[] | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [generating, setGenerating] = React.useState(false);
@@ -182,7 +186,7 @@ export function useEventChain(scenarioId: string | null, startYear: number, targ
     setLoading(true);
     try {
       const rows = await getChainEvents(scenarioId, targetYear);
-      if (rows.length === 0) {
+      if (rows.length === 0 && autoGenerate) {
         // No chain yet for this (scenario, target year) — generate once. Never falls back to
         // a local placeholder chain, per the handoff's own Prompt 5 override of the standalone
         // demo's BC.buildChain fallback.
@@ -201,7 +205,7 @@ export function useEventChain(scenarioId: string | null, startYear: number, targ
       console.error("[use-futures] failed to load event chain", err);
       setLoading(false);
     }
-  }, [scenarioId, targetYear]);
+  }, [scenarioId, targetYear, autoGenerate]);
 
   React.useEffect(() => {
     load();
