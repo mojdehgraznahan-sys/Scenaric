@@ -11,6 +11,7 @@
 // postcard/narrative is the story, a chain is "a credible causal path from today to the
 // endpoint" in a different form — same persona, same step.
 import { revalidatePath } from "next/cache";
+import { syncChainQuietly } from "@/lib/chain-monitoring";
 import { z } from "zod";
 import { runStructured } from "@/lib/ai/client";
 import { PERSONA_SCENARIO_STORYTELLER } from "@/lib/ai/personas";
@@ -516,7 +517,10 @@ export async function generateChain(scenarioId: string, targetYear: number): Pro
   });
   if (error) throw error;
 
+  // Monitoring tracks this future's chain (0070). Best-effort: never fails the generation.
+  await syncChainQuietly(supabase, ctx.scenario.project_id, scenarioId, targetYear);
   revalidatePath("/storyline");
+  revalidatePath("/monitoring");
   return attachLinks(supabase, rows);
 }
 

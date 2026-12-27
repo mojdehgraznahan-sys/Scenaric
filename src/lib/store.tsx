@@ -181,6 +181,7 @@ function toEventItem(row: EventWithLinks, indicatorId: string | null): EventItem
     indicatorId,
     precursor: row.precursor,
     insightId: row.insight_id,
+    createdVia: row.created_via,
     links: row.links,
   };
 }

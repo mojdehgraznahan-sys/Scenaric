@@ -102,7 +102,8 @@ export function PageSignals() {
 
   const [checkTick, setCheckTick] = React.useState(0);
   const openEvent = events.find((e) => e.id === openEventId) ?? null;
-  const inbox = React.useMemo(() => events.filter((e) => e.links.length === 0), [events]);
+  // Chain events (a future's walk-back, tracked on Monitoring) aren't evidence waiting for a force.
+  const inbox = React.useMemo(() => events.filter((e) => e.links.length === 0 && e.createdVia !== "chain"), [events]);
   const forces = filter === "All" ? signals : signals.filter((s) => s.category === filter);
 
   // "Is this really a force?" (moved from the Matrix, 2026-12-26). Only a verdict formed against a

@@ -21,7 +21,7 @@ import { slPole } from "@/components/signals/pole";
 import type { ActionCardRow } from "@/components/decision-ui";
 import { TrackEventsPanel } from "@/components/monitoring/track-events-panel";
 import { AssumptionsCard } from "@/components/monitoring/assumptions-card";
-import { untrackEvent } from "@/lib/actions/event-monitoring";
+import { syncChainsToMonitoring, untrackEvent } from "@/lib/actions/event-monitoring";
 
 type Filter = "All" | "Changed" | "Helps target" | "Works against";
 
@@ -56,6 +56,27 @@ export function PageMonitoring() {
       setConfirmUntrack(null);
     }
   };
+  // Each live future's chain is tracked by default (0070). Catch up once when Monitoring opens —
+  // chains saved before this existed, or edited where no sync ran — then reload what's tracked.
+  const [syncingChains, setSyncingChains] = React.useState(false);
+  React.useEffect(() => {
+    if (!projectId || readOnly) return;
+    let cancelled = false;
+    setSyncingChains(true);
+    syncChainsToMonitoring(projectId)
+      .then(async (r) => {
+        if (cancelled || (!r.created && !r.untracked)) return;
+        await Promise.all([refresh(), store.refreshEvents(projectId)]);
+      })
+      .catch((err) => console.error("[monitoring] couldn't sync chains", err))
+      .finally(() => {
+        if (!cancelled) setSyncingChains(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId]);
   const [filter, setFilter] = React.useState<Filter>("All");
   const [briefingOpen, setBriefingOpen] = React.useState(false);
 
@@ -111,7 +132,17 @@ export function PageMonitoring() {
           <h2 className="m-0 text-lg font-semibold">Monitoring</h2>
           <div className="mt-0.5 text-[13px] text-muted-foreground">Which future is arriving, what moved it, and what to do about it.</div>
           <div className="mt-4 rounded-[10px] border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
-            Monitoring starts once you track events: link each one to the futures it would signal, below.
+            {syncingChains ? (
+              "Bringing in the events from your futures' chains…"
+            ) : (
+              <>
+                Monitoring tracks the events in each future&apos;s chain automatically. Walk back from each future on the{" "}
+                <button className="border-none bg-transparent p-0 font-medium text-brand-orange700 hover:underline" onClick={() => navigate("/storyline")}>
+                  Storyline
+                </button>{" "}
+                and its events appear here. You can also track any other event below.
+              </>
+            )}
           </div>
         </div>
         <div className="mt-4">

@@ -4,6 +4,7 @@
 // ai-futures.ts). Same split as scenarios.ts/ai-scenarios.ts, storyline.ts/ai-storyline.ts
 // elsewhere in this codebase.
 import { revalidatePath } from "next/cache";
+import { syncChainQuietly } from "@/lib/chain-monitoring";
 import { createClient } from "@/lib/supabase/server";
 import { yearOptions } from "@/lib/scenarios/backcast";
 import { attachLinks, type ChainEventResult } from "./ai-futures";
@@ -247,6 +248,10 @@ export async function saveChainEvents(
     })),
   });
   if (error) throw error;
+  // Monitoring tracks this future's chain (0070). Best-effort: never fails the save.
+  const projectId = rows[0]?.project_id ?? (await supabase.from("scenarios").select("project_id").eq("id", scenarioId).maybeSingle()).data?.project_id;
+  if (projectId) await syncChainQuietly(supabase, projectId, scenarioId, targetYear);
   revalidatePath("/storyline");
+  revalidatePath("/monitoring");
   return attachLinks(supabase, rows);
 }

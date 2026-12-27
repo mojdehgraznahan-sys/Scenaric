@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { syncEventScenarioLink } from "./storyline";
 import { ValidationError } from "@/lib/ai/errors";
 import type { Phase } from "../storyline-mapping";
+import { syncChainToMonitoring } from "@/lib/chain-monitoring";
 
 export async function addEventToMonitoring(projectId: string, scenarioId: string, eventId: string, phase: Phase = "precursors"): Promise<void> {
   const supabase = createClient();
@@ -44,4 +45,38 @@ export async function untrackEvent(projectId: string, eventId: string): Promise<
   const { error } = await supabase.from("event_scenario_links").delete().eq("project_id", projectId).eq("event_id", eventId);
   if (error) throw error;
   revalidatePath("/monitoring");
+}
+
+/**
+ * Brings Monitoring up to date with every live future's chain (0070): chains saved before this
+ * existed, or edited somewhere that didn't sync. Called when Monitoring opens; cheap (no AI), and
+ * a no-op when everything already matches. Returns how many events it started tracking.
+ * Before migration 0070 the inserts are refused; that's caught per future and logged.
+ */
+export async function syncChainsToMonitoring(projectId: string): Promise<{ created: number; untracked: number }> {
+  const supabase = createClient();
+  const [{ data: scenarios, error }, { data: state }] = await Promise.all([
+    supabase.from("scenarios").select("id").eq("project_id", projectId).eq("is_archived", false),
+    supabase.from("futures_state").select("target_year").eq("project_id", projectId).maybeSingle(),
+  ]);
+  if (error) throw error;
+  const total = { created: 0, untracked: 0 };
+  for (const s of scenarios) {
+    // The chain for the Futures page's chosen year; else the most recent one this future has.
+    let targetYear = state?.target_year ?? null;
+    if (targetYear == null) {
+      const { data: latest } = await supabase.from("chain_events").select("target_year").eq("scenario_id", s.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      targetYear = latest?.target_year ?? null;
+    }
+    if (targetYear == null) continue;
+    try {
+      const r = await syncChainToMonitoring(supabase, projectId, s.id, targetYear);
+      total.created += r.created;
+      total.untracked += r.untracked;
+    } catch (err) {
+      console.error("[monitoring] chain sync failed", s.id, err instanceof Error ? err.message : err);
+    }
+  }
+  if (total.created || total.untracked) revalidatePath("/monitoring");
+  return total;
 }

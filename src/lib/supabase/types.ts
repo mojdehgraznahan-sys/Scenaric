@@ -262,7 +262,7 @@ export interface Database {
           likelihood: "Low" | "Medium" | "High" | null;
           precursor: string | null;
           source: string | null;
-          created_via: "manual" | "news_match" | "ai" | "insight";
+          created_via: "manual" | "news_match" | "ai" | "insight" | "chain";
           insight_id: string | null;
           created_at: string;
         };
@@ -280,7 +280,7 @@ export interface Database {
           likelihood?: "Low" | "Medium" | "High" | null;
           precursor?: string | null;
           source?: string | null;
-          created_via?: "manual" | "news_match" | "ai" | "insight";
+          created_via?: "manual" | "news_match" | "ai" | "insight" | "chain";
           insight_id?: string | null;
           created_at?: string;
         };
@@ -298,7 +298,7 @@ export interface Database {
           likelihood?: "Low" | "Medium" | "High" | null;
           precursor?: string | null;
           source?: string | null;
-          created_via?: "manual" | "news_match" | "ai" | "insight";
+          created_via?: "manual" | "news_match" | "ai" | "insight" | "chain";
           insight_id?: string | null;
           created_at?: string;
         };

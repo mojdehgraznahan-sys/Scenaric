@@ -108,6 +108,9 @@ export interface EventItem {
   // The Knowledge Base insight this event was grounded in/derived from, if any — drives the
   // "✓ In Signals" done-state on the Knowledge Base page.
   insightId: string | null;
+  // Where it came from. "chain" = an event in a future's chain, tracked on Monitoring for that
+  // future (0070); Signals' inbox leaves those out.
+  createdVia: "manual" | "news_match" | "ai" | "insight" | "chain";
   links: EventLink[];
 }
 
