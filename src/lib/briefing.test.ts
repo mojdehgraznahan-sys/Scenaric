@@ -38,6 +38,16 @@ describe("buildBriefing.hasContent", () => {
   });
 });
 
+describe("buildBriefing with tied targets", () => {
+  it("names the route to every tied target", () => {
+    const two = [...scenarios, { id: "s2", name: "Walled Gardens", color: "#111" }];
+    const b = buildBriefing({ ...base, targetScenarioIds: ["s1", "s2"], targetScenarioId: "s1" } as unknown as DecisionsData, two, "CEO");
+    expect(b.headline).toContain("Open Seas");
+    expect(b.headline).toContain("Walled Gardens");
+    expect(b.momentum.filter((m) => m.isTarget).map((m) => m.id)).toEqual(["s1", "s2"]);
+  });
+});
+
 describe("renderBriefingHtml", () => {
   it("escapes everything written by people or the AI", () => {
     const moved = { eventId: "e1", title: "<script>x</script>", impact: 3, currentLevel: 3, history: [seed, scan] };

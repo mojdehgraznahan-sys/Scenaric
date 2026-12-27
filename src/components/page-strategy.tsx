@@ -21,7 +21,8 @@ import { CATEGORY_COLOR } from "@/lib/matrix-mapping";
 import { listStrategicOptions, type StrategicOptionWithScores } from "@/lib/actions/strategy";
 import { delta, levers, windowPoints, LIKELIHOOD_LEVELS, type LeversResult, type TrackedEvent, type InitiativeKind, type InitiativeWind } from "@/lib/decision-model";
 import { toTrackedEvent } from "@/lib/decision-tracking";
-import { desirabilityLabel, suggestTarget } from "@/lib/target-suggestion";
+import { desirabilityLabel } from "@/lib/target-suggestion";
+import { focusTarget } from "@/lib/target-focus";
 import { healthDisplay, momentumDisplay } from "@/lib/evidence";
 import { draftRouteForTarget, type RouteDraftMove } from "@/lib/actions/ai-strategy-route";
 import type { InitiativeWithTargets } from "@/lib/actions/initiatives";
@@ -55,7 +56,10 @@ export function PageStrategy() {
   const scenariosLite: ScenarioLite[] = React.useMemo(() => scenarios.map((s) => ({ id: s.id, name: s.name, color: s.color })), [scenarios]);
   const scenarioById = React.useMemo(() => new Map(scenarios.map((s) => [s.id, s])), [scenarios]);
 
-  const { data, loading, setTarget, setLever, actOnCard, createRoute, setRevision, actOnInitiative, suggestMoreInitiatives } = useDecisions(projectId);
+  const { data: loaded, loading, setLever, actOnCard, createRoute, setRevision, actOnInitiative, suggestMoreInitiatives } = useDecisions(projectId);
+  // With tied ratings there are several target futures; this one is in focus (click its card).
+  const [targetFocusId, setTargetFocusId] = React.useState<string | null>(null);
+  const data = React.useMemo(() => (loaded ? focusTarget(loaded, targetFocusId) : null), [loaded, targetFocusId]);
   const [briefingOpen, setBriefingOpen] = React.useState(false);
   const [showDone, setShowDone] = React.useState(false);
 
@@ -262,13 +266,8 @@ export function PageStrategy() {
 
   const target = data.targetScenarioId ? scenarioById.get(data.targetScenarioId) ?? null : null;
   const health = data.targetScenarioId ? data.healthByScenario[data.targetScenarioId] : null;
-  // Ratings from the Futures page suggest a target; the target itself is still this page's click.
-  const suggestion = suggestTarget(
-    scenarios.map((s) => s.id),
-    data.desirabilityByScenario,
-    target?.id ?? null
-  );
-  const suggestedId = suggestion.kind === "suggest" ? suggestion.scenarioId : null;
+  // Ratings alone set the target; a tie gives several (topRatedFutures).
+  const tiedTargets = data.targetScenarioIds.length > 1;
   const lev: LeversResult = target ? levers(target.id, modeled) : { shape: [], influence: [], watch: [], block: [], unclassified: [] };
   const route = data.route;
   const pending = data.actions.filter((a) => a.status === "pending");
@@ -391,21 +390,26 @@ export function PageStrategy() {
             </Button>
           </div>
 
-          <div className="mt-4 font-mono text-[11px] text-text-3">Target future</div>
+          <div className="mt-4 font-mono text-[11px] text-text-3">{tiedTargets ? `Target futures · ${data.targetScenarioIds.length} tied` : "Target future"}</div>
           <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))" }}>
             {scenarios.map((s) => {
+              const isTarget = data.targetScenarioIds.includes(s.id);
               const on = s.id === target?.id;
-              const suggested = s.id === suggestedId;
               const m = data.momentumByScenario[s.id];
               const rating = data.desirabilityByScenario[s.id];
+              // Only tied targets are clickable: to switch which one this page shows.
+              const switchable = tiedTargets && isTarget && !on;
               return (
                 <button
                   key={s.id}
-                  onClick={() => setTarget(s.id, store.user.id || null)}
-                  className="cursor-pointer rounded-[10px] px-3 py-2.5 text-left"
+                  type="button"
+                  disabled={!switchable}
+                  aria-pressed={tiedTargets && isTarget ? on : undefined}
+                  onClick={() => switchable && setTargetFocusId(s.id)}
+                  className={cn("rounded-[10px] px-3 py-2.5 text-left disabled:cursor-default", switchable && "cursor-pointer")}
                   style={{
-                    background: on || suggested ? "#fff" : "#FAFAFA",
-                    border: on ? `1.5px solid ${s.color}` : suggested ? `1.5px dashed ${s.color}` : "1px solid #E5E7EB",
+                    background: isTarget ? "#fff" : "#FAFAFA",
+                    border: on ? `1.5px solid ${s.color}` : isTarget ? `1.5px dashed ${s.color}` : "1px solid #E5E7EB",
                   }}
                 >
                   <div className="flex items-center gap-1.5 text-[13.5px] font-semibold text-brand-dark">
@@ -417,46 +421,30 @@ export function PageStrategy() {
                   </div>
                   <div className="mt-1 text-[11.5px] font-medium" style={{ color: rating == null ? "#9CA3AF" : "#374151" }}>
                     {rating == null ? "Not rated" : `Rated “${desirabilityLabel(rating)}”`}
-                    {suggested && <span style={{ color: s.color }}> · Suggested by your ratings</span>}
+                    {isTarget && <span style={{ color: s.color }}> · Target{tiedTargets && !on ? " (click to view)" : ""}</span>}
                   </div>
                 </button>
               );
             })}
           </div>
-          {suggestion.kind === "none" && !target && (
+          {!target && (
             <div className="mt-2">
               <StepNotReady
                 page="strategy"
                 variant="banner"
-                need={{ text: "Rate how much you'd want each future. Your ratings suggest which one to aim for.", route: "/futures", button: "Go to Futures" }}
+                need={{ text: "Rate how much you'd want each future. The one you rate highest becomes the target.", route: "/futures", button: "Go to Futures" }}
               />
             </div>
           )}
-          {suggestion.kind === "suggest" && (
-            <div className="mt-2 text-[12.5px] text-[#374151]">
-              No target chosen yet. {scenarioById.get(suggestion.scenarioId)?.name} has your team&apos;s highest rating. Click it to make it the target.
-            </div>
-          )}
-          {suggestion.kind === "tie" && (
-            <div className="mt-2 text-[12.5px] text-[#374151]">
-              No target chosen yet. {suggestion.scenarioIds.map((id) => scenarioById.get(id)?.name).filter(Boolean).join(" and ")} share your team&apos;s
-              highest rating. Click one to make it the target.
-            </div>
-          )}
-          {target && data.targetSource === "ratings" && (
-            <div className="mt-2 text-[12.5px] text-[#374151]">
-              {target.name} is the target because your team rated it highest. Click another future to aim for it instead.
-            </div>
-          )}
-          {suggestion.kind === "mismatch" && (
-            <div className="mt-2 text-[12.5px] text-[#92400E]">
-              Picked on purpose after rating, though your team rated {suggestion.topIds.map((id) => scenarioById.get(id)?.name).filter(Boolean).join(" and ")} “
-              {desirabilityLabel(suggestion.topScore)}”. It goes back to your ratings the next time someone changes a rating.
-            </div>
-          )}
           <div className="mt-2 text-[12px] text-text-3">
-            The target follows your ratings: the highest-rated future, unless you click a different one after rating. All four futures stay on the board, and every
-            move below is still tested against each one.
+            {tiedTargets
+              ? `${data.targetScenarioIds.map((id) => scenarioById.get(id)?.name).filter(Boolean).join(" and ")} are tied for your team's highest rating, so each is a target. Click one to see its route.`
+              : "The target is the future your team rates highest."}{" "}
+            To change it, change your ratings on{" "}
+            <button onClick={() => navigate("/futures")} className="font-semibold text-brand-orange700 hover:underline">
+              Futures
+            </button>
+            . All four futures stay on the board, and every move below is still tested against each one.
           </div>
 
           {target && health && (
@@ -966,7 +954,7 @@ export function PageStrategy() {
         </DialogContent>
       </Dialog>
 
-      {briefingOpen && <DcBriefing onClose={() => setBriefingOpen(false)} projectId={projectId} projectName={store.project.name} data={data} scenarios={scenariosLite} />}
+      {briefingOpen && <DcBriefing onClose={() => setBriefingOpen(false)} projectId={projectId} projectName={store.project.name} data={loaded ?? data} scenarios={scenariosLite} />}
     </div>
   );
 }

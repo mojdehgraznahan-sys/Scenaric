@@ -22,6 +22,7 @@
 // this build — see HANDOVER.md), every scenario computes to the same (0,0) quadrant. That's
 // the correct, expected behavior for a feature whose whole point is "relative evidence, not a
 // forecast" — not a bug to work around.
+import { focusTarget } from "@/lib/target-focus";
 import * as React from "react";
 import { Icons } from "@/lib/icons";
 import { useStore } from "@/lib/store";
@@ -43,6 +44,7 @@ import { healthDisplay, momentumDisplay } from "@/lib/evidence";
 import type { DecisionAxes } from "@/lib/actions/decisions";
 import {
   DcActionCard,
+  TargetSwitcher,
   titleForTrackedEvent,
   ROUTE_LANES,
   ROUTE_HORIZONS,
@@ -546,7 +548,10 @@ export function PageHomeV2() {
   const scenarios = React.useMemo(() => store.scenarios.filter((s) => !s.archived), [store.scenarios]);
   const scenariosLite: ScenarioLite[] = React.useMemo(() => scenarios.map((s) => ({ id: s.id, name: s.name, color: s.color })), [scenarios]);
 
-  const { data, loading, actOnCard } = useDecisions(projectId);
+  const { data: loaded, loading, actOnCard } = useDecisions(projectId);
+  // With tied ratings there are several target futures; this one is in focus (TargetSwitcher).
+  const [targetFocusId, setTargetFocusId] = React.useState<string | null>(null);
+  const data = React.useMemo(() => (loaded ? focusTarget(loaded, targetFocusId) : null), [loaded, targetFocusId]);
 
   if (!projectId) return <div className="flex-1 p-5 text-sm text-muted-foreground">Select a project to see the CEO view.</div>;
   if (loading && !data) return <div className="flex-1 p-5 text-sm text-muted-foreground">Loading…</div>;
@@ -557,11 +562,11 @@ export function PageHomeV2() {
       <div className="scroll-y flex-1 overflow-y-auto" style={{ padding: "18px 24px 28px" }}>
         <div className="mx-auto flex flex-col gap-3.5" style={{ maxWidth: 1180 }}>
           <div className="rounded-[10px] border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
-            Choose a target future in{" "}
-            <button onClick={() => navigate("/strategy")} className="font-semibold text-brand-orange700 underline">
-              Strategy
-            </button>{" "}
-            to see your route home.
+            No target future yet. Rate your futures on{" "}
+            <button onClick={() => navigate("/futures")} className="font-semibold text-brand-orange700 underline">
+              Futures
+            </button>
+            : the one you rate highest becomes the target, and you&apos;ll see your route to it here.
           </div>
         </div>
       </div>
@@ -570,7 +575,7 @@ export function PageHomeV2() {
 
   const target = scenarios.find((s) => s.id === data.targetScenarioId) ?? null;
   if (!target) {
-    return <div className="flex-1 p-5 text-sm text-muted-foreground">The chosen target future isn&apos;t available.</div>;
+    return <div className="flex-1 p-5 text-sm text-muted-foreground">The target future isn&apos;t available.</div>;
   }
 
   const health = data.healthByScenario[target.id];
@@ -662,6 +667,12 @@ export function PageHomeV2() {
   return (
     <div className="scroll-y flex-1 overflow-y-auto" style={{ padding: "18px 24px 28px" }}>
       <div className="mx-auto flex flex-col gap-3.5" style={{ maxWidth: 1180 }}>
+        {data.targetScenarioIds.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted-foreground">
+            <span>Tied for your highest rating, so each is a target:</span>
+            <TargetSwitcher targetIds={data.targetScenarioIds} focusId={target.id} scenarios={scenariosLite} onFocus={setTargetFocusId} />
+          </div>
+        )}
         {/* Headline */}
         <div className="flex flex-wrap items-end justify-between gap-3.5">
           <div className="min-w-0">

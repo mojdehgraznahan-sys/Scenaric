@@ -18,10 +18,11 @@ import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
 import { useDecisions } from "@/lib/use-decisions";
 import { delta, eventMilestone, windowPoints, LIKELIHOOD_LEVELS, STORYLINE_PHASES } from "@/lib/decision-model";
-import { desirabilityLabel, suggestTarget } from "@/lib/target-suggestion";
+import { desirabilityLabel } from "@/lib/target-suggestion";
+import { focusTarget } from "@/lib/target-focus";
 import { healthDisplay, momentumDisplay } from "@/lib/evidence";
 import { isSeedEntry, toTrackedEvent, type StartOrigin, type TrackedEventRow } from "@/lib/decision-tracking";
-import { DcSpark, DcTrend, DcScenarioDots, DcActionCard, DcBriefing, PHASE_LABEL, type ScenarioLite } from "@/components/decision-ui";
+import { DcSpark, DcTrend, DcScenarioDots, DcActionCard, DcBriefing, TargetSwitcher, PHASE_LABEL, type ScenarioLite } from "@/components/decision-ui";
 import { slPole } from "@/components/signals/pole";
 import type { ActionCardRow } from "@/components/decision-ui";
 import { TrackEventsPanel } from "@/components/monitoring/track-events-panel";
@@ -62,7 +63,10 @@ export function PageMonitoring() {
   const eventById = React.useMemo(() => new Map(store.events.map((e) => [e.id, e])), [store.events]);
   const signalById = React.useMemo(() => new Map(store.signals.map((s) => [s.id, s])), [store.signals]);
 
-  const { data, loading, refresh, actOnCard, reviewDiscovery, setTarget } = useDecisions(projectId);
+  const { data: loaded, loading, refresh, actOnCard, reviewDiscovery } = useDecisions(projectId);
+  // With tied ratings there are several target futures; this one is in focus (TargetSwitcher).
+  const [targetFocusId, setTargetFocusId] = React.useState<string | null>(null);
+  const data = React.useMemo(() => (loaded ? focusTarget(loaded, targetFocusId) : null), [loaded, targetFocusId]);
   const readOnly = store.user.orgRole === "viewer";
   const trackedIds = React.useMemo(() => new Set((data?.tracked ?? []).map((t) => t.eventId)), [data?.tracked]);
   // Two-step "Stop tracking" on a tracked row: first click asks, second click removes.
@@ -210,13 +214,9 @@ export function PageMonitoring() {
   const health = data.targetScenarioId ? data.healthByScenario[data.targetScenarioId] : null;
   // Null when there isn't enough evidence to judge the route yet (see src/lib/evidence.ts).
   const targetHealthLabel = data.targetScenarioId ? healthDisplay(health ?? undefined, data.evidenceByScenario[data.targetScenarioId]) : null;
-  // Ratings from the Futures page only ever suggest a target; choosing one stays a click.
-  const suggestion = suggestTarget(
-    scenarios.map((s) => s.id),
-    data.desirabilityByScenario,
-    target?.id ?? null
-  );
-  const namesOf = (ids: string[]) => ids.map((id) => scenarioById.get(id)?.name).filter(Boolean).join(" and ");
+  // Ratings alone set the target; a tie gives several (topRatedFutures).
+  const tiedTargets = data.targetScenarioIds.length > 1;
+  const topRating = target ? desirabilityLabel(data.desirabilityByScenario[target.id]) : null;
   const pending = data.actions.filter((a) => a.status === "pending");
   const helps = (eventId: string) => (target ? (trackedById.get(eventId)?.supports.includes(target.id) ?? false) : false);
 
@@ -291,7 +291,10 @@ export function PageMonitoring() {
           {target && health ? (
             <div className="mt-4 rounded-xl p-3.5" style={{ border: `1px solid ${target.color}` }}>
               {/* Label on its own row, so the name, the status and the button share one line. */}
-              <div className="font-mono text-[11px] text-text-3">Target future</div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-mono text-[11px] text-text-3">{tiedTargets ? `Target futures · ${data.targetScenarioIds.length} tied` : "Target future"}</div>
+                <TargetSwitcher targetIds={data.targetScenarioIds} focusId={target.id} scenarios={scenariosLite} onFocus={setTargetFocusId} />
+              </div>
               <div className="mt-1 grid items-center gap-4" style={{ gridTemplateColumns: "auto minmax(0,1fr) auto" }}>
                 <div className="flex items-center gap-2">
                   <span className="h-[9px] w-[9px] rounded-full" style={{ background: target.color }} />
@@ -313,56 +316,23 @@ export function PageMonitoring() {
                   View route
                 </Button>
               </div>
-              {data.targetSource === "ratings" && (
-                <div className="mt-2.5 border-t border-[#F3F4F6] pt-2.5 text-[12px] text-text-3">
-                  Set by your ratings: rated “{desirabilityLabel(data.desirabilityByScenario[target.id])}”, your highest. To aim for a different future, click it on
-                  Strategy.
-                </div>
-              )}
-              {suggestion.kind === "mismatch" && (
-                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#F3F4F6] pt-2.5 text-[12.5px] text-[#92400E]">
-                  <span>
-                    Picked on purpose after rating, though your team rated {namesOf(suggestion.topIds)} “{desirabilityLabel(suggestion.topScore)}”
-                    {suggestion.targetScore == null ? " and this one isn't rated" : ` and this one “${desirabilityLabel(suggestion.targetScore)}”`}. It goes back to
-                    your ratings the next time someone changes a rating.
-                  </span>
-                  {!readOnly &&
-                    (suggestion.topIds.length === 1 ? (
-                      <button onClick={() => setTarget(suggestion.topIds[0], store.user.id || null)} className="font-semibold text-brand-orange700 hover:underline">
-                        Use {scenarioById.get(suggestion.topIds[0])?.name} instead
-                      </button>
-                    ) : (
-                      <button onClick={() => navigate("/strategy")} className="font-semibold text-brand-orange700 hover:underline">
-                        Review in Strategy
-                      </button>
-                    ))}
-                </div>
-              )}
+              <div className="mt-2.5 border-t border-[#F3F4F6] pt-2.5 text-[12px] text-text-3">
+                {tiedTargets
+                  ? `Tied for your team's highest rating, “${topRating}”, so each is a target. Switch above to see each one.`
+                  : `Your team's highest-rated future, “${topRating}”.`}{" "}
+                To change the target, change your ratings on{" "}
+                <button onClick={() => navigate("/futures")} className="font-semibold text-brand-orange700 hover:underline">
+                  Futures
+                </button>
+                .
+              </div>
             </div>
           ) : (
             <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[10px] border border-dashed border-border p-3.5 text-[13px] text-muted-foreground">
-              {suggestion.kind === "suggest" ? (
-                <>
-                  <span>
-                    No target future chosen yet. Your team rated <b className="text-brand-dark">{scenarioById.get(suggestion.scenarioId)?.name}</b>{" "}
-                    “{desirabilityLabel(suggestion.score)}”, your highest rating.
-                  </span>
-                  {!readOnly && (
-                    <Button variant="primary" size="sm" onClick={() => setTarget(suggestion.scenarioId, store.user.id || null)}>
-                      Make it the target
-                    </Button>
-                  )}
-                </>
-              ) : (
-                <span>
-                  {suggestion.kind === "tie" ? `No target future chosen yet. ${namesOf(suggestion.scenarioIds)} share the highest rating. ` : ""}
-                  Choose a target future in{" "}
-                  <button onClick={() => navigate("/strategy")} className="font-semibold text-brand-orange700 underline">
-                    Strategy
-                  </button>
-                  .
-                </span>
-              )}
+              <span>No target future yet. The future your team rates highest on Futures becomes the target; a tie makes each one a target.</span>
+              <Button variant="primary" size="sm" onClick={() => navigate("/futures")}>
+                Rate your futures <Icons.ArrowRight size={12} />
+              </Button>
             </div>
           )}
         </div>
@@ -698,7 +668,7 @@ export function PageMonitoring() {
 
         <TrackEventsPanel projectId={projectId} events={store.events} trackedIds={trackedIds} scenarios={scenariosLite} readOnly={readOnly} onTracked={refresh} />
       </div>
-      {briefingOpen && <DcBriefing onClose={() => setBriefingOpen(false)} projectId={projectId} projectName={store.project.name} data={data} scenarios={scenariosLite} />}
+      {briefingOpen && <DcBriefing onClose={() => setBriefingOpen(false)} projectId={projectId} projectName={store.project.name} data={loaded ?? data} scenarios={scenariosLite} />}
     </div>
   );
 }

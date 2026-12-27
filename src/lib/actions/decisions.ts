@@ -5,7 +5,7 @@
 // not createAdminClient()) since this is called directly from client components, same
 // convention as events.ts's listEventsWithLinks — RLS does the project-membership check via
 // current_org_id(), there's no separate is_project_member() helper in this codebase.
-import { latestRatedAt, resolveTarget, type TargetSource } from "@/lib/target-suggestion";
+import { topRatedFutures } from "@/lib/target-suggestion";
 import { createClient } from "@/lib/supabase/server";
 import {
   health,
@@ -39,18 +39,20 @@ export interface DecisionAxes {
 }
 
 export interface DecisionsData {
+  // The target futures: every future with the team's highest rating (a tie gives several), in
+  // board order; [] when nothing is rated. Ratings alone decide (topRatedFutures).
+  targetScenarioIds: string[];
+  // The target a page shows by default: the first of targetScenarioIds. Pages with several
+  // targets let the user switch (focusTarget) and read everything else through it.
   targetScenarioId: string | null;
-  // "ratings": the highest-rated future. "chosen": picked on Strategy/Monitoring after the
-  // latest rating. "none": no ratings and no pick, or a tie to choose from.
-  targetSource: TargetSource;
   // The team's desirability rating per live future (Futures page, 1-5; null = not rated).
-  // Never sets the target by itself — Strategy/Monitoring use it to suggest one.
   desirabilityByScenario: Record<string, number | null>;
   tracked: TrackedEventRow[];
   signposts: SignpostRow[];
   inbox: DiscoveredEventRow[];
   actions: ActionCardRow[];
-  route: RouteMoveRow[]; // route_moves for the current target scenario only; [] when no target set
+  route: RouteMoveRow[]; // route_moves for targetScenarioId only; [] when there is no target
+  routeByScenario: Record<string, RouteMoveRow[]>; // route_moves for every target future
   initiatives: InitiativeWithTargets[]; // every initiative regardless of status — the UI filters by kind/status itself
   revision: StrategyRevisionRow | null; // latest row regardless of status — the UI only renders it when status = 'proposed'
   lastScan: ScanRunRow | null;
@@ -68,8 +70,7 @@ export interface DecisionsData {
 export async function getDecisionsData(projectId: string): Promise<DecisionsData> {
   const supabase = createClient();
 
-  const [targetResult, scenarioRows, tracked, signpostsResult, inboxResult, actionsResult, revisionResult, lastScanResult, axesResult, initiatives, ratingsResult] = await Promise.all([
-    supabase.from("strategy_targets").select("scenario_id, chosen_at").eq("project_id", projectId).maybeSingle(),
+  const [scenarioRows, tracked, signpostsResult, inboxResult, actionsResult, revisionResult, lastScanResult, axesResult, initiatives, ratingsResult] = await Promise.all([
     supabase.from("scenarios").select("id").eq("project_id", projectId).eq("is_archived", false),
     fetchTrackedEvents(supabase, projectId),
     supabase.from("signposts").select("*").eq("project_id", projectId),
@@ -79,9 +80,8 @@ export async function getDecisionsData(projectId: string): Promise<DecisionsData
     supabase.from("scan_runs").select("*").eq("project_id", projectId).order("ran_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("axes").select("x_signal_id, y_signal_id").eq("project_id", projectId).eq("is_active", true).maybeSingle(),
     listInitiativesWithTargets(projectId),
-    supabase.from("scenario_ratings").select("scenario_id, desirability, rated_at").eq("project_id", projectId),
+    supabase.from("scenario_ratings").select("scenario_id, desirability").eq("project_id", projectId),
   ]);
-  if (targetResult.error) throw targetResult.error;
   if (ratingsResult.error) throw ratingsResult.error;
   if (scenarioRows.error) throw scenarioRows.error;
   if (signpostsResult.error) throw signpostsResult.error;
@@ -116,16 +116,9 @@ export async function getDecisionsData(projectId: string): Promise<DecisionsData
   const ratingByScenario = new Map(ratingsResult.data.map((r) => [r.scenario_id, r.desirability]));
   const desirabilityByScenario: Record<string, number | null> = {};
   for (const id of allScenarioIds) desirabilityByScenario[id] = ratingByScenario.get(id) ?? null;
-  // The target follows the ratings unless someone picked one after the latest rating
-  // (resolveTarget, target-suggestion.ts).
-  const resolved = resolveTarget({
-    scenarioIds: allScenarioIds,
-    desirability: desirabilityByScenario,
-    lastRatedAt: latestRatedAt(ratingsResult.data, allScenarioIds),
-    chosen: targetResult.data ? { scenarioId: targetResult.data.scenario_id, chosenAt: targetResult.data.chosen_at } : null,
-  });
-  const targetScenarioId = resolved.scenarioId;
-  const targetSource = resolved.source;
+  // Ratings alone decide the target; a tie gives several (topRatedFutures, target-suggestion.ts).
+  const targetScenarioIds = topRatedFutures(allScenarioIds, desirabilityByScenario);
+  const targetScenarioId = targetScenarioIds[0] ?? null;
   const points = windowPoints();
   const trackedForModel = tracked.map((t) => toTrackedEvent(t, points));
 
@@ -148,22 +141,24 @@ export async function getDecisionsData(projectId: string): Promise<DecisionsData
     evidenceByScenario[scenarioId] = scenarioEvidence(scenarioId, tracked, eventEvidenceMap, momentumByScenario[scenarioId].score);
   }
 
-  let route: RouteMoveRow[] = [];
-  if (targetScenarioId) {
-    const { data, error } = await supabase.from("route_moves").select("*").eq("project_id", projectId).eq("scenario_id", targetScenarioId);
+  const routeByScenario: Record<string, RouteMoveRow[]> = Object.fromEntries(targetScenarioIds.map((id) => [id, [] as RouteMoveRow[]]));
+  if (targetScenarioIds.length > 0) {
+    const { data, error } = await supabase.from("route_moves").select("*").eq("project_id", projectId).in("scenario_id", targetScenarioIds);
     if (error) throw error;
-    route = data;
+    for (const m of data) routeByScenario[m.scenario_id]?.push(m);
   }
+  const route = targetScenarioId ? routeByScenario[targetScenarioId] : [];
 
   return {
+    targetScenarioIds,
     targetScenarioId,
-    targetSource,
     desirabilityByScenario,
     tracked,
     signposts: signpostsResult.data,
     inbox: inboxResult.data,
     actions: actionsResult.data,
     route,
+    routeByScenario,
     initiatives,
     revision: revisionResult.data,
     lastScan: lastScanResult.data,
@@ -174,14 +169,6 @@ export async function getDecisionsData(projectId: string): Promise<DecisionsData
     eventEvidence: eventEvidenceMap,
     evidenceByScenario,
   };
-}
-
-export async function setStrategyTarget(projectId: string, scenarioId: string, chosenBy: string | null): Promise<void> {
-  const supabase = createClient();
-  const { error } = await supabase
-    .from("strategy_targets")
-    .upsert({ project_id: projectId, scenario_id: scenarioId, chosen_by: chosenBy, chosen_at: new Date().toISOString() }, { onConflict: "project_id" });
-  if (error) throw error;
 }
 
 // The Strategy page Levers section's classification control (design/strategy_handoff —

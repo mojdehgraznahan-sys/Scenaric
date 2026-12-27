@@ -11,7 +11,7 @@
 // Supersedes indicators-monitoring.ts's daily run for any project once Monitoring v2 ships
 // (see 0042_decision_layer.sql's header comment) — this file is new, that one is left
 // untouched and still wired into vercel.json during the grace period.
-import { latestRatedAt, resolveTarget } from "@/lib/target-suggestion";
+import { topRatedFutures } from "@/lib/target-suggestion";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { pullNewsFeed } from "./ai-news-feed";
 import { evaluateNewsForDecisionScan, type ForceForEvaluation, type TrackedEventForEvaluation } from "./ai-decision-scan-evaluation";
@@ -209,25 +209,17 @@ async function raiseActionCards(
   previousLevelByEvent: Map<string, LikelihoodLevel>,
   batchId: string
 ): Promise<number> {
-  // Same target as the pages show: the ratings decide unless someone picked after the latest
-  // rating (resolveTarget, target-suggestion.ts).
-  const [{ data: target }, { data: liveScenarios }, { data: ratings }] = await Promise.all([
-    supabase.from("strategy_targets").select("scenario_id, chosen_at").eq("project_id", projectId).maybeSingle(),
-    supabase.from("scenarios").select("id").eq("project_id", projectId).eq("is_archived", false),
-    supabase.from("scenario_ratings").select("scenario_id, desirability, rated_at").eq("project_id", projectId),
+  // Same targets as the pages show: every future with the highest rating (topRatedFutures).
+  const [{ data: liveScenarios }, { data: ratings }] = await Promise.all([
+    supabase.from("scenarios").select("id, name").eq("project_id", projectId).eq("is_archived", false),
+    supabase.from("scenario_ratings").select("scenario_id, desirability").eq("project_id", projectId),
   ]);
-  const liveIds = (liveScenarios ?? []).map((s) => s.id);
-  const targetScenarioId = resolveTarget({
-    scenarioIds: liveIds,
-    desirability: Object.fromEntries((ratings ?? []).map((r) => [r.scenario_id, r.desirability])),
-    lastRatedAt: latestRatedAt(ratings ?? [], liveIds),
-    chosen: target ? { scenarioId: target.scenario_id, chosenAt: target.chosen_at } : null,
-  }).scenarioId;
-  let targetScenarioName: string | null = null;
-  if (targetScenarioId) {
-    const { data: scenario } = await supabase.from("scenarios").select("name").eq("id", targetScenarioId).maybeSingle();
-    targetScenarioName = scenario?.name ?? null;
-  }
+  const live = liveScenarios ?? [];
+  const targetIds = topRatedFutures(
+    live.map((s) => s.id),
+    Object.fromEntries((ratings ?? []).map((r) => [r.scenario_id, r.desirability]))
+  );
+  const nameOf = (id: string | null) => (id ? (live.find((s) => s.id === id)?.name ?? null) : null);
 
   const { data: existingPendingCards, error: existingCardsError } = await supabase
     .from("action_cards")
@@ -243,7 +235,12 @@ async function raiseActionCards(
     const previous = previousLevelByEvent.get(row.eventId);
     if (previous === undefined || previous === row.currentLevel) continue;
     const rising = row.currentLevel > previous;
-    const supportsTarget = targetScenarioId ? row.supports.includes(targetScenarioId) : false;
+    // With tied targets, the card is about the target this event bears on: one it supports,
+    // else the first (an event rising against every target).
+    const supportedTarget = targetIds.find((id) => row.supports.includes(id)) ?? null;
+    const supportsTarget = supportedTarget != null;
+    const targetScenarioId = supportedTarget ?? targetIds[0] ?? null;
+    const targetScenarioName = nameOf(targetScenarioId);
 
     let triggerKind: "target_catalyst_weakening" | "blocker_rising" | "influenceable_gaining" | "event_threshold" | null = null;
     let urgency: "urgent" | "high" | "medium" = "medium";
@@ -321,7 +318,7 @@ async function raiseActionCards(
       projectId,
       {
         triggerKind: "frame_check",
-        targetScenarioName,
+        targetScenarioName: targetIds.map((id) => nameOf(id)).filter(Boolean).join(" and ") || null,
         evidenceTitle: unfit[0].title,
         evidenceDetail: `${unfit.length} recent discoveries fit no existing force.`,
         affectedMoveTitle: null,

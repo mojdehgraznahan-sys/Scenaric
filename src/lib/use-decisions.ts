@@ -26,7 +26,6 @@ import {
   reviewDiscoveredEvent,
   setEventLever,
   setStrategyRevisionStatus,
-  setStrategyTarget,
   type DecisionsData,
   type RouteMoveDraft,
 } from "@/lib/actions/decisions";
@@ -43,7 +42,6 @@ export interface UseDecisionsResult {
   data: DecisionsData | null;
   loading: boolean;
   refresh: () => Promise<void>;
-  setTarget: (scenarioId: string, userId: string | null) => Promise<void>;
   setLever: (eventId: string, lever: "shape" | "influence" | "watch" | null) => Promise<void>;
   actOnCard: (
     cardId: string,
@@ -107,15 +105,6 @@ export function useDecisions(projectId: string | null): UseDecisionsResult {
   const refresh = React.useCallback(async () => {
     if (projectId) await refreshFor(projectId);
   }, [projectId, refreshFor]);
-
-  const setTarget = React.useCallback(
-    async (scenarioId: string, userId: string | null) => {
-      if (!projectId) return;
-      await setStrategyTarget(projectId, scenarioId, userId);
-      dispatchUpdated(projectId);
-    },
-    [projectId]
-  );
 
   const setLever = React.useCallback(
     async (eventId: string, lever: "shape" | "influence" | "watch" | null) => {
@@ -196,5 +185,5 @@ export function useDecisions(projectId: string | null): UseDecisionsResult {
     [projectId]
   );
 
-  return { data, loading, refresh, setTarget, setLever, actOnCard, reviewDiscovery, setRevision, createRoute, actOnInitiative, suggestMoreInitiatives };
+  return { data, loading, refresh, setLever, actOnCard, reviewDiscovery, setRevision, createRoute, actOnInitiative, suggestMoreInitiatives };
 }

@@ -473,3 +473,41 @@ export function DcBriefing({ onClose, projectId, projectName, data, scenarios }:
   );
 }
 
+
+// Tied targets (several futures share the highest rating): pills to choose which one the page is
+// showing. Renders nothing with a single target.
+export function TargetSwitcher({
+  targetIds,
+  focusId,
+  scenarios,
+  onFocus,
+}: {
+  targetIds: string[];
+  focusId: string | null;
+  scenarios: ScenarioLite[];
+  onFocus: (id: string) => void;
+}) {
+  if (targetIds.length < 2) return null;
+  return (
+    <div role="tablist" aria-label="Target futures" className="flex flex-wrap gap-1.5">
+      {targetIds.map((id) => {
+        const s = scenarios.find((x) => x.id === id);
+        if (!s) return null;
+        const on = id === focusId;
+        return (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={on}
+            onClick={() => onFocus(id)}
+            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium"
+            style={{ border: `1px solid ${on ? (s.color ?? "#1E1B2E") : "#E5E7EB"}`, background: on ? "#fff" : "#FAFAFA", color: on ? "#1E1B2E" : "#6B7280" }}
+          >
+            <span className="h-[7px] w-[7px] rounded-full" style={{ background: s.color ?? "#9CA3AF" }} />
+            {s.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

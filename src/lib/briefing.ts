@@ -76,11 +76,21 @@ export function buildBriefing(data: DecisionsData, scenarios: BriefScenario[], a
       to: LIKELIHOOD_LEVELS[t.currentLevel],
     }));
 
+  // A tie in the ratings gives several targets: one line each.
+  const routeLine = (id: string): string | null => {
+    const s = byId.get(id);
+    if (!s) return null;
+    const label = healthDisplay(data.healthByScenario[id], data.evidenceByScenario[id]);
+    return label ? `Route to ${s.name} is ${label.toLowerCase()}.` : `Not enough information yet to judge the route to ${s.name}.`;
+  };
+  const targetIds = data.targetScenarioIds?.length ? data.targetScenarioIds : data.targetScenarioId ? [data.targetScenarioId] : [];
   const headline = !target
-    ? "No target future chosen yet."
-    : healthLabel
-      ? `Route to ${target.name} is ${healthLabel.toLowerCase()}.`
-      : `Not enough information yet to judge the route to ${target.name}.`;
+    ? "No target future yet: rate your futures to set one."
+    : targetIds.length > 1
+      ? targetIds.map(routeLine).filter(Boolean).join(" ")
+      : healthLabel
+        ? `Route to ${target.name} is ${healthLabel.toLowerCase()}.`
+        : `Not enough information yet to judge the route to ${target.name}.`;
 
   const summary =
     (leading ? `Evidence is building fastest toward ${leading.name}. ` : "There isn't enough evidence yet to say which future is building. ") +
@@ -102,7 +112,7 @@ export function buildBriefing(data: DecisionsData, scenarios: BriefScenario[], a
       name: s.name,
       color: s.color,
       label: momentumDisplay(data.momentumByScenario[s.id], data.evidenceByScenario[s.id]).label,
-      isTarget: s.id === data.targetScenarioId,
+      isTarget: (data.targetScenarioIds ?? [data.targetScenarioId]).includes(s.id),
     })),
     revision,
     hasContent: !!target || decisions.length > 0 || movers.length > 0,
