@@ -29,6 +29,8 @@ import {
 } from "@/lib/actions/ai-signals-rank";
 import {
   suggestForceForEvent,
+  draftForceFromEvent,
+  createForceForEvent,
   groupInboxIntoForces,
   listForceProposals,
   confirmForceProposal,
@@ -48,7 +50,8 @@ import { Inbox, GroupProposals } from "@/components/signals/inbox";
 import { suggestForces } from "@/lib/actions/ai-suggest-forces";
 import { draftEventsForForce } from "@/lib/actions/ai-draft-events";
 import { AddEventModal, type AddEventModalPreset, type AddEventInput } from "@/components/signals/add-event-modal";
-import { AddForceModal } from "@/components/signals/add-force-modal";
+import { AddForceModal, type AddForceInput } from "@/components/signals/add-force-modal";
+import { scoreOneSignal } from "@/lib/actions/ai-signals";
 import { EventDrawer } from "@/components/signals/event-drawer";
 import { isForceCheckStale, type ForceCheck } from "@/lib/force-shape";
 import { arePolesWeak } from "@/lib/poles";
@@ -90,6 +93,10 @@ export function PageSignals() {
   const [addingEvent, setAddingEvent] = React.useState<AddEventModalPreset | null>(null);
   const [addEventOpen, setAddEventOpen] = React.useState(false);
   const [addingForce, setAddingForce] = React.useState(false);
+  // "New force from this event" (inbox, or Monitoring's Send to Signals): the event the Add
+  // force modal is drafting from and will link on save.
+  const [newForceEvent, setNewForceEvent] = React.useState<EventItem | null>(null);
+  const [pendingNewForceId, setPendingNewForceId] = React.useState<string | null>(null);
   const [addingToMatrixId, setAddingToMatrixId] = React.useState<string | null>(null);
   const [toast, setToast] = React.useState<string | null>(null);
 
@@ -189,6 +196,24 @@ export function PageSignals() {
     setOpenEventId(eventId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
+
+  /* ─────────────────── Deep link: Monitoring's "Send to Signals" → New force from this event ─────────────────── */
+  // Lands here as /signals?newForceFor={eventId}. The event was just created on Monitoring, so
+  // it may not be in the store yet: hold the id until it shows up, then open the modal for it.
+  React.useEffect(() => {
+    const eventId = searchParams.get("newForceFor");
+    if (!eventId) return;
+    router.replace("/signals");
+    setPendingNewForceId(eventId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+  React.useEffect(() => {
+    if (!pendingNewForceId) return;
+    const ev = events.find((e) => e.id === pendingNewForceId);
+    if (!ev) return;
+    setPendingNewForceId(null);
+    if (ev.links.length === 0) setNewForceEvent(ev);
+  }, [pendingNewForceId, events]);
 
   /* ─────────────────────────── Suggestions (research_suggestions) ─────────────────────────── */
   // "Find" prompts (Ask AI, ⌘I) stage results here — unchanged data model/logic from before the
@@ -545,10 +570,32 @@ export function PageSignals() {
     });
   };
 
-  const onAddForce = async (input: { title: string; category: SteepCategory; poleA: string; poleB: string; body: string }) => {
-    if (!store.activeProjectId) throw new Error("No active project.");
+  const onAddForce = async (input: AddForceInput) => {
+    const projectId = store.activeProjectId;
+    if (!projectId) throw new Error("No active project.");
+    if (newForceEvent && input.side) {
+      // One request creates the force and links the event, so the event can't be left behind.
+      const { signalId } = await createForceForEvent({
+        projectId,
+        eventId: newForceEvent.id,
+        side: input.side,
+        title: input.title,
+        category: input.category,
+        poleA: input.poleA,
+        poleB: input.poleB,
+        body: input.body,
+      });
+      setNewForceEvent(null);
+      await Promise.all([store.refreshSignals(projectId), store.refreshEvents(projectId)]);
+      showToast("Force created and the event linked to it.");
+      // Same background scoring every new force gets (store.createSignal).
+      scoreOneSignal(projectId, signalId)
+        .then(() => store.refreshSignals(projectId))
+        .catch((err) => console.error("[signals] auto-score failed for new force", err));
+      return;
+    }
     await store.createSignal({
-      projectId: store.activeProjectId,
+      projectId,
       category: input.category,
       source: "Manual",
       title: input.title,
@@ -558,6 +605,21 @@ export function PageSignals() {
     });
     showToast("Force added.");
   };
+
+  const onSuggestForInbox = React.useCallback(
+    (ev: EventItem) => {
+      if (!store.activeProjectId) return Promise.resolve(null);
+      return suggestForceForEvent(store.activeProjectId, { title: ev.title, body: ev.body });
+    },
+    [store.activeProjectId]
+  );
+  const onDraftForce = React.useCallback(
+    async (eventId: string) => {
+      if (!store.activeProjectId) throw new Error("No active project.");
+      return draftForceFromEvent(store.activeProjectId, eventId);
+    },
+    [store.activeProjectId]
+  );
 
   const onLinkEvent = (eventId: string, signalId: string, side: "a" | "b") => {
     store.linkEvent(eventId, signalId, side).catch((err) => {
@@ -688,7 +750,17 @@ export function PageSignals() {
         {initialLoading && <div className="text-center text-xs text-muted-foreground">Loading your signals…</div>}
 
         {!initialLoading && (
-        <Inbox items={inboxFiltered} total={inbox.length} onOpen={setOpenEventId} onGroup={onGroupInbox} grouping={grouping}>
+        <Inbox
+          items={inboxFiltered}
+          total={inbox.length}
+          signals={signals}
+          onOpen={setOpenEventId}
+          onSuggest={onSuggestForInbox}
+          onAttach={(eventId, signalId, side) => store.linkEvent(eventId, signalId, side)}
+          onNewForce={setNewForceEvent}
+          onGroup={onGroupInbox}
+          grouping={grouping}
+        >
           {(forceProposals.length > 0 || lastLeftoverIds.length > 0) && (
             <GroupProposals
               proposals={forceProposals}
@@ -862,7 +934,16 @@ export function PageSignals() {
         onSubmit={onSubmitAddEvent}
         onAdded={(ev) => showToast(ev.links.length > 0 ? "Event added." : "Added to the inbox.")}
       />
-      <AddForceModal open={addingForce} onOpenChange={setAddingForce} onAdd={onAddForce} />
+      <AddForceModal
+        open={addingForce || !!newForceEvent}
+        onOpenChange={(o) => {
+          setAddingForce(o && !newForceEvent);
+          if (!o) setNewForceEvent(null);
+        }}
+        onAdd={onAddForce}
+        forEvent={newForceEvent ? { id: newForceEvent.id, title: newForceEvent.title, category: newForceEvent.category } : null}
+        onDraft={onDraftForce}
+      />
 
       {toast && (
         <div role="status" className="fixed bottom-5 left-5 z-[250] max-w-[420px] rounded-[10px] bg-brand-dark px-3.5 py-2.5 text-[13px] text-white shadow-[0_8px_24px_rgba(0,0,0,0.2)]">

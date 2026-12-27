@@ -11,6 +11,7 @@ import { useSearchParams } from "next/navigation";
 import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Pager, clampPage } from "@/components/ui/pager";
+import { toast } from "@/components/ui/use-toast";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
@@ -637,9 +638,16 @@ export function PageMonitoring() {
                             <Button
                               variant="soft"
                               size="sm"
-                              onClick={() => {
-                                reviewDiscovery(n.id, "sent_to_signals", store.user.id || null);
-                                navigate("/signals");
+                              onClick={async () => {
+                                // Creates the event on Signals (no force yet) and opens it there
+                                // with "New force from this event" ready to fill in.
+                                try {
+                                  const eventId = await reviewDiscovery(n.id, "sent_to_signals", store.user.id || null);
+                                  navigate(eventId ? `/signals?newForceFor=${eventId}` : "/signals");
+                                } catch (err) {
+                                  console.error("[monitoring] send to signals failed", err);
+                                  toast({ title: "Couldn't send it to Signals. Try again." });
+                                }
                               }}
                             >
                               Send to Signals

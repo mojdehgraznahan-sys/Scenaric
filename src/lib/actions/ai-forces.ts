@@ -16,6 +16,7 @@ import { runStructured } from "@/lib/ai/client";
 import { AIWebSearchError, NotFoundError } from "@/lib/ai/errors";
 import { createClient } from "@/lib/supabase/server";
 import { arePolesWeak } from "@/lib/poles";
+import { FORCE_FRAMING_RULES } from "./force-writing-rules";
 import { PERSONA_MACRO_SCOUT, PERSONA_EVIDENCE_DRAFTER } from "@/lib/ai/personas";
 import { createSignal } from "./signals";
 import { scoreOneSignal } from "./ai-signals";
@@ -102,6 +103,105 @@ export async function suggestForceForEvent(projectId: string, input: { title: st
 
   if (!output.match || !output.signal_id || !output.side) return null;
   return { signalId: output.signal_id, side: output.side, rationale: output.rationale ?? "" };
+}
+
+/* ─────────────────── draftForceFromEvent + createForceForEvent (per-event inbox) ─────────────────── */
+// "New force from this event" on the Signals inbox: one small closed-book call that drafts a
+// force for a single event the existing forces don't cover, which the user edits in the Add
+// force modal before anything is saved. Saving goes through createForceForEvent, which creates
+// the force and links the event in one request, so an event never ends up without its force.
+
+const DraftForceSchema = z.object({
+  title: z.string(),
+  category: z.enum(STEEP),
+  pole_a: z.string(),
+  pole_b: z.string(),
+  side: z.enum(["a", "b"]),
+  body: z.string(),
+});
+
+const DRAFT_FORCE_TASK_PROMPT = `${PERSONA_MACRO_SCOUT}
+
+Task: The given event isn't tied to any of this project's forces yet. Draft the ONE driving
+force it is evidence of: a forward-looking variable that matters to the focal question and could
+still go two ways by the horizon. The team will edit it before saving.
+
+Input: { focal_question: string, event: { title, body, category },
+         existing_forces: string[] /* titles already in the project */ }
+
+${FORCE_FRAMING_RULES}
+
+Rules:
+- Zoom out from the event to the uncertainty behind it; the event is one piece of evidence.
+- Never duplicate an existing force (compare meaning, not wording).
+- \`side\` is "a" when this event pulls toward pole_a, "b" when toward pole_b.
+- Never mention a methodology or book.
+
+Output: { title, category, pole_a, pole_b, side, body }`;
+
+export interface ForceDraft {
+  title: string;
+  category: (typeof STEEP)[number];
+  poleA: string;
+  poleB: string;
+  side: "a" | "b";
+  body: string;
+}
+
+export async function draftForceFromEvent(projectId: string, eventId: string): Promise<ForceDraft> {
+  const supabase = createClient();
+  const focalQuestion = await getProjectFocalQuestion(projectId);
+  const { data: event, error: eventError } = await supabase
+    .from("events")
+    .select("title, description, category")
+    .eq("project_id", projectId)
+    .eq("id", eventId)
+    .single();
+  if (eventError) throw eventError;
+  const { data: signals, error: signalsError } = await supabase.from("signals").select("title").eq("project_id", projectId);
+  if (signalsError) throw signalsError;
+
+  const runOnce = () =>
+    runStructured({
+      step: "signals.draft_force_from_event",
+      projectId,
+      taskPrompt: DRAFT_FORCE_TASK_PROMPT,
+      input: {
+        focal_question: focalQuestion,
+        event: { title: event.title, body: event.description ?? "", category: event.category },
+        existing_forces: signals.map((s) => s.title),
+      },
+      schema: DraftForceSchema,
+      effort: "low",
+    });
+  let out = await runOnce();
+  // One retry on a weak pole pair; the user edits whatever comes back anyway.
+  if (arePolesWeak(out.title, [out.pole_a, out.pole_b])) out = await runOnce();
+  return { title: out.title, category: out.category, poleA: out.pole_a, poleB: out.pole_b, side: out.side, body: out.body };
+}
+
+export async function createForceForEvent(input: {
+  projectId: string;
+  eventId: string;
+  side: "a" | "b";
+  title: string;
+  category: (typeof STEEP)[number];
+  poleA: string;
+  poleB: string;
+  body: string;
+}): Promise<{ signalId: string }> {
+  const signal = await createSignal({
+    projectId: input.projectId,
+    category: input.category,
+    source: "Manual",
+    title: input.title,
+    poleA: input.poleA,
+    poleB: input.poleB,
+    body: input.body || undefined,
+  });
+  await linkEvent({ projectId: input.projectId, eventId: input.eventId, signalId: signal.id, side: input.side });
+  revalidatePath("/signals");
+  return { signalId: signal.id };
 }
 
 /* ─────────────────────────── groupInboxIntoForces (closed-book) ─────────────────────────── */

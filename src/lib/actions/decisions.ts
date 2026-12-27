@@ -252,20 +252,23 @@ export async function actOnActionCard(
 // proposed_scenarios entry, phase defaulted to 'precursors' — the earliest phase, since a
 // freshly discovered event has no storyline placement yet; a human can move it once Storyline
 // picks it up), and remembers the new event's id on the discovery row (created_event_id,
-// 0048_monitoring_undo_and_attribution.sql) so Undo can find it again. `rejected`/
-// `sent_to_signals` are a plain status update, no new rows.
+// 0048_monitoring_undo_and_attribution.sql) so Undo can find it again. `sent_to_signals` (an
+// event that fits no force) inserts the same event without a force link, so it lands in the
+// Signals inbox ready to become a new force; it used to be a bare status update, which left
+// nothing on Signals. `rejected` is a plain status update, no new rows.
 //
 // `pending` is Undo (PROMPTS.md Prompt 1: "Every decision has an Undo"). Reversing
-// 'confirmed' deletes the event created_event_id points at — event_signal_links/
+// 'confirmed' (or 'sent_to_signals') deletes the event created_event_id points at — event_signal_links/
 // event_scenario_links/event_likelihood_history all cascade-delete with it, and
 // storyline_nodes.event_id is on delete set null, so nothing is left dangling. Reversing
-// 'rejected'/'sent_to_signals' just clears the review fields; there was no row to undo.
+// 'rejected' just clears the review fields; there was no row to undo.
+// Returns the id of the event it created, if any (Monitoring opens it on Signals).
 export async function reviewDiscoveredEvent(
   projectId: string,
   discoveryId: string,
   status: "confirmed" | "sent_to_signals" | "rejected" | "pending",
   reviewedBy: string | null
-): Promise<void> {
+): Promise<{ createdEventId: string | null }> {
   const supabase = createClient();
 
   const { data: discovery, error: discoveryError } = await supabase.from("discovered_events").select("*").eq("id", discoveryId).eq("project_id", projectId).single();
@@ -282,11 +285,11 @@ export async function reviewDiscoveredEvent(
       .eq("id", discoveryId)
       .eq("project_id", projectId);
     if (undoError) throw undoError;
-    return;
+    return { createdEventId: null };
   }
 
   let createdEventId: string | null = null;
-  if (status === "confirmed") {
+  if (status === "confirmed" || status === "sent_to_signals") {
     const { data: event, error: eventError } = await supabase
       .from("events")
       .insert({
@@ -303,7 +306,7 @@ export async function reviewDiscoveredEvent(
     if (eventError) throw eventError;
     createdEventId = event.id;
 
-    if (discovery.fits && discovery.proposed_force_id) {
+    if (status === "confirmed" && discovery.fits && discovery.proposed_force_id) {
       const { error: linkError } = await supabase.from("event_signal_links").insert({
         project_id: discovery.project_id,
         event_id: event.id,
@@ -332,6 +335,7 @@ export async function reviewDiscoveredEvent(
     .eq("id", discoveryId)
     .eq("project_id", projectId);
   if (updateError) throw updateError;
+  return { createdEventId };
 }
 
 export async function setStrategyRevisionStatus(projectId: string, revisionId: string, status: "applied" | "dismissed"): Promise<void> {

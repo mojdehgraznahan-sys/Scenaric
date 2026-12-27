@@ -51,7 +51,8 @@ export interface UseDecisionsResult {
     userId: string | null,
     options?: { ownerId?: string | null; dueOn?: string | null }
   ) => Promise<void>;
-  reviewDiscovery: (discoveryId: string, status: "confirmed" | "sent_to_signals" | "rejected" | "pending", userId: string | null) => Promise<void>;
+  // Resolves to the id of the event it created (confirmed / sent_to_signals), else null.
+  reviewDiscovery: (discoveryId: string, status: "confirmed" | "sent_to_signals" | "rejected" | "pending", userId: string | null) => Promise<string | null>;
   setRevision: (revisionId: string, status: "applied" | "dismissed") => Promise<void>;
   createRoute: (scenarioId: string, moves: RouteMoveDraft[]) => Promise<void>;
   actOnInitiative: (initiativeId: string, status: "approved" | "dismissed" | null, scenarioId: string) => Promise<void>;
@@ -150,17 +151,19 @@ export function useDecisions(projectId: string | null): UseDecisionsResult {
 
   const reviewDiscovery = React.useCallback(
     async (discoveryId: string, status: "confirmed" | "sent_to_signals" | "rejected" | "pending", userId: string | null) => {
-      if (!projectId) return;
+      if (!projectId) return null;
       // Confirming inserts a real event; undoing a confirmed discovery deletes it again
       // (reviewDiscoveredEvent). Either way the Signals page's own store needs to hear about
       // it via the same fm:events-updated convention (src/lib/store.tsx) to refresh without a
       // reload — checked against the pre-call status since "pending" alone doesn't say which.
-      const wasConfirmed = data?.inbox.find((d) => d.id === discoveryId)?.dc_status === "confirmed";
-      await reviewDiscoveredEvent(projectId, discoveryId, status, userId);
+      const before = data?.inbox.find((d) => d.id === discoveryId)?.dc_status;
+      const madeEvent = (s: string | undefined) => s === "confirmed" || s === "sent_to_signals";
+      const { createdEventId } = await reviewDiscoveredEvent(projectId, discoveryId, status, userId);
       dispatchUpdated(projectId);
-      if (status === "confirmed" || (status === "pending" && wasConfirmed)) {
+      if (madeEvent(status) || (status === "pending" && madeEvent(before))) {
         window.dispatchEvent(new CustomEvent("fm:events-updated", { detail: { projectId } }));
       }
+      return createdEventId;
     },
     [projectId, data]
   );
