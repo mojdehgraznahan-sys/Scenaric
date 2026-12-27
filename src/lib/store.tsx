@@ -436,6 +436,8 @@ export interface Store {
   reset: () => void;
 }
 
+const NO_PROJECT: Project = { name: "", role: "Owner", focal_question: "", horizon: "", industry: "", summary: "", created: "" };
+
 const StoreContext = createContext<Store | null>(null);
 
 export const useStore = () => {
@@ -701,7 +703,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // methodology page keeps reading the same shape it always has.
   const project: Project = useMemo(() => {
     const active = projects.find((p) => p.id === activeProjectId);
-    if (!active) return seed.project;
+    // No project open (e.g. a new user before onboarding): show nothing rather than the demo
+    // "APAC Expansion 2030" content, which would look like a real project of theirs.
+    if (!active) return NO_PROJECT;
     return {
       name: active.name,
       role: "Owner",
@@ -711,7 +715,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       summary: active.summary || "",
       created: active.created || active.lastEdited,
     };
-  }, [projects, activeProjectId, seed.project]);
+  }, [projects, activeProjectId]);
   // The real state transition happens via setActiveProjectId; kept only so existing
   // call sites (page-projects.tsx's openProject) that pass a full Project object don't
   // need to change — `project` above already re-derives from activeProjectId.
