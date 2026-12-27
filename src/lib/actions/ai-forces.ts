@@ -8,6 +8,8 @@
 // RESEARCH_MODE_ALLOWED_STEPS) but — unlike last session's reverted generateEventsForSignal —
 // only ever drafts into event_proposals, never writing a real event until the user confirms.
 import { revalidatePath } from "next/cache";
+import { findNearDuplicate } from "@/lib/event-shape";
+import { loadProjectEventTitles } from "@/lib/project-event-titles";
 import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { runStructured } from "@/lib/ai/client";
@@ -378,7 +380,8 @@ Input: { focal_question: string, signal: { title, body, category, pole_a, pole_b
          project's force landscape — context only, so you don't draft an event that actually
          belongs to a different force's territory. A "predetermined"/"critical" quadrant hints
          at which forces matter most to the decision, but never invent an event for a sibling
-         force — every draft must still pull on signal/target_pole alone */ }
+         force — every draft must still pull on signal/target_pole alone */,
+         other_event_titles: string[] /* events already on the project under OTHER forces */ }
 
 Rules:
 - Every draft must be reasoned from a REAL, current, cited trend found via web_search — the
@@ -390,7 +393,9 @@ Rules:
 - \`precursor\` names the specific, present-day-visible early sign to watch for.
 - \`impact\` is 1-5: how much this event would reshape the focal decision if it occurred.
 - citation_title/citation_url must be the real title/URL found via web_search — never invented.
-- Skip anything semantically the same as an existing_event_titles entry.
+- Skip anything semantically the same as an existing_event_titles or other_event_titles entry.
+  An event that already exists under another force can be linked to this one on the Signals
+  page; never draft it again, reworded or not.
 - If web_search turns up nothing genuinely real and relevant, return sufficient_evidence:false
   and a gap explaining why — never pad with a weak or generic draft to look complete.
 - Cap at 3 drafts per call.
@@ -414,25 +419,14 @@ export async function generateForPole(projectId: string, signalId: string, side:
     .from("signals")
     .select("id, title, body, category, pole_a, pole_b")
     .eq("id", signalId)
+    .eq("project_id", projectId)
     .single();
   if (signalError) throw signalError;
 
-  // Two-query-plus-JS-join, same convention as events.ts's listEventsWithLinks — this repo's
-  // hand-written Supabase types don't model embedded-resource joins.
-  const { data: linkRows, error: linksError } = await supabase.from("event_signal_links").select("event_id").eq("signal_id", signalId);
-  if (linksError) throw linksError;
-  let existingEventTitles: string[] = [];
-  if (linkRows.length > 0) {
-    const { data: linkedEvents, error: linkedEventsError } = await supabase
-      .from("events")
-      .select("title")
-      .in(
-        "id",
-        linkRows.map((l) => l.event_id)
-      );
-    if (linkedEventsError) throw linkedEventsError;
-    existingEventTitles = linkedEvents.map((e) => e.title);
-  }
+  // Every event already on the project — this force's and the others' (events and suggestions
+  // waiting for review) — so a draft is never a repeat of one under another force.
+  const titles = await loadProjectEventTitles(supabase, projectId, signalId);
+  const existingEventTitles = titles.thisForce;
 
   const targetPole = side === "a" ? signal.pole_a ?? "Doesn't happen" : signal.pole_b ?? signal.title;
 
@@ -462,6 +456,7 @@ export async function generateForPole(projectId: string, signalId: string, side:
         target_pole: targetPole,
         existing_event_titles: existingEventTitles,
         sibling_forces: siblingForces,
+        other_event_titles: titles.others,
       },
       schema: GenerateForPoleSchema,
       effort: "medium",
@@ -477,10 +472,22 @@ export async function generateForPole(projectId: string, signalId: string, side:
     return { sufficientEvidence: false, gap: output.gap, proposals: [] };
   }
 
+  // Backstop for the prompt rule: drop near-copies of any event already on the project (or of
+  // each other). This used to insert whatever came back.
+  const taken = [...titles.thisForce, ...titles.others];
+  const drafts = output.drafts.filter((d) => {
+    if (findNearDuplicate(d.title, taken)) return false;
+    taken.push(d.title);
+    return true;
+  });
+  if (drafts.length === 0) {
+    return { sufficientEvidence: false, gap: "Everything found is already on your Signals page, under this force or another one.", proposals: [] };
+  }
+
   const { data: inserted, error: insertError } = await supabase
     .from("event_proposals")
     .insert(
-      output.drafts.map((d) => ({
+      drafts.map((d) => ({
         project_id: projectId,
         signal_id: signalId,
         side,

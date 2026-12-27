@@ -19,7 +19,8 @@ import { PERSONA_EVIDENCE_DRAFTER } from "@/lib/ai/personas";
 import { getOnboardingAnswers } from "./projects";
 import { getNarrative } from "./narrative";
 import { horizonLabel, horizonYears } from "@/lib/onboarding/config";
-import { eventTitleProblem } from "@/lib/event-shape";
+import { eventTitleProblem, findNearDuplicate } from "@/lib/event-shape";
+import { loadProjectEventTitles } from "@/lib/project-event-titles";
 
 const DraftSchema = z.object({
   events: z
@@ -50,7 +51,20 @@ who does what. Someone reading the news must later be able to say "that happened
 Input: { focal_question, horizon, horizon_end_year, force: { title, body, pole_a, pole_b },
   insights: [{ id, text }] /* this force's own Knowledge Base evidence (may be empty) */,
   story: { awake, decision, uncert, given, actors, good, bad, motion, hope } /* the team's own words */,
-  existing_event_titles: string[] }
+  existing_event_titles: string[] /* already under THIS force */,
+  other_forces: [{ title, pole_a, pole_b }] /* the project's other forces */,
+  other_event_titles: string[] /* events already on the project under OTHER forces */ }
+
+Specific to THIS force (the most important rule):
+- Each event must show THIS force moving toward that end: reading the title alone, someone should
+  be able to tell which of this force's two ends it pulls toward. If it would sit just as well
+  under one of other_forces, it isn't specific enough — draft a different one, or none.
+- The story is shared by every force. Use it only for what it says about THIS force's variable.
+  Never turn the team's general goal (their target, their hoped-for ending), general worry or
+  overall situation into an event: those belong to no single force.
+- Never repeat or reword anything in existing_event_titles or other_event_titles. An event that
+  already exists under another force can be linked to this one on the Signals page; it must not
+  be drafted again.
 
 For EACH end (side "a" = toward pole_a, side "b" = toward pole_b) draft up to two events:
 1. At most ONE grounded event:
@@ -109,14 +123,11 @@ export async function draftEventsForForce(projectId: string, signalId: string): 
     insights = data;
   }
 
-  const { data: links, error: eventLinksError } = await supabase.from("event_signal_links").select("event_id").eq("signal_id", signalId);
-  if (eventLinksError) throw eventLinksError;
-  let existingTitles: string[] = proposedRes.data.map((p) => p.title);
-  if (links.length > 0) {
-    const { data: evs, error } = await supabase.from("events").select("title").in("id", links.map((l) => l.event_id));
-    if (error) throw error;
-    existingTitles = [...existingTitles, ...evs.map((e) => e.title)];
-  }
+  // Every event already on the project, this force's and the others' (events and suggestions).
+  const titles = await loadProjectEventTitles(supabase, projectId, signalId);
+  const existingTitles = Array.from(new Set([...proposedRes.data.map((p) => p.title), ...titles.thisForce]));
+  const { data: otherForces, error: otherForcesError } = await supabase.from("signals").select("title, pole_a, pole_b").eq("project_id", projectId).neq("id", signalId);
+  if (otherForcesError) throw otherForcesError;
 
   const output = await runStructured({
     step: "events.draft_for_force",
@@ -140,6 +151,8 @@ export async function draftEventsForForce(projectId: string, signalId: string): 
         hope: narrative?.sections.hope ?? null,
       },
       existing_event_titles: existingTitles,
+      other_forces: otherForces,
+      other_event_titles: titles.others,
     },
     schema: DraftSchema,
     effort: "medium",
@@ -148,19 +161,18 @@ export async function draftEventsForForce(projectId: string, signalId: string): 
 
   // Enforce the mix server-side: per end, at most one grounded and one imagined; grounded
   // knowledge_base drafts must cite one of THIS force's insights; every title must name an
-  // occurrence and not repeat an existing event.
+  // occurrence and not repeat (or reword) any event already on the project, under any force.
   const validInsight = new Set(insights.map((i) => i.id));
-  const seen = new Set(existingTitles.map((t) => t.trim().toLowerCase()));
+  const taken = [...existingTitles, ...titles.others];
   const slots = new Set<string>();
   const kept = output.events.filter((e) => {
     if (eventTitleProblem(e.title)) return false;
     if (e.basis === "knowledge_base" && !(e.from_insight_id && validInsight.has(e.from_insight_id))) return false;
     const slot = `${e.side}:${e.basis === "imagined" ? "imagined" : "grounded"}`;
     if (slots.has(slot)) return false;
-    const key = e.title.trim().toLowerCase();
-    if (seen.has(key)) return false;
+    if (findNearDuplicate(e.title, taken)) return false;
     slots.add(slot);
-    seen.add(key);
+    taken.push(e.title);
     return true;
   });
   if (kept.length === 0) return { created: 0 };
