@@ -104,7 +104,10 @@ export function DcSpark({ hist, color }: { hist: LikelihoodLevel[]; color: strin
   );
 }
 
-export function DcTrend({ hist }: { hist: LikelihoodLevel[] }) {
+// `checked` false means no news scan has looked at this event yet, so an unchanged level is
+// only its starting estimate — say "Not checked yet" rather than implying it was confirmed
+// stable.
+export function DcTrend({ hist, checked = true }: { hist: LikelihoodLevel[]; checked?: boolean }) {
   const last = hist[hist.length - 1];
   const delta = last - hist[0];
   const occurredNow = last === 4 && hist[0] < 4;
@@ -114,7 +117,7 @@ export function DcTrend({ hist }: { hist: LikelihoodLevel[] }) {
       ? { fg: "#B45309", bg: "#FFFBEB", txt: "Rising" }
       : delta < 0
         ? { fg: "#1D4ED8", bg: "#EFF6FF", txt: "Falling" }
-        : { fg: "#6B7280", bg: "#F9FAFB", txt: last === 4 ? "Occurred" : "Stable" };
+        : { fg: "#6B7280", bg: "#F9FAFB", txt: last === 4 ? "Occurred" : checked ? "Stable" : "Not checked yet" };
   return <DcBadge bg={tone.bg} fg={tone.fg}>{tone.txt}</DcBadge>;
 }
 

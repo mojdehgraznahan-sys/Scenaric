@@ -1,7 +1,8 @@
 "use server";
 
-// Daily decision-scan job (design/2026-10-05/01-shared-decision-layer/PROMPTS.md, Prompt 3).
-// Triggered by Vercel Cron once every 24h (src/app/api/cron/decision-scan/route.ts), never by
+// Scheduled decision-scan job (design/2026-10-05/01-shared-decision-layer/PROMPTS.md, Prompt 3).
+// Triggered by Vercel Cron weekly, Sunday evening UTC (src/app/api/cron/decision-scan/route.ts),
+// for projects whose decision_scan_frequency makes it due (off by default), never by
 // a user session — every read/write here goes through createAdminClient(), same reason
 // indicators-monitoring.ts does (a cron invocation has no session to resolve
 // current_org_id() from, so RLS would silently match zero rows under the cookie-based client,

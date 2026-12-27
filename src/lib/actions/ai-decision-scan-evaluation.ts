@@ -25,7 +25,7 @@ const DecisionScanEvaluationSchema = z.object({
       })
     )
     .max(40),
-  // Every news item that doesn't directly concern a tracked event — the daily discovery
+  // Every news item that doesn't directly concern a tracked event — the scan's discovery
   // inbox. An item CAN appear here even if it also triggered an event_update elsewhere (rare,
   // but not mutually exclusive) — discovery is about "is this a new standalone development",
   // re-scoring is about "does this change something we already track".
@@ -53,7 +53,7 @@ project's tracked events (each with a current likelihood level and the force/pol
 and this project's existing forces, do two things:
 
 1. Re-score: for each tracked event, decide whether a specific news item changes its likelihood
-   level. This is a recurring daily monitoring pass, not event creation — never invent a new
+   level. This is a recurring scheduled monitoring pass, not event creation — never invent a new
    event, only judge the ones given.
 2. Discover: classify every news item that does NOT directly concern a tracked event as a
    discovery candidate — propose which existing force/pole (if any) it fits, or mark it as
@@ -81,7 +81,7 @@ Rules:
   for pole_b). fits = false otherwise, with a one-sentence proposal naming what new force this
   might become. Never propose a force_id that isn't in the given forces list.
 - No outside knowledge: judge only from what news_items actually say. An empty result for
-  either array is a normal, expected daily outcome, not a failure.
+  either array is a normal, expected outcome, not a failure.
 
 Output schema:
 { event_updates: [{ event_id, new_level, grounded_in, cite }],

@@ -9,7 +9,7 @@
 // data, not the seed.stats/seed.news demo data this page used to read.
 //
 // The News Feed's old "+ Add to Signals" button is gone (Prompt 1, bullet 4) — new events now
-// come in only through Monitoring's daily-scan inbox, not an ad hoc per-article button here.
+// come in only through Monitoring's decision-scan inbox, not an ad hoc per-article button here.
 // The underlying POST .../news/:id/add-to-signals route is untouched (not deleted — same grace-
 // period caution as 0042's indicators retirement), it's just no longer called from here.
 import * as React from "react";

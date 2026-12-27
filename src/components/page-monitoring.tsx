@@ -15,7 +15,7 @@ import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
 import { useDecisions } from "@/lib/use-decisions";
 import { delta, windowPoints, LIKELIHOOD_LEVELS, STORYLINE_PHASES } from "@/lib/decision-model";
-import { toTrackedEvent, type TrackedEventRow } from "@/lib/decision-tracking";
+import { isSeedEntry, toTrackedEvent, type StartOrigin, type TrackedEventRow } from "@/lib/decision-tracking";
 import { DcSpark, DcTrend, DcScenarioDots, DcActionCard, DcBriefing, PHASE_LABEL, type ScenarioLite } from "@/components/decision-ui";
 import { slPole } from "@/components/signals/pole";
 import type { ActionCardRow } from "@/components/decision-ui";
@@ -24,6 +24,16 @@ import { AssumptionsCard } from "@/components/monitoring/assumptions-card";
 import { syncChainsToMonitoring, untrackEvent } from "@/lib/actions/event-monitoring";
 
 type Filter = "All" | "Changed" | "Helps target" | "Works against";
+
+// Shown on a tracked event until its first real change, so a starting estimate is never
+// mistaken for evidence or for someone's manual update.
+const START_ORIGIN_TEXT: Record<StartOrigin, string> = {
+  ai: "Starting estimate, suggested by AI when the event was drafted. Not yet backed by news.",
+  team: "Starting estimate, set by your team.",
+  default: "No starting estimate was set, so it starts at Medium.",
+  indicator: "Starting estimate, carried over from a retired indicator.",
+  observed: "Had already happened when tracking started.",
+};
 
 function formatLastScan(ranAt: string): string {
   return new Date(ranAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -78,6 +88,10 @@ export function PageMonitoring() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
   const [filter, setFilter] = React.useState<Filter>("All");
+  // Clicking a Scenario momentum card narrows Tracked events to that future's linked events
+  // (toggle: clicking the selected card again clears it). Combines with the filter buttons.
+  const [scenarioFocusId, setScenarioFocusId] = React.useState<string | null>(null);
+  const toggleScenarioFocus = (id: string) => setScenarioFocusId((cur) => (cur === id ? null : id));
   const [briefingOpen, setBriefingOpen] = React.useState(false);
 
   // Ask AI's "Explain this event's likelihood" scoping — click a tracked-event row to select
@@ -160,7 +174,9 @@ export function PageMonitoring() {
   const pending = data.actions.filter((a) => a.status === "pending");
   const helps = (eventId: string) => (target ? (trackedById.get(eventId)?.supports.includes(target.id) ?? false) : false);
 
+  const focusScenario = scenarioFocusId ? scenarios.find((s) => s.id === scenarioFocusId) ?? null : null;
   const rows = modeled
+    .filter(({ row }) => !focusScenario || row.supports.includes(focusScenario.id))
     .filter(({ row, model }) => {
       if (filter === "All") return true;
       if (filter === "Changed") return delta(model) !== 0;
@@ -254,7 +270,7 @@ export function PageMonitoring() {
         <div className="rounded-xl border border-border bg-card p-5 shadow-card">
           {sectionHeader(
             "Scenario momentum",
-            "Event changes over the last 12 weeks, rolled up into each future through its links. Momentum is relative evidence, not probability."
+            "Which futures are gaining ground, based on how their events have changed over the last 12 weeks. Click a future to see its events."
           )}
           <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))" }}>
             {scenarios.map((s) => {
@@ -263,11 +279,26 @@ export function PageMonitoring() {
               const sps = data.signposts.filter((p) => p.scenario_id === s.id);
               const isTarget = s.id === target?.id;
               const arrow = m.score >= 2 ? "↑" : m.score <= -2 ? "↓" : "→";
+              const focused = focusScenario?.id === s.id;
               return (
                 <div
                   key={s.id}
-                  className="flex flex-col gap-2.5 rounded-xl p-3.5"
-                  style={{ border: isTarget ? `1.5px solid ${s.color}` : "1px solid #E5E7EB" }}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={focused}
+                  title={focused ? "Show all tracked events" : `Show tracked events for ${s.name}`}
+                  onClick={() => toggleScenarioFocus(s.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      toggleScenarioFocus(s.id);
+                    }
+                  }}
+                  className="flex cursor-pointer flex-col gap-2.5 rounded-xl p-3.5 transition-colors hover:bg-[#FAFAFA]"
+                  style={{
+                    border: isTarget || focused ? `1.5px solid ${s.color}` : "1px solid #E5E7EB",
+                    ...(focused ? { background: "#FFF7ED", boxShadow: `0 0 0 2px ${s.color}33` } : {}),
+                  }}
                 >
                   <div className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />
@@ -314,7 +345,7 @@ export function PageMonitoring() {
           <div className="rounded-xl border border-border bg-card p-5 shadow-card">
             {sectionHeader(
               "Tracked events",
-              "Likelihood re-scored against the news on each decision scan. Every change cites its source.",
+              "A likelihood changes only when the news scan finds evidence or someone on your team edits it. Every change shows where it came from.",
               <div className="flex flex-wrap gap-1">
                 {(["All", "Changed", "Helps target", "Works against"] as const).map((f) => (
                   <Button key={f} variant={filter === f ? "primary" : "ghost"} size="sm" className="px-2.5" aria-pressed={filter === f} onClick={() => setFilter(f)}>
@@ -323,13 +354,31 @@ export function PageMonitoring() {
                 ))}
               </div>
             )}
+            {focusScenario && (
+              <div className="mb-2 flex flex-wrap items-center gap-1.5 rounded-md bg-[#F9FAFB] px-2.5 py-1.5 text-[12px] text-[#374151]">
+                <span className="h-2 w-2 rounded-full" style={{ background: focusScenario.color }} />
+                <span>
+                  Showing {rows.length} {rows.length === 1 ? "event" : "events"} for <span className="font-semibold">{focusScenario.name}</span>
+                </span>
+                <button onClick={() => setScenarioFocusId(null)} className="ml-auto font-semibold text-brand-orange700 hover:underline">
+                  Clear
+                </button>
+              </div>
+            )}
             <div className="flex flex-col">
+              {focusScenario && rows.length === 0 && (
+                <div className="py-3 text-[12.5px] text-text-3">
+                  No tracked events {filter === "All" ? "are linked to" : `match “${filter}” for`} {focusScenario.name}.
+                </div>
+              )}
               {rows.map(({ row, model }, i) => {
                 const last = model.hist[model.hist.length - 1];
                 const d = delta(model);
                 const good = target ? (helps(row.eventId) ? d > 0 : d < 0) : null;
                 const latestScanChange = [...row.history].filter((h) => h.changedBy === "scan").sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0];
                 const latestUserChange = !latestScanChange ? [...row.history].sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0] : null;
+                const showStart = !latestScanChange && row.startOrigin && (!latestUserChange || isSeedEntry(latestUserChange));
+                const checkedByScan = !!(data.lastScan && row.trackedSince && data.lastScan.ran_at >= row.trackedSince);
                 const selectedForAskAi = store.monitoringAskAiContext?.selectedEvent?.id === row.eventId;
                 return (
                   <div
@@ -363,6 +412,8 @@ export function PageMonitoring() {
                         <div className="mt-1.5 text-[12px] leading-[1.45] text-[#4B5563]">
                           “{latestScanChange.cite}” <span className="text-text-3">{latestScanChange.sourceTitle}, {new Date(latestScanChange.observedAt).toLocaleDateString()}</span>
                         </div>
+                      ) : showStart && row.startOrigin ? (
+                        <div className="mt-1.5 text-[12px] leading-[1.45] text-[#4B5563]">{START_ORIGIN_TEXT[row.startOrigin]}</div>
                       ) : latestUserChange ? (
                         <div className="mt-1.5 text-[12px] leading-[1.45] text-[#4B5563]">
                           {latestUserChange.changedByName ? `Updated by ${latestUserChange.changedByName}.` : "Updated manually."}
@@ -373,7 +424,7 @@ export function PageMonitoring() {
                       </div>
                     </div>
                     <div className="flex flex-col items-end gap-1.5">
-                      <DcTrend hist={model.hist} />
+                      <DcTrend hist={model.hist} checked={checkedByScan} />
                       <DcSpark hist={model.hist} color={d === 0 ? "#9CA3AF" : good === false ? "#EF4444" : good === true ? "#10B981" : "#9CA3AF"} />
                       <span aria-label={`${row.title}: ${LIKELIHOOD_LEVELS[model.hist[0]]} to ${LIKELIHOOD_LEVELS[last]} over 12 weeks`} className="font-mono text-[11px] text-[#374151]">
                         {d ? `${LIKELIHOOD_LEVELS[model.hist[0]]} → ` : ""}

@@ -2,7 +2,7 @@
 
 // Monitoring › "Track more events": the project's events that aren't tracked yet, with a way to
 // track each one by choosing the future(s) it signals. Until now an event could only become
-// tracked through Ask AI's "+ Monitor this event" or the daily decision scan's inbox.
+// tracked through Ask AI's "+ Monitor this event" or the scheduled decision scan's inbox.
 // Tracked events are re-scored against the news and count toward the Monitoring step on Home.
 import * as React from "react";
 import { Button } from "@/components/ui/button";

@@ -33,6 +33,42 @@ export interface TrackedEventRow {
   supports: string[];
   currentLevel: LikelihoodLevel;
   history: HistoryEntry[];
+  // Where the level tracking started from — shown in Monitoring so a starting guess is never
+  // passed off as evidence or as someone's manual update. Null when the first history row is a
+  // real change (a named person's edit, or a scan) rather than a seed.
+  startOrigin: StartOrigin | null;
+  // When tracking began: the earliest history row. Null before the event's first history row
+  // is seeded. Monitoring compares it with the last scan to say "Not checked yet".
+  trackedSince: string | null;
+}
+
+// ai: drafted by AI (Signals suggestions, Knowledge Base insights, news matches) — the level is
+//     the AI's guess. team: created by hand, or a chain step the team rated on the Storyline.
+// default: no likelihood was ever set, so it started at Medium. indicator: carried over from a
+// retired indicator. observed: the event had already happened when tracking started.
+export type StartOrigin = "ai" | "team" | "default" | "indicator" | "observed";
+
+// Seed rows are written by seedMissingHistory (below) and indicators-retirement-seed.ts; both
+// mark them only by their cite text, so recognise them the same way.
+const SEED_CITE_PREFIX = "Seeded from";
+const INDICATOR_SEED_CITE_PREFIX = "Seeded from the retired indicator";
+
+export function isSeedEntry(h: HistoryEntry): boolean {
+  return h.changedBy === "user" && !h.changedByName && (h.cite ?? "").startsWith(SEED_CITE_PREFIX);
+}
+
+function startOriginFor(
+  event: { status: "observed" | "possible"; likelihood: "Low" | "Medium" | "High" | null; created_via: string },
+  history: HistoryEntry[]
+): StartOrigin | null {
+  const first = [...history].sort((a, b) => a.observedAt.localeCompare(b.observedAt))[0];
+  if (first) {
+    if (!isSeedEntry(first)) return null;
+    if ((first.cite ?? "").startsWith(INDICATOR_SEED_CITE_PREFIX)) return "indicator";
+  }
+  if (event.status === "observed") return "observed";
+  if (!event.likelihood) return "default";
+  return event.created_via === "manual" || event.created_via === "chain" ? "team" : "ai";
 }
 
 export interface HistoryEntry {
@@ -73,7 +109,7 @@ export async function fetchTrackedEvents(supabase: SupabaseClient<Database>, pro
   }
 
   const [eventsResult, leversResult, signalLinksResult, historyResult] = await Promise.all([
-    supabase.from("events").select("id, title, impact, status, likelihood").in("id", eventIds),
+    supabase.from("events").select("id, title, impact, status, likelihood, created_via").in("id", eventIds),
     supabase.from("event_levers").select("event_id, lever").in("event_id", eventIds),
     supabase.from("event_signal_links").select("event_id, signal_id, side, created_at").in("event_id", eventIds).order("created_at", { ascending: true }),
     supabase
@@ -140,6 +176,8 @@ export async function fetchTrackedEvents(supabase: SupabaseClient<Database>, pro
       supports: supportsByEvent.get(e.id) ?? [],
       currentLevel,
       history,
+      startOrigin: startOriginFor(e, history),
+      trackedSince: history.length ? history.reduce((min, h) => (h.observedAt < min ? h.observedAt : min), history[0].observedAt) : null,
     };
   });
 }
