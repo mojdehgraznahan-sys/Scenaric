@@ -20,12 +20,13 @@ import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
 import type { ProjectDashboard } from "@/lib/actions/dashboard";
 import type { NewsItemRow } from "@/lib/actions/news";
-import type { RecommendationAction } from "@/lib/actions/dashboard-recommendations";
 import { STEPS, STEP_GROUP_LABELS, type StepGroup } from "@/lib/step-tracker";
 
 const EMPTY_KPI = { value: 0, sub: "" };
 
-export function PageDashboard() {
+// `top`: Home's shared strip (focal question, next step, since you were last here), rendered at
+// the top of this view's own scroll area.
+export function PageDashboard({ top }: { top?: React.ReactNode }) {
   const store = useStore();
   const navigate = useNavigate();
   const project = store.project;
@@ -39,10 +40,6 @@ export function PageDashboard() {
 
   const [news, setNews] = React.useState<NewsItemRow[]>([]);
   const [unreadCount, setUnreadCount] = React.useState(0);
-  // null = not loaded yet / fetch failed → each card falls back to its own static copy below,
-  // never a blank card. An empty array (successful fetch, model judged nothing worth
-  // surfacing) also falls back per-slot the same way.
-  const [recommendedActions, setRecommendedActions] = React.useState<RecommendationAction[] | null>(null);
 
   React.useEffect(() => {
     if (!projectId) return;
@@ -50,20 +47,14 @@ export function PageDashboard() {
 
     (async () => {
       try {
-        const [dashboardRes, newsRes, recommendationsRes] = await Promise.all([
-          fetch(`/api/projects/${projectId}/dashboard`),
-          fetch(`/api/projects/${projectId}/news?unread=true`),
-          fetch(`/api/projects/${projectId}/dashboard/recommendations`, { method: "POST" }),
-        ]);
+        // The next step is in Home's shared strip now (getHomeSummary, no AI), so this view no
+        // longer asks the AI for "recommended next" copy on every load.
+        const [dashboardRes, newsRes] = await Promise.all([fetch(`/api/projects/${projectId}/dashboard`), fetch(`/api/projects/${projectId}/news?unread=true`)]);
         if (!cancelled && dashboardRes.ok) setDashboard(await dashboardRes.json());
         if (!cancelled && newsRes.ok) {
           const data = await newsRes.json();
           setNews(data.items);
           setUnreadCount(data.unreadCount);
-        }
-        if (!cancelled && recommendationsRes.ok) {
-          const data = await recommendationsRes.json();
-          setRecommendedActions(data.actions);
         }
       } catch (err) {
         console.error("[dashboard] failed to load dashboard data", err);
@@ -78,9 +69,6 @@ export function PageDashboard() {
       cancelled = true;
     };
   }, [projectId]);
-
-  const nextStepAction = recommendedActions?.find((a) => a.slot === "next_step") ?? null;
-  const monitorAction = recommendedActions?.find((a) => a.slot === "monitor") ?? null;
 
   // Same steps, names and order as the left nav. Until the dashboard loads, nothing is shown as
   // done (the project list only carries a count, not which steps it covers).
@@ -144,6 +132,8 @@ export function PageDashboard() {
               .join(" · ")}
           </div>
         </div>
+
+        {top}
 
         {/* Progress strip */}
         <div className="mb-4 rounded-xl border border-border bg-card p-5 shadow-card">
@@ -216,50 +206,6 @@ export function PageDashboard() {
           ))}
         </div>
 
-        {/* AI Recommended Actions — real, grounded copy from POST /dashboard/recommendations
-            when available; each card falls back to its own original static copy independently
-            (never blank) if the fetch failed or the model judged that slot not worth surfacing. */}
-        <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div className="rounded-xl border border-border bg-card p-[18px] shadow-card">
-            <div className="mb-2.5 flex items-center gap-2">
-              <Icons.Sparkle size={14} stroke="#F97316" />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-brand-orange700">
-                Recommended next
-              </span>
-            </div>
-            <div className="mb-1 text-[15px] font-semibold">{nextStepAction ? nextStepAction.title : "Build the impact × uncertainty matrix"}</div>
-            <div className="mb-3.5 text-[13px] leading-[1.55] text-muted-foreground">
-              {nextStepAction
-                ? nextStepAction.rationale
-                : kpis[0].value > 0
-                  ? `You have ${kpis[0].value} signals ranked. Plot the top by impact and uncertainty to find your scenario axes.`
-                  : "Add and rank a few signals first, then plot them here to find your scenario axes."}
-            </div>
-            <Button variant="primary" size="sm" onClick={() => navigate(nextStepAction?.route ?? "/matrix")}>
-              {nextStepAction ? nextStepAction.ctaLabel : "Open matrix"} <Icons.ArrowRight size={12} />
-            </Button>
-          </div>
-          <div className="rounded-xl border border-border bg-card p-[18px] shadow-card">
-            <div className="mb-2.5 flex items-center gap-2">
-              <Icons.Eye size={14} stroke="#10B981" />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#065F46]">Monitor</span>
-            </div>
-            <div className="mb-1 text-[15px] font-semibold">
-              {monitorAction ? monitorAction.title : kpis[2].value > 0 ? `Watching ${kpis[2].value} events` : "Start monitoring events"}
-            </div>
-            <div className="mb-3.5 text-[13px] leading-[1.55] text-muted-foreground">
-              {monitorAction
-                ? monitorAction.rationale
-                : kpis[2].value > 0
-                  ? "Regulatory rulings and AI capex thresholds will tell you which scenario is unfolding."
-                  : "Once your scenarios are built, pick the events from Narrative that tell you which future is unfolding."}
-            </div>
-            <Button variant="ghost" size="sm" onClick={() => navigate(monitorAction?.route ?? "/monitoring")}>
-              {monitorAction ? monitorAction.ctaLabel : "Open monitoring"} <Icons.ArrowRight size={12} />
-            </Button>
-          </div>
-        </div>
-
         {/* News feed */}
         <div className="rounded-xl border border-border bg-card shadow-card">
           <div className="flex items-center justify-between border-b border-border px-[18px] py-3.5">
@@ -269,9 +215,6 @@ export function PageDashboard() {
               <span className="font-mono text-[11px] text-text-3">· {unreadCount} unread</span>
             </div>
             <div className="flex gap-1.5">
-              <Button variant="ghost" size="sm">
-                <Icons.Filter size={12} /> Filter
-              </Button>
               <Button variant="ghost" size="sm" onClick={() => navigate("/knowledge")}>
                 View all
               </Button>
@@ -279,7 +222,7 @@ export function PageDashboard() {
           </div>
           {news.length === 0 ? (
             <div className="px-[18px] py-6 text-center text-[13px] text-muted-foreground">
-              No news pulled yet — check back after the next daily update.
+              No news pulled yet. The news feed runs on the schedule set in Settings › AI Analyst, if it&apos;s turned on.
             </div>
           ) : (
             news.map((n, i) => (

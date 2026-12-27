@@ -68,9 +68,13 @@ export async function getNextGate(projectId: string, status: StepStatus): Promis
       return gate(data ? 1 : 0, 1);
     }
     case "futures": {
-      // 4 plausible current scenarios, then a narrative on all 4. Report whichever is short.
+      // The tracker's rule (0071): 4 futures, all written, all rated, one walked back. Report
+      // whichever part is short.
       const p = await getFuturesProgress(supabase, projectId);
-      return p.plausible < 4 ? gate(p.plausible, 4) : gate(p.withNarrative, 4);
+      if (p.scenarios < 4) return gate(p.scenarios, 4);
+      if (p.written < 4) return gate(p.written, 4);
+      if (p.rated < 4) return gate(p.rated, 4);
+      return gate(p.chained, 1);
     }
     case "monitoring": {
       // Distinct events with at least one event_scenario_links row for the project.

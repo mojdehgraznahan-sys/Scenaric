@@ -1804,6 +1804,27 @@ export interface Database {
         };
         Relationships: [];
       };
+      project_visits: {
+        Row: {
+          project_id: string;
+          profile_id: string;
+          last_seen_at: string;
+          previous_seen_at: string | null;
+        };
+        Insert: {
+          project_id: string;
+          profile_id: string;
+          last_seen_at?: string;
+          previous_seen_at?: string | null;
+        };
+        Update: {
+          project_id?: string;
+          profile_id?: string;
+          last_seen_at?: string;
+          previous_seen_at?: string | null;
+        };
+        Relationships: [];
+      };
       digest_recipients: {
         Row: {
           project_id: string;

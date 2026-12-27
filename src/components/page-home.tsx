@@ -17,6 +17,8 @@ import { getProjectStepStatus } from "@/lib/actions/dashboard";
 import { PageDashboard } from "@/components/page-dashboard";
 import { PageHomeV2 } from "@/components/page-home-v2";
 import { DcBriefing, type ScenarioLite } from "@/components/decision-ui";
+import { HomeSummaryStrip } from "@/components/home-summary";
+import { getHomeSummary, type HomeSummary } from "@/lib/actions/home";
 
 function HomeViewToggle({ view, setView }: { view: HomeView; setView: (v: HomeView) => void }) {
   return (
@@ -76,6 +78,29 @@ export function PageHome() {
   const { data } = useDecisions(projectId);
   const [briefingOpen, setBriefingOpen] = React.useState(false);
 
+  // Focal question, next step and "since you were last here", shown atop both views. Loading it
+  // also records this visit (project_visits).
+  const [summary, setSummary] = React.useState<HomeSummary | null>(null);
+  const [summaryError, setSummaryError] = React.useState(false);
+  React.useEffect(() => {
+    if (!projectId) return;
+    let cancelled = false;
+    setSummary(null);
+    setSummaryError(false);
+    getHomeSummary(projectId)
+      .then((s) => {
+        if (!cancelled) setSummary(s);
+      })
+      .catch((err) => {
+        console.error("[home] failed to load the summary", err);
+        if (!cancelled) setSummaryError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+  const top = <HomeSummaryStrip summary={summary} error={summaryError} />;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Header strip, with its own border: both views scroll under it, and without an edge
@@ -88,7 +113,7 @@ export function PageHome() {
           </Button>
         </div>
       </div>
-      {view === "ceo" ? <PageHomeV2 /> : <PageDashboard />}
+      {view === "ceo" ? <PageHomeV2 top={top} /> : <PageDashboard top={top} />}
       {briefingOpen && data && projectId && (
         <DcBriefing onClose={() => setBriefingOpen(false)} projectId={projectId} projectName={store.project.name} data={data} scenarios={scenariosLite} />
       )}

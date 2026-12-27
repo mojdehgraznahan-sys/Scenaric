@@ -1,0 +1,74 @@
+"use client";
+
+// The top of Home, shown above both the Setup and CEO views (2026-12-27, beta feedback): the
+// focal question, one next step with its "done when", and what changed since you were last here.
+// Data: getHomeSummary (actions/home.ts), rules: next-step.ts.
+import { Icons } from "@/lib/icons";
+import { Button } from "@/components/ui/button";
+import { useNavigate } from "@/lib/use-navigate";
+import type { HomeSummary } from "@/lib/actions/home";
+
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+
+export function HomeSummaryStrip({ summary, error }: { summary: HomeSummary | null; error: boolean }) {
+  const navigate = useNavigate();
+  if (error) return <div className="mb-3.5 text-[12.5px] text-[#B91C1C]">Couldn&apos;t load your next step. Try reloading.</div>;
+  if (!summary) return <div className="mb-3.5 h-[148px] animate-pulse rounded-xl bg-[#F3F4F6]" aria-label="Loading" />;
+  const { next, since } = summary;
+  const label = "font-mono text-[10.5px] font-medium uppercase tracking-[0.08em]";
+
+  return (
+    <div className="mb-3.5 flex flex-col gap-3">
+      {/* Focal question bar */}
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-xl border border-border bg-white px-4 py-2.5">
+        <span className={`${label} text-text-3`}>Focal question</span>
+        {summary.focalQuestion ? (
+          <span className="min-w-0 flex-1 text-[14px] font-medium leading-[1.45] text-brand-dark">
+            {summary.focalQuestion}
+            {summary.horizon && <span className="font-normal text-muted-foreground"> · {summary.horizon}</span>}
+          </span>
+        ) : (
+          <span className="min-w-0 flex-1 text-[14px] text-muted-foreground">No focal question yet.</span>
+        )}
+        <button onClick={() => navigate("/settings")} className="text-[12.5px] font-semibold text-brand-orange700 hover:underline">
+          {summary.focalQuestion ? "Edit" : "Add one"}
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        {/* One main action */}
+        <div className="flex flex-col items-start gap-1.5 rounded-xl border border-brand-orange100 bg-brand-orangeLight p-4">
+          <span className={`${label} text-brand-orange700`}>{next.kind === "step" ? "Your next step" : "Next"}</span>
+          <span className="text-[16px] font-semibold leading-[1.35] text-brand-dark">{next.title}</span>
+          {next.doneWhen && <span className="text-[13px] leading-[1.5] text-[#374151]">{next.doneWhen}</span>}
+          {next.soFar && <span className="text-[12.5px] text-muted-foreground">{next.soFar}</span>}
+          <Button variant="primary" size="sm" className="mt-1.5" onClick={() => navigate(next.route)}>
+            {next.button} <Icons.ArrowRight size={12} />
+          </Button>
+        </div>
+
+        {/* Since you were last here */}
+        <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-white p-4">
+          <span className={`${label} text-text-3`}>
+            Since you were last here{since.since ? ` · ${shortDate(since.since)}` : ""}
+          </span>
+          {!since.since ? (
+            <span className="text-[13px] leading-[1.5] text-muted-foreground">We&apos;ll show what changed here the next time you come back.</span>
+          ) : since.items.length === 0 ? (
+            <span className="text-[13px] leading-[1.5] text-muted-foreground">Nothing has changed since then.</span>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+              {since.items.map((it) => (
+                <li key={it.key}>
+                  <button onClick={() => navigate(it.route)} className="text-left text-[13px] leading-[1.45] text-brand-dark hover:text-brand-orange700 hover:underline">
+                    {it.label} →
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

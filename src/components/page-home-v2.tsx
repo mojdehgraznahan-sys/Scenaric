@@ -541,7 +541,8 @@ function HomeRouteMini({ route }: { route: RouteMoveRow[] }) {
   );
 }
 
-export function PageHomeV2() {
+// `top`: Home's shared strip (focal question, next step, since you were last here).
+export function PageHomeV2({ top }: { top?: React.ReactNode }) {
   const store = useStore();
   const navigate = useNavigate();
   const projectId = store.activeProjectId;
@@ -561,6 +562,7 @@ export function PageHomeV2() {
     return (
       <div className="scroll-y flex-1 overflow-y-auto" style={{ padding: "18px 24px 28px" }}>
         <div className="mx-auto flex flex-col gap-3.5" style={{ maxWidth: 1180 }}>
+          {top}
           <div className="rounded-[10px] border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
             No target future yet. Rate your futures on{" "}
             <button onClick={() => navigate("/futures")} className="font-semibold text-brand-orange700 underline">
@@ -667,6 +669,7 @@ export function PageHomeV2() {
   return (
     <div className="scroll-y flex-1 overflow-y-auto" style={{ padding: "18px 24px 28px" }}>
       <div className="mx-auto flex flex-col gap-3.5" style={{ maxWidth: 1180 }}>
+        {top}
         {data.targetScenarioIds.length > 1 && (
           <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted-foreground">
             <span>Tied for your highest rating, so each is a target:</span>
