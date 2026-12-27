@@ -443,14 +443,20 @@ export function PageStrategy() {
               highest rating. Click one to make it the target.
             </div>
           )}
+          {target && data.targetSource === "ratings" && (
+            <div className="mt-2 text-[12.5px] text-[#374151]">
+              {target.name} is the target because your team rated it highest. Click another future to aim for it instead.
+            </div>
+          )}
           {suggestion.kind === "mismatch" && (
             <div className="mt-2 text-[12.5px] text-[#92400E]">
-              Your team rated {suggestion.topIds.map((id) => scenarioById.get(id)?.name).filter(Boolean).join(" and ")} “{desirabilityLabel(suggestion.topScore)}”, but the
-              target is {suggestion.targetScore == null ? "not rated" : `rated “${desirabilityLabel(suggestion.targetScore)}”`}. Click a future to change the target.
+              Picked on purpose after rating, though your team rated {suggestion.topIds.map((id) => scenarioById.get(id)?.name).filter(Boolean).join(" and ")} “
+              {desirabilityLabel(suggestion.topScore)}”. It goes back to your ratings the next time someone changes a rating.
             </div>
           )}
           <div className="mt-2 text-[12px] text-text-3">
-            The target is your strategic choice, not a score on the scenario. All four futures stay on the board, and every move below is still tested against each one.
+            The target follows your ratings: the highest-rated future, unless you click a different one after rating. All four futures stay on the board, and every
+            move below is still tested against each one.
           </div>
 
           {target && health && (

@@ -5,6 +5,7 @@
 // not createAdminClient()) since this is called directly from client components, same
 // convention as events.ts's listEventsWithLinks — RLS does the project-membership check via
 // current_org_id(), there's no separate is_project_member() helper in this codebase.
+import { latestRatedAt, resolveTarget, type TargetSource } from "@/lib/target-suggestion";
 import { createClient } from "@/lib/supabase/server";
 import {
   health,
@@ -39,6 +40,9 @@ export interface DecisionAxes {
 
 export interface DecisionsData {
   targetScenarioId: string | null;
+  // "ratings": the highest-rated future. "chosen": picked on Strategy/Monitoring after the
+  // latest rating. "none": no ratings and no pick, or a tie to choose from.
+  targetSource: TargetSource;
   // The team's desirability rating per live future (Futures page, 1-5; null = not rated).
   // Never sets the target by itself — Strategy/Monitoring use it to suggest one.
   desirabilityByScenario: Record<string, number | null>;
@@ -65,7 +69,7 @@ export async function getDecisionsData(projectId: string): Promise<DecisionsData
   const supabase = createClient();
 
   const [targetResult, scenarioRows, tracked, signpostsResult, inboxResult, actionsResult, revisionResult, lastScanResult, axesResult, initiatives, ratingsResult] = await Promise.all([
-    supabase.from("strategy_targets").select("scenario_id").eq("project_id", projectId).maybeSingle(),
+    supabase.from("strategy_targets").select("scenario_id, chosen_at").eq("project_id", projectId).maybeSingle(),
     supabase.from("scenarios").select("id").eq("project_id", projectId).eq("is_archived", false),
     fetchTrackedEvents(supabase, projectId),
     supabase.from("signposts").select("*").eq("project_id", projectId),
@@ -75,7 +79,7 @@ export async function getDecisionsData(projectId: string): Promise<DecisionsData
     supabase.from("scan_runs").select("*").eq("project_id", projectId).order("ran_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("axes").select("x_signal_id, y_signal_id").eq("project_id", projectId).eq("is_active", true).maybeSingle(),
     listInitiativesWithTargets(projectId),
-    supabase.from("scenario_ratings").select("scenario_id, desirability").eq("project_id", projectId),
+    supabase.from("scenario_ratings").select("scenario_id, desirability, rated_at").eq("project_id", projectId),
   ]);
   if (targetResult.error) throw targetResult.error;
   if (ratingsResult.error) throw ratingsResult.error;
@@ -108,11 +112,20 @@ export async function getDecisionsData(projectId: string): Promise<DecisionsData
     }
   }
 
-  const targetScenarioId = targetResult.data?.scenario_id ?? null;
   const allScenarioIds = scenarioRows.data.map((s) => s.id);
   const ratingByScenario = new Map(ratingsResult.data.map((r) => [r.scenario_id, r.desirability]));
   const desirabilityByScenario: Record<string, number | null> = {};
   for (const id of allScenarioIds) desirabilityByScenario[id] = ratingByScenario.get(id) ?? null;
+  // The target follows the ratings unless someone picked one after the latest rating
+  // (resolveTarget, target-suggestion.ts).
+  const resolved = resolveTarget({
+    scenarioIds: allScenarioIds,
+    desirability: desirabilityByScenario,
+    lastRatedAt: latestRatedAt(ratingsResult.data, allScenarioIds),
+    chosen: targetResult.data ? { scenarioId: targetResult.data.scenario_id, chosenAt: targetResult.data.chosen_at } : null,
+  });
+  const targetScenarioId = resolved.scenarioId;
+  const targetSource = resolved.source;
   const points = windowPoints();
   const trackedForModel = tracked.map((t) => toTrackedEvent(t, points));
 
@@ -144,6 +157,7 @@ export async function getDecisionsData(projectId: string): Promise<DecisionsData
 
   return {
     targetScenarioId,
+    targetSource,
     desirabilityByScenario,
     tracked,
     signposts: signpostsResult.data,

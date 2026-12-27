@@ -11,6 +11,7 @@
 // Supersedes indicators-monitoring.ts's daily run for any project once Monitoring v2 ships
 // (see 0042_decision_layer.sql's header comment) — this file is new, that one is left
 // untouched and still wired into vercel.json during the grace period.
+import { latestRatedAt, resolveTarget } from "@/lib/target-suggestion";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { pullNewsFeed } from "./ai-news-feed";
 import { evaluateNewsForDecisionScan, type ForceForEvaluation, type TrackedEventForEvaluation } from "./ai-decision-scan-evaluation";
@@ -208,8 +209,20 @@ async function raiseActionCards(
   previousLevelByEvent: Map<string, LikelihoodLevel>,
   batchId: string
 ): Promise<number> {
-  const { data: target } = await supabase.from("strategy_targets").select("scenario_id").eq("project_id", projectId).maybeSingle();
-  const targetScenarioId = target?.scenario_id ?? null;
+  // Same target as the pages show: the ratings decide unless someone picked after the latest
+  // rating (resolveTarget, target-suggestion.ts).
+  const [{ data: target }, { data: liveScenarios }, { data: ratings }] = await Promise.all([
+    supabase.from("strategy_targets").select("scenario_id, chosen_at").eq("project_id", projectId).maybeSingle(),
+    supabase.from("scenarios").select("id").eq("project_id", projectId).eq("is_archived", false),
+    supabase.from("scenario_ratings").select("scenario_id, desirability, rated_at").eq("project_id", projectId),
+  ]);
+  const liveIds = (liveScenarios ?? []).map((s) => s.id);
+  const targetScenarioId = resolveTarget({
+    scenarioIds: liveIds,
+    desirability: Object.fromEntries((ratings ?? []).map((r) => [r.scenario_id, r.desirability])),
+    lastRatedAt: latestRatedAt(ratings ?? [], liveIds),
+    chosen: target ? { scenarioId: target.scenario_id, chosenAt: target.chosen_at } : null,
+  }).scenarioId;
   let targetScenarioName: string | null = null;
   if (targetScenarioId) {
     const { data: scenario } = await supabase.from("scenarios").select("name").eq("id", targetScenarioId).maybeSingle();

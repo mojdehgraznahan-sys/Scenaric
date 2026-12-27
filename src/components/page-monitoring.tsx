@@ -313,16 +313,23 @@ export function PageMonitoring() {
                   View route
                 </Button>
               </div>
+              {data.targetSource === "ratings" && (
+                <div className="mt-2.5 border-t border-[#F3F4F6] pt-2.5 text-[12px] text-text-3">
+                  Set by your ratings: rated “{desirabilityLabel(data.desirabilityByScenario[target.id])}”, your highest. To aim for a different future, click it on
+                  Strategy.
+                </div>
+              )}
               {suggestion.kind === "mismatch" && (
                 <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#F3F4F6] pt-2.5 text-[12.5px] text-[#92400E]">
                   <span>
-                    Your team rated {namesOf(suggestion.topIds)} “{desirabilityLabel(suggestion.topScore)}”, but the target is{" "}
-                    {suggestion.targetScore == null ? "not rated" : `rated “${desirabilityLabel(suggestion.targetScore)}”`}.
+                    Picked on purpose after rating, though your team rated {namesOf(suggestion.topIds)} “{desirabilityLabel(suggestion.topScore)}”
+                    {suggestion.targetScore == null ? " and this one isn't rated" : ` and this one “${desirabilityLabel(suggestion.targetScore)}”`}. It goes back to
+                    your ratings the next time someone changes a rating.
                   </span>
                   {!readOnly &&
                     (suggestion.topIds.length === 1 ? (
                       <button onClick={() => setTarget(suggestion.topIds[0], store.user.id || null)} className="font-semibold text-brand-orange700 hover:underline">
-                        Make {scenarioById.get(suggestion.topIds[0])?.name} the target
+                        Use {scenarioById.get(suggestion.topIds[0])?.name} instead
                       </button>
                     ) : (
                       <button onClick={() => navigate("/strategy")} className="font-semibold text-brand-orange700 hover:underline">
