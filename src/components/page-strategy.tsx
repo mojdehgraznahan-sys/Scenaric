@@ -966,7 +966,7 @@ export function PageStrategy() {
         </DialogContent>
       </Dialog>
 
-      {briefingOpen && <DcBriefing onClose={() => setBriefingOpen(false)} projectName={store.project.name} data={data} scenarios={scenariosLite} />}
+      {briefingOpen && <DcBriefing onClose={() => setBriefingOpen(false)} projectId={projectId} projectName={store.project.name} data={data} scenarios={scenariosLite} />}
     </div>
   );
 }

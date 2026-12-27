@@ -698,7 +698,7 @@ export function PageMonitoring() {
 
         <TrackEventsPanel projectId={projectId} events={store.events} trackedIds={trackedIds} scenarios={scenariosLite} readOnly={readOnly} onTracked={refresh} />
       </div>
-      {briefingOpen && <DcBriefing onClose={() => setBriefingOpen(false)} projectName={store.project.name} data={data} scenarios={scenariosLite} />}
+      {briefingOpen && <DcBriefing onClose={() => setBriefingOpen(false)} projectId={projectId} projectName={store.project.name} data={data} scenarios={scenariosLite} />}
     </div>
   );
 }

@@ -21,12 +21,13 @@ import {
   type ScheduledJob,
 } from "@/lib/scheduling";
 import type { ProjectAiSettings } from "@/lib/actions/project-ai-settings";
+import { listDigestRecipients, setMyDigestSubscription, type DigestRecipient } from "@/lib/actions/digest-recipients";
 
 const JOB_TEXT: Record<ScheduledJob, { title: string; body: string }> = {
   news_feed: { title: "News feed", body: "Finds recent news on your focal question and adds it to Home's news feed." },
   decision_scan: { title: "Decision scan", body: "Checks the news against your tracked events, updates their likelihood and suggests actions." },
   indicator_monitoring: { title: "Monitoring scan", body: "Checks the news against your monitoring indicators and updates their status." },
-  digest: { title: "Digest email", body: "Emails your team a summary of new signals, alerts and news for the period." },
+  digest: { title: "Digest email", body: "Emails a summary of new signals, alerts and news for the period to the people who choose to get it." },
 };
 
 const usd = (n: number) => (n > 0 && n < 0.01 ? "< $0.01" : `$${n.toFixed(2)}`);
@@ -47,6 +48,30 @@ export function ScheduledJobsPanel({
 }) {
   const [overview, setOverview] = React.useState<ScheduledJobsOverview | null>(null);
   const [running, setRunning] = React.useState<ScheduledJob | null>(null);
+  // Digest recipients are opt-in per person (0074).
+  const [recipients, setRecipients] = React.useState<DigestRecipient[] | null>(null);
+  const [subscribing, setSubscribing] = React.useState(false);
+  const loadRecipients = React.useCallback(() => {
+    listDigestRecipients(projectId)
+      .then(setRecipients)
+      .catch((err) => console.error("[settings] failed to load digest recipients", err));
+  }, [projectId]);
+  React.useEffect(() => {
+    loadRecipients();
+  }, [loadRecipients]);
+  const imSubscribed = !!recipients?.some((r) => r.isCurrentUser);
+  const setSubscribed = async (on: boolean) => {
+    setSubscribing(true);
+    try {
+      await setMyDigestSubscription(projectId, on);
+      loadRecipients();
+    } catch (err) {
+      console.error("[settings] failed to update digest subscription", err);
+      toast("Couldn't update that. Try again.");
+    } finally {
+      setSubscribing(false);
+    }
+  };
 
   const load = React.useCallback(() => {
     getScheduledJobsOverview(projectId)
@@ -113,6 +138,16 @@ export function ScheduledJobsPanel({
                     ≈ {usd(perRun)} a run{info?.averageCostUsd == null ? " (typical)" : ""}
                     {frequency !== "off" ? ` · ≈ ${usd(perMonth)} a month` : ""}
                   </span>
+                  {job === "digest" && (
+                    <span>
+                      Goes to:{" "}
+                      {!recipients
+                        ? "…"
+                        : recipients.length === 0
+                          ? "nobody yet"
+                          : recipients.map((r) => (r.isCurrentUser ? "you" : r.name || r.email)).join(", ")}
+                    </span>
+                  )}
                   {last && (
                     <span className={last.status === "done" ? "" : "text-[#B45309]"}>
                       Last run {new Date(last.ranAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
@@ -122,12 +157,17 @@ export function ScheduledJobsPanel({
                   )}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <select
                   aria-label={`${JOB_TEXT[job].title} frequency`}
                   value={frequency}
                   disabled={!settings || readOnly}
-                  onChange={(e) => onFrequencyChange(column, e.target.value as JobFrequency)}
+                  onChange={(e) => {
+                    const nextFrequency = e.target.value as JobFrequency;
+                    onFrequencyChange(column, nextFrequency);
+                    // Whoever turns the digest on gets it; everyone else opts in themselves.
+                    if (job === "digest" && frequency === "off" && nextFrequency !== "off" && !imSubscribed) void setSubscribed(true);
+                  }}
                   className="h-8 rounded-md border border-border bg-white px-2 text-[13px] disabled:opacity-60"
                 >
                   {JOB_FREQUENCIES.map((f) => (
@@ -136,6 +176,12 @@ export function ScheduledJobsPanel({
                     </option>
                   ))}
                 </select>
+                {job === "digest" && recipients && (
+                  <label className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-[#374151]">
+                    <input type="checkbox" checked={imSubscribed} disabled={subscribing} onChange={(e) => void setSubscribed(e.target.checked)} />
+                    Send it to me
+                  </label>
+                )}
                 {!readOnly && (
                   <Button variant="ghost" size="sm" disabled={running !== null} onClick={() => runNow(job)} title="Run once now; the schedule doesn't change">
                     {running === job ? "Running…" : "Run now"}

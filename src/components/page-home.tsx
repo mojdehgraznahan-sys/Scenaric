@@ -89,8 +89,8 @@ export function PageHome() {
         </div>
       </div>
       {view === "ceo" ? <PageHomeV2 /> : <PageDashboard />}
-      {briefingOpen && data && (
-        <DcBriefing onClose={() => setBriefingOpen(false)} projectName={store.project.name} data={data} scenarios={scenariosLite} />
+      {briefingOpen && data && projectId && (
+        <DcBriefing onClose={() => setBriefingOpen(false)} projectId={projectId} projectName={store.project.name} data={data} scenarios={scenariosLite} />
       )}
     </div>
   );

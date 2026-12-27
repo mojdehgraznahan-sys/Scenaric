@@ -16,10 +16,11 @@ import * as React from "react";
 import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import type { Database } from "@/lib/supabase/types";
-import { LIKELIHOOD_LEVELS, type HealthResult, type LikelihoodLevel, type MomentumResult, type StorylinePhase } from "@/lib/decision-model";
-import type { HistoryEntry } from "@/lib/decision-tracking";
+import type { LikelihoodLevel, StorylinePhase } from "@/lib/decision-model";
 import type { DecisionsData } from "@/lib/actions/decisions";
-import { healthDisplay, momentumDisplay } from "@/lib/evidence";
+import { buildBriefing, EMPTY_BRIEF_REASON, type BriefAudience } from "@/lib/briefing";
+import { sendBriefing } from "@/lib/actions/briefing";
+import { listProjectTeam, type TeamMember } from "@/lib/actions/team";
 
 // Shared by Monitoring (tracked events, storyline progress bar) and Strategy (route moves,
 // Phase B.1's "show the linked event's storyline phase inline" fix) — one label set, not two.
@@ -242,50 +243,73 @@ export function DcActionCard({ card, status, evidenceTitle, scenario, onAct, com
 
 export interface DcBriefingProps {
   onClose: () => void;
+  projectId: string;
   projectName: string;
   data: DecisionsData;
   scenarios: ScenarioLite[];
 }
 
-// "What moved" needs each tracked event's single latest scan-driven change (cite/source/date)
-// alongside how much it moved the target — resolved here from the already-fetched history
-// array, not a second query.
-function latestScanChange(history: HistoryEntry[]): HistoryEntry | null {
-  const scanRows = history.filter((h) => h.changedBy === "scan");
-  if (scanRows.length === 0) return null;
-  return [...scanRows].sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0];
-}
+// The executive briefing (CEO / CSO brief). Content comes from buildBriefing (src/lib/briefing.ts)
+// so the window and the email say the same thing. Send (2026-12-27, beta feedback) is real now:
+// you choose who gets it (only you by default), it's disabled until the brief has something to
+// say, and it only sends when clicked; nothing goes out on a schedule.
+export function DcBriefing({ onClose, projectId, projectName, data, scenarios }: DcBriefingProps) {
+  const [audience, setAudience] = React.useState<BriefAudience>("CEO");
+  const brief = React.useMemo(() => buildBriefing(data, scenarios, audience), [data, scenarios, audience]);
 
-export function DcBriefing({ onClose, projectName, data, scenarios }: DcBriefingProps) {
-  const [audience, setAudience] = React.useState<"CEO" | "CSO">("CEO");
-  const [sent, setSent] = React.useState(false);
-  const scenarioById = React.useMemo(() => new Map(scenarios.map((s) => [s.id, s])), [scenarios]);
-  const target = data.targetScenarioId ? (scenarioById.get(data.targetScenarioId) ?? null) : null;
-  const health: HealthResult | null = data.targetScenarioId ? data.healthByScenario[data.targetScenarioId] : null;
+  const [team, setTeam] = React.useState<TeamMember[] | null>(null);
+  const [teamError, setTeamError] = React.useState(false);
+  const [to, setTo] = React.useState<Set<string>>(new Set());
+  const [pickerOpen, setPickerOpen] = React.useState(false);
+  const [sending, setSending] = React.useState(false);
+  const [sendResult, setSendResult] = React.useState<{ ok: boolean; text: string } | null>(null);
 
-  // Null when there isn't enough evidence to judge the route (see src/lib/evidence.ts).
-  const healthLabel = data.targetScenarioId ? healthDisplay(health ?? undefined, data.evidenceByScenario[data.targetScenarioId]) : null;
-  // Only name a leading future when evidence actually rose for it.
-  const leading =
-    [...scenarios]
-      .filter((s) => (data.momentumByScenario[s.id]?.score ?? 0) > 0 && data.evidenceByScenario[s.id]?.kind === "ok")
-      .sort((a, b) => (data.momentumByScenario[b.id]?.score ?? 0) - (data.momentumByScenario[a.id]?.score ?? 0))[0] ?? null;
+  React.useEffect(() => {
+    let live = true;
+    listProjectTeam(projectId)
+      .then((members) => {
+        if (!live) return;
+        setTeam(members);
+        // Only you, by default.
+        setTo(new Set(members.filter((m) => m.isCurrentUser).map((m) => m.id)));
+      })
+      .catch((err) => {
+        console.error("[briefing] failed to load the team", err);
+        if (live) setTeamError(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [projectId]);
 
-  const decisions = data.actions.filter((a) => a.status === "pending" && (audience === "CSO" || a.audience === "ceo"));
+  const chosen = (team ?? []).filter((m) => to.has(m.id));
+  const toggle = (id: string) => {
+    setSendResult(null);
+    setTo((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const canSend = brief.hasContent && chosen.length > 0 && !sending;
 
-  // Sorted by |earliest-to-current level change| * impact — the same "biggest mover first"
-  // ordering decision-model.ts's momentum() contrib list uses, computed here directly since a
-  // briefing-wide "top movers" ranking isn't scoped to one scenario's supports.
-  const movers = data.tracked
-    .map((t) => ({ t, change: latestScanChange(t.history) }))
-    .filter((x): x is { t: (typeof data.tracked)[number]; change: HistoryEntry } => x.change != null)
-    .sort((a, b) => {
-      const scoreFor = (x: typeof a) => Math.abs((x.t.currentLevel - (x.t.history[0]?.level ?? x.t.currentLevel)) * x.t.impact);
-      return scoreFor(b) - scoreFor(a);
-    })
-    .slice(0, audience === "CEO" ? 3 : 6);
+  const send = async () => {
+    setSending(true);
+    setSendResult(null);
+    try {
+      const res = await sendBriefing(projectId, audience, chosen.map((m) => m.id));
+      setSendResult(res.ok ? { ok: true, text: `Sent the ${audience} brief to ${res.sent} ${res.sent === 1 ? "person" : "people"}.` } : { ok: false, text: res.error });
+    } catch (err) {
+      console.error("[briefing] send failed", err);
+      setSendResult({ ok: false, text: "Couldn't send the brief. Try again in a moment." });
+    } finally {
+      setSending(false);
+    }
+  };
 
   const H = ({ children }: { children: React.ReactNode }) => <div style={{ ...dcMono, margin: "20px 0 8px", color: "#6B7280" }}>{children}</div>;
+  const nameOf = (m: TeamMember) => (m.isCurrentUser ? "you" : m.name || m.email);
 
   return (
     <div
@@ -302,58 +326,89 @@ export function DcBriefing({ onClose, projectName, data, scenarios }: DcBriefing
             {(["CEO", "CSO"] as const).map((x) => (
               <button
                 key={x}
-                onClick={() => setAudience(x)}
+                onClick={() => {
+                  setAudience(x);
+                  setSendResult(null);
+                }}
                 style={{ border: "none", padding: "6px 12px", fontSize: 12.5, fontWeight: 500, cursor: "pointer", background: audience === x ? "#1E1B2E" : "#fff", color: audience === x ? "#fff" : "#374151" }}
               >
                 {x} brief
               </button>
             ))}
           </div>
-          <span style={{ fontSize: 12, color: "#9CA3AF" }}>Sent on the digest schedule in Settings › AI Analyst</span>
-          <Button variant="primary" size="sm" style={{ marginLeft: "auto" }} onClick={() => setSent(true)}>
-            {sent ? (
-              <>
-                <Icons.Check size={12} /> Sent
-              </>
-            ) : (
-              "Send now"
-            )}
+          <Button variant="primary" size="sm" style={{ marginLeft: "auto" }} disabled={!canSend} onClick={() => void send()}>
+            {sending ? "Sending…" : chosen.length > 1 ? `Send to ${chosen.length} people` : "Send"}
           </Button>
-          <button onClick={onClose} style={{ border: "none", background: "transparent", cursor: "pointer", color: "#6B7280" }}>
+          <button aria-label="Close" onClick={onClose} style={{ border: "none", background: "transparent", cursor: "pointer", color: "#6B7280" }}>
             <Icons.X size={16} />
           </button>
         </div>
+
+        {/* Recipients, and why Send is disabled when it is */}
+        <div style={{ padding: "10px 20px", borderBottom: "1px solid #E5E7EB", display: "flex", flexDirection: "column", gap: 6, fontSize: 12.5, color: "#374151" }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+            <span style={{ color: "#6B7280" }}>To:</span>
+            {teamError ? (
+              <span style={{ color: "#B91C1C" }}>Couldn&apos;t load your team.</span>
+            ) : !team ? (
+              <span style={{ color: "#9CA3AF" }}>Loading…</span>
+            ) : chosen.length === 0 ? (
+              <span style={{ color: "#92400E" }}>Nobody yet</span>
+            ) : (
+              <span>{chosen.map(nameOf).join(", ")}</span>
+            )}
+            {team && team.length > 0 && (
+              <button onClick={() => setPickerOpen((o) => !o)} style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", color: "#C2410C", fontWeight: 500 }}>
+                {pickerOpen ? "Done" : "Change"}
+              </button>
+            )}
+          </div>
+          {pickerOpen && team && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingLeft: 26 }}>
+              {team.map((m) => (
+                <label key={m.id} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                  <input type="checkbox" checked={to.has(m.id)} onChange={() => toggle(m.id)} />
+                  <span>
+                    {m.name || m.email}
+                    {m.isCurrentUser ? " (you)" : ""} <span style={{ color: "#9CA3AF" }}>{m.name ? m.email : ""}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+          {!brief.hasContent && <span style={{ color: "#92400E" }}>{EMPTY_BRIEF_REASON}</span>}
+          {sendResult && (
+            <span role="status" style={{ color: sendResult.ok ? "#047857" : "#B91C1C" }}>
+              {sendResult.ok && <Icons.Check size={12} />} {sendResult.text}
+            </span>
+          )}
+          <span style={{ fontSize: 11.5, color: "#9CA3AF" }}>
+            Only sent when you click Send. The digest email is separate: it&apos;s off unless you turn it on in Settings › AI Analyst.
+          </span>
+        </div>
+
         <div style={{ padding: "24px 28px 28px" }}>
           <div style={dcMono}>{projectName}</div>
-          <h2 style={{ margin: "6px 0 8px", fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em", lineHeight: 1.25 }}>
-            {!target
-              ? "No target future chosen yet."
-              : healthLabel
-                ? `Route to ${target.name} is ${healthLabel.toLowerCase()}.`
-                : `Not enough information yet to judge the route to ${target.name}.`}
-          </h2>
-          {health && (health.weakening[0] || health.blockersRising[0]) && (
+          <h2 style={{ margin: "6px 0 8px", fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em", lineHeight: 1.25 }}>{brief.headline}</h2>
+          {(brief.weakened || brief.gainingAgainst) && (
             <div style={{ fontSize: 13.5, color: "#374151", lineHeight: 1.6, marginBottom: 4 }}>
-              {health.weakening[0] && (
+              {brief.weakened && (
                 <div>
-                  <b>Weakened:</b> {resolveEvidenceTitleForEvent(data, health.weakening[0].eventId)}
+                  <b>Weakened:</b> {brief.weakened}
                 </div>
               )}
-              {health.blockersRising[0] && (
+              {brief.gainingAgainst && (
                 <div>
-                  <b>Gaining against you:</b> {resolveEvidenceTitleForEvent(data, health.blockersRising[0].eventId)}
+                  <b>Gaining against you:</b> {brief.gainingAgainst}
                 </div>
               )}
             </div>
           )}
-          <div style={{ fontSize: 13.5, color: "#4B5563", lineHeight: 1.6 }}>
-            {leading ? `Evidence is building fastest toward ${leading.name}. ` : "There isn't enough evidence yet to say which future is building. "}
-            {decisions.length} decision{decisions.length === 1 ? "" : "s"} below.
-          </div>
+          <div style={{ fontSize: 13.5, color: "#4B5563", lineHeight: 1.6 }}>{brief.summary}</div>
           <H>Decisions needed</H>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {decisions.length ? (
-              decisions.map((a) => (
+            {brief.decisions.length ? (
+              brief.decisions.map((a) => (
                 <div key={a.id} style={{ display: "grid", gridTemplateColumns: "70px 1fr", gap: 10, fontSize: 13.5, lineHeight: 1.5 }}>
                   <span style={{ alignSelf: "start", justifySelf: "start" }}>
                     <DcBadge bg={dcUrgencyTone[a.urgency].bg} fg={dcUrgencyTone[a.urgency].fg}>
@@ -370,41 +425,39 @@ export function DcBriefing({ onClose, projectName, data, scenarios }: DcBriefing
             )}
           </div>
           <H>What moved</H>
-          {movers.map(({ t, change }) => (
-            <div key={t.eventId} style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 10, padding: "8px 0", borderTop: "1px solid #F3F4F6", fontSize: 13 }}>
+          {brief.movers.length === 0 && <div style={{ fontSize: 13, color: "#6B7280" }}>No evidence changes yet.</div>}
+          {brief.movers.map((m) => (
+            <div key={m.eventId} style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 10, padding: "8px 0", borderTop: "1px solid #F3F4F6", fontSize: 13 }}>
               <div>
-                <div style={{ fontWeight: 500 }}>{t.title}</div>
+                <div style={{ fontWeight: 500 }}>{m.title}</div>
                 <div style={{ color: "#6B7280", fontSize: 12, marginTop: 2 }}>
-                  {change.cite} <i>({change.sourceTitle}, {new Date(change.observedAt).toLocaleDateString()})</i>
+                  {m.cite} <i>({m.sourceTitle}, {new Date(m.observedAt).toLocaleDateString()})</i>
                 </div>
               </div>
               <div style={{ fontFamily: "var(--font-mono)", fontSize: 11.5, color: "#374151", whiteSpace: "nowrap" }}>
-                {LIKELIHOOD_LEVELS[t.history[0]?.level ?? t.currentLevel]} → {LIKELIHOOD_LEVELS[t.currentLevel]}
+                {m.from} → {m.to}
               </div>
             </div>
           ))}
           <H>Scenario momentum</H>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>
-            {scenarios.map((s) => {
-              const m: MomentumResult | undefined = data.momentumByScenario[s.id];
-              return (
-                <div key={s.id} style={{ border: "1px solid " + (s.id === data.targetScenarioId ? s.color ?? "#E5E7EB" : "#E5E7EB"), borderRadius: 8, padding: 10 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 600 }}>
-                    <span style={{ width: 7, height: 7, borderRadius: 999, background: s.color ?? "#9CA3AF" }} />
-                    {s.name}
-                  </div>
-                  <div style={{ fontSize: 12, color: "#6B7280", marginTop: 3 }}>
-                    {momentumDisplay(m, data.evidenceByScenario[s.id]).label}
-                    {s.id === data.targetScenarioId ? " · target" : ""}
-                  </div>
+            {brief.momentum.map((s) => (
+              <div key={s.id} style={{ border: "1px solid " + (s.isTarget ? (s.color ?? "#E5E7EB") : "#E5E7EB"), borderRadius: 8, padding: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 600 }}>
+                  <span style={{ width: 7, height: 7, borderRadius: 999, background: s.color ?? "#9CA3AF" }} />
+                  {s.name}
                 </div>
-              );
-            })}
+                <div style={{ fontSize: 12, color: "#6B7280", marginTop: 3 }}>
+                  {s.label}
+                  {s.isTarget ? " · target" : ""}
+                </div>
+              </div>
+            ))}
           </div>
-          {audience === "CSO" && data.revision && data.revision.status === "proposed" && (
+          {brief.revision && (
             <>
               <H>Pending revision to strategy</H>
-              {(data.revision.items as { kind: string; text: string }[]).map((r, i) => (
+              {brief.revision.map((r, i) => (
                 <div key={i} style={{ fontSize: 13, lineHeight: 1.55, marginBottom: 4 }}>
                   <b>{r.kind}:</b> {r.text}
                 </div>
@@ -420,6 +473,3 @@ export function DcBriefing({ onClose, projectName, data, scenarios }: DcBriefing
   );
 }
 
-function resolveEvidenceTitleForEvent(data: DecisionsData, eventId: string): string {
-  return titleForTrackedEvent(data.tracked, eventId);
-}
