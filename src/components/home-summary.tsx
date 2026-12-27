@@ -30,7 +30,7 @@ export function HomeSummaryStrip({ summary, error }: { summary: HomeSummary | nu
         ) : (
           <span className="min-w-0 flex-1 text-[14px] text-muted-foreground">No focal question yet.</span>
         )}
-        <button onClick={() => navigate("/settings")} className="text-[12.5px] font-semibold text-brand-orange700 hover:underline">
+        <button onClick={() => navigate("/settings#focal-question")} className="text-[12.5px] font-semibold text-brand-orange700 hover:underline">
           {summary.focalQuestion ? "Edit" : "Add one"}
         </button>
       </div>

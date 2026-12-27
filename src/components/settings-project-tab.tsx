@@ -21,10 +21,10 @@ import { NarrativeEditor } from "@/components/project-setup/narrative-editor";
 import { StoryForcesPrompt, useStoryForcesStatus } from "@/components/project-setup/story-forces-prompt";
 import { suggestForces } from "@/lib/actions/ai-suggest-forces";
 import { useNavigate } from "@/lib/use-navigate";
-import { countAnswered, fill, fillContext, isIndustry, QUESTION_SETS, TOTAL_QUESTIONS, type AnswerKey, type Answers, type Horizon } from "@/lib/onboarding/config";
+import { countAnswered, fill, fillContext, isIndustry, MAX_FOCAL_LENGTH, MIN_FOCAL_LENGTH, QUESTION_SETS, TOTAL_QUESTIONS, type AnswerKey, type Answers, type Horizon } from "@/lib/onboarding/config";
 import { getSetupState, type SetupState } from "@/lib/actions/onboarding-v3";
 import { useAnswersAutosave, useBasicsAutosave } from "@/components/project-setup/autosave";
-import { getNarrative } from "@/lib/actions/narrative";
+import { applyFocalQuestion, getNarrative } from "@/lib/actions/narrative";
 import type { IndustryResearch } from "@/lib/actions/ai-industry-research";
 import type { StoredNarrative } from "@/lib/onboarding/narrative-store";
 import type { OrgRole } from "@/lib/supabase/types";
@@ -47,6 +47,12 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
   const [horizon, setHorizon] = React.useState<Horizon>("5-10 years");
   const [company, setCompany] = React.useState("");
   const [industry, setIndustry] = React.useState<string | null>(null);
+  // The focal question has its own field (2026-12-27, beta feedback): it used to be editable only
+  // inside the story, so a project without a story had no way to set it. Kept in step with the
+  // story both ways (applyFocalQuestion writes into the story when there is one).
+  const [focal, setFocal] = React.useState("");
+  const focalSaved = React.useRef("");
+  const [focalStatus, setFocalStatus] = React.useState<"idle" | "saving" | "error">("idle");
   const [answers, setAnswers] = React.useState<Answers>({});
   const [narrative, setNarrative] = React.useState<StoredNarrative | null>(null);
   // Bumped when the story changes outside the editor, so the editor reopens on the new text.
@@ -75,6 +81,8 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
         setHorizon(s.basics.horizon);
         setCompany(s.basics.company ?? "");
         setIndustry(s.basics.industry);
+        setFocal(s.basics.focalQuestion ?? "");
+        focalSaved.current = (s.basics.focalQuestion ?? "").trim();
         setAnswers(s.answers);
         setNarrative(s.narrative);
         setResearch(s.research);
@@ -138,12 +146,62 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
   const onNarrativeSaved = React.useCallback(
     (n: StoredNarrative) => {
       setNarrative(n);
+      // Edited in the story: show the same text in the focal question field.
+      const storyFocal = (n.sections?.focal ?? "").trim();
+      if (storyFocal && storyFocal !== focalSaved.current) {
+        focalSaved.current = storyFocal;
+        setFocal(storyFocal);
+      }
       setSavedAt(Date.now());
       // The focal question is projects.focal_question — refresh so the rest of the app shows it.
       store.refreshProjects().catch(() => {});
     },
     [store]
   );
+
+  // Save the focal question shortly after typing stops, when it's valid and changed.
+  const focalTrim = focal.trim();
+  const focalProblem =
+    focalTrim.length === 0
+      ? "Add your focal question."
+      : focalTrim.length < MIN_FOCAL_LENGTH || focalTrim.length > MAX_FOCAL_LENGTH
+        ? `The focal question must be ${MIN_FOCAL_LENGTH}–${MAX_FOCAL_LENGTH} characters.`
+        : null;
+  React.useEffect(() => {
+    if (!projectId || readOnly || loadedFor.current !== projectId) return;
+    if (focalProblem || focalTrim === focalSaved.current) return;
+    const t = setTimeout(async () => {
+      setFocalStatus("saving");
+      try {
+        await applyFocalQuestion(projectId, focalTrim);
+        focalSaved.current = focalTrim;
+        setFocalStatus("idle");
+        setSavedAt(Date.now());
+        store.refreshProjects().catch(() => {});
+        // The story holds the same question: reload it so its editor shows the new text.
+        if (narrative) {
+          const n = await getNarrative(projectId);
+          setNarrative(n);
+          setNarrativeRev((r) => r + 1);
+        }
+      } catch (err) {
+        console.error("[settings] failed to save the focal question", err);
+        setFocalStatus("error");
+      }
+    }, 800);
+    return () => clearTimeout(t);
+    // narrative is read only to decide whether to reload it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focalTrim, focalProblem, projectId, readOnly]);
+
+  // Home's focal question bar links to /settings#focal-question: bring the field into view.
+  const focalRef = React.useRef<HTMLTextAreaElement>(null);
+  const loaded = !!state;
+  React.useEffect(() => {
+    if (!loaded || typeof window === "undefined" || window.location.hash !== "#focal-question") return;
+    focalRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    focalRef.current?.focus();
+  }, [loaded]);
 
   // "Your story has changed" → turn it into suggested forces on Signals (re-checked on each save).
   const navigate = useNavigate();
@@ -201,6 +259,33 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
         {nameTaken && (
           <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
             {DUPLICATE_PROJECT_NAME_MESSAGE}
+          </span>
+        )}
+      </label>
+
+      <label className="block">
+        <span className={FIELD_LABEL}>Focal question</span>
+        <span className="mb-1.5 block text-xs text-muted-foreground">The one question about the future your strategy has to answer.</span>
+        <textarea
+          id="focal-question"
+          ref={focalRef}
+          rows={2}
+          className={cn(INPUT_CLASS, "min-h-[56px]")}
+          value={focal}
+          disabled={readOnly}
+          maxLength={MAX_FOCAL_LENGTH + 40}
+          onChange={(e) => setFocal(e.target.value)}
+          placeholder="e.g. How should we position the business for the next decade?"
+        />
+        {!readOnly && focalProblem && (
+          <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
+            {focalProblem}
+          </span>
+        )}
+        {focalStatus === "saving" && <span className="mt-1 block text-xs text-[#92400E]">Saving…</span>}
+        {focalStatus === "error" && (
+          <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
+            Couldn&apos;t save the focal question. Keep typing to try again.
           </span>
         )}
       </label>
