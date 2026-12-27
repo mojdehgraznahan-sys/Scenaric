@@ -10,6 +10,7 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
+import { Pager, clampPage } from "@/components/ui/pager";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
@@ -36,6 +37,14 @@ const START_ORIGIN_TEXT: Record<StartOrigin, string> = {
   indicator: "Starting estimate, carried over from a retired indicator.",
   observed: "Had already happened when tracking started.",
 };
+
+// Long lists page instead of stretching the left column far past the right one.
+const TRACKED_PAGE_SIZE = 8;
+const INBOX_PAGE_SIZE = 4;
+
+type ModeledRow = { row: TrackedEventRow; model: ReturnType<typeof toTrackedEvent> };
+// Biggest weighted movers first — the order Tracked events is listed in.
+const byMovement = (a: ModeledRow, b: ModeledRow) => Math.abs(delta(b.model) * b.model.impact) - Math.abs(delta(a.model) * a.model.impact);
 
 function formatLastScan(ranAt: string): string {
   return new Date(ranAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -93,7 +102,12 @@ export function PageMonitoring() {
   // Clicking a Scenario momentum card narrows Tracked events to that future's linked events
   // (toggle: clicking the selected card again clears it). Combines with the filter buttons.
   const [scenarioFocusId, setScenarioFocusId] = React.useState<string | null>(null);
-  const toggleScenarioFocus = (id: string) => setScenarioFocusId((cur) => (cur === id ? null : id));
+  const [trackedPage, setTrackedPage] = React.useState(0);
+  const [inboxPage, setInboxPage] = React.useState(0);
+  const toggleScenarioFocus = (id: string) => {
+    setScenarioFocusId((cur) => (cur === id ? null : id));
+    setTrackedPage(0);
+  };
   const [briefingOpen, setBriefingOpen] = React.useState(false);
 
   // Ask AI's "Explain this event's likelihood" scoping — click a tracked-event row to select
@@ -110,11 +124,6 @@ export function PageMonitoring() {
   // it's loaded, rather than leaving the query param a no-op.
   const searchParams = useSearchParams();
   const highlightEventId = searchParams.get("event");
-  React.useEffect(() => {
-    if (!highlightEventId || !data) return;
-    const el = document.getElementById(`dc-event-${highlightEventId}`);
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [highlightEventId, data]);
 
   const points = React.useMemo(() => windowPoints(), []);
   // Wildcards are tracked server-side like anything else once linked to a scenario, but don't
@@ -130,6 +139,21 @@ export function PageMonitoring() {
 
   const modeled = React.useMemo(() => mainTracked.map((row) => ({ row, model: toTrackedEvent(row, points) })), [mainTracked, points]);
   const trackedById = React.useMemo(() => new Map(mainTracked.map((t) => [t.eventId, t])), [mainTracked]);
+
+  // The linked event may sit on a later page: turn to it first, then scroll to it (once).
+  const scrolledToHighlight = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!highlightEventId || !data || scrolledToHighlight.current === highlightEventId) return;
+    const el = document.getElementById(`dc-event-${highlightEventId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      scrolledToHighlight.current = highlightEventId;
+      return;
+    }
+    // On load the list is unfiltered, so its order is just the movement sort.
+    const idx = [...modeled].sort(byMovement).findIndex((m) => m.row.eventId === highlightEventId);
+    if (idx >= 0) setTrackedPage(Math.floor(idx / TRACKED_PAGE_SIZE));
+  }, [highlightEventId, data, modeled, trackedPage]);
 
   if (!projectId) {
     return <div className="flex-1 p-5 text-sm text-muted-foreground">Select a project to see Monitoring.</div>;
@@ -194,7 +218,14 @@ export function PageMonitoring() {
       if (filter === "Helps target") return helps(row.eventId);
       return !helps(row.eventId); // Works against
     })
-    .sort((a, b) => Math.abs(delta(b.model) * b.model.impact) - Math.abs(delta(a.model) * a.model.impact));
+    .sort(byMovement);
+  const trackedPageNow = clampPage(trackedPage, rows.length, TRACKED_PAGE_SIZE);
+  const pageRows = rows.slice(trackedPageNow * TRACKED_PAGE_SIZE, (trackedPageNow + 1) * TRACKED_PAGE_SIZE);
+
+  // Ones still waiting for a decision come first, so reviewed ones don't fill the first page.
+  const inboxSorted = [...data.inbox].sort((a, b) => Number(b.dc_status === "pending") - Number(a.dc_status === "pending"));
+  const inboxPageNow = clampPage(inboxPage, inboxSorted.length, INBOX_PAGE_SIZE);
+  const inboxPageRows = inboxSorted.slice(inboxPageNow * INBOX_PAGE_SIZE, (inboxPageNow + 1) * INBOX_PAGE_SIZE);
 
   const unfitDiscoveries = data.inbox.filter((n) => !n.fits && n.dc_status === "pending");
 
@@ -412,7 +443,17 @@ export function PageMonitoring() {
               "A likelihood changes only when the news scan finds evidence or someone on your team edits it. Every change shows where it came from.",
               <div className="flex flex-wrap gap-1">
                 {(["All", "Changed", "Helps target", "Works against"] as const).map((f) => (
-                  <Button key={f} variant={filter === f ? "primary" : "ghost"} size="sm" className="px-2.5" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                  <Button
+                    key={f}
+                    variant={filter === f ? "primary" : "ghost"}
+                    size="sm"
+                    className="px-2.5"
+                    aria-pressed={filter === f}
+                    onClick={() => {
+                      setFilter(f);
+                      setTrackedPage(0);
+                    }}
+                  >
                     {f}
                   </Button>
                 ))}
@@ -435,7 +476,7 @@ export function PageMonitoring() {
                   No tracked events {filter === "All" ? "are linked to" : `match “${filter}” for`} {focusScenario.name}.
                 </div>
               )}
-              {rows.map(({ row, model }, i) => {
+              {pageRows.map(({ row, model }, i) => {
                 const last = model.hist[model.hist.length - 1];
                 const d = delta(model);
                 const good = target ? (helps(row.eventId) ? d > 0 : d < 0) : null;
@@ -520,6 +561,7 @@ export function PageMonitoring() {
                 );
               })}
             </div>
+            <Pager page={trackedPageNow} total={rows.length} pageSize={TRACKED_PAGE_SIZE} onPage={setTrackedPage} noun="events" />
           </div>
 
           <div className="flex flex-col gap-4">
@@ -567,7 +609,7 @@ export function PageMonitoring() {
                 </div>
               )}
               <div className="flex flex-col">
-                {data.inbox.map((n, i) => {
+                {inboxPageRows.map((n, i) => {
                   const resolved = n.fits && n.proposed_force_id ? resolveDiscoveryForce(n.proposed_force_id, n.proposed_side) : null;
                   return (
                     <div key={n.id} className={cn("flex flex-col gap-1.5 py-2.5", i > 0 && "border-t border-[#F3F4F6]", n.dc_status === "rejected" && "opacity-50")}>
@@ -620,6 +662,7 @@ export function PageMonitoring() {
                 })}
                 {data.inbox.length === 0 && <div className="text-[13px] text-muted-foreground">Nothing found yet.</div>}
               </div>
+              <Pager page={inboxPageNow} total={inboxSorted.length} pageSize={INBOX_PAGE_SIZE} onPage={setInboxPage} noun="new events" />
 
               {wildcardTracked.length > 0 && <WildcardsRow tracked={wildcardTracked} eventById={eventById} />}
             </div>
