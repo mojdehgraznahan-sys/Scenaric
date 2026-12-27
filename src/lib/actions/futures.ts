@@ -38,42 +38,58 @@ export interface FuturesData {
 }
 
 export async function getFuturesData(projectId: string): Promise<FuturesData> {
+  return (await loadFutures(projectId, false)).futures;
+}
+
+export interface StorylineData {
+  futures: FuturesData;
+  // The chain Storyline opens on (the remembered future, else the first), for the current
+  // target year. Empty `events` means none is saved yet; null when there are no futures.
+  chain: { scenarioId: string; targetYear: number; events: ChainEventResult[] } | null;
+}
+
+/** Storyline's one load: the futures and the open future's saved chain, in a single request. */
+export async function getStorylineData(projectId: string): Promise<StorylineData> {
+  return loadFutures(projectId, true);
+}
+
+// Shared by getFuturesData and getStorylineData. Queries run in parallel wherever they don't
+// depend on each other, which takes the page load from six database round trips in a row to
+// three (four with the chain's links):
+//   1. project, futures_state, scenarios, the project's axes
+//   2. the axis forces' poles, postcards, narratives, ratings, early signs (+ the chain)
+//   3. the chain's links
+async function loadFutures(projectId: string, withChain: boolean): Promise<StorylineData> {
   const supabase = createClient();
 
-  const { data: project, error: projectError } = await supabase
-    .from("projects")
-    .select("name, focal_question, refined_focal_question, horizon")
-    .eq("id", projectId)
-    .single();
+  const [{ data: project, error: projectError }, { data: state }, { data: scenarios, error: scenariosError }, { data: projectAxes }] = await Promise.all([
+    supabase.from("projects").select("name, focal_question, refined_focal_question, horizon").eq("id", projectId).single(),
+    supabase.from("futures_state").select("target_year, generated_at, chain_scenario_id").eq("project_id", projectId).maybeSingle(),
+    supabase.from("scenarios").select("id, project_id, axes_id, quadrant, name, tagline, color").eq("project_id", projectId).eq("is_archived", false),
+    supabase.from("axes").select("*").eq("project_id", projectId),
+  ]);
   if (projectError) throw projectError;
-
-  const { data: state } = await supabase
-    .from("futures_state")
-    .select("target_year, generated_at, chain_scenario_id")
-    .eq("project_id", projectId)
-    .maybeSingle();
+  if (scenariosError) throw scenariosError;
 
   const startYear = new Date().getFullYear();
   const opts = yearOptions(project.horizon, startYear);
   const targetYear = state?.target_year && opts.includes(state.target_year) ? state.target_year : opts[0];
 
-  const { data: scenarios, error: scenariosError } = await supabase
-    .from("scenarios")
-    .select("id, project_id, axes_id, quadrant, name, tagline, color")
-    .eq("project_id", projectId)
-    .eq("is_archived", false);
-  if (scenariosError) throw scenariosError;
+  const axesIds = new Set(scenarios.map((s) => s.axes_id).filter((id): id is string => !!id));
+  const axesRows = (projectAxes ?? []).filter((a) => axesIds.has(a.id));
+  const axisById = new Map(axesRows.map((a) => [a.id, a]));
+  const signalIds = Array.from(new Set(axesRows.flatMap((a) => [a.x_signal_id, a.y_signal_id]).filter((id): id is string => !!id)));
 
-  const axesIds = Array.from(new Set(scenarios.map((s) => s.axes_id).filter((id): id is string => !!id)));
-  const { data: axesRows } = axesIds.length > 0 ? await supabase.from("axes").select("*").in("id", axesIds) : { data: [] };
-  const axisById = new Map((axesRows ?? []).map((a) => [a.id, a]));
-
-  const signalIds = Array.from(new Set((axesRows ?? []).flatMap((a) => [a.x_signal_id, a.y_signal_id]).filter((id): id is string => !!id)));
-  const { data: signalRows } = signalIds.length > 0 ? await supabase.from("signals").select("id, pole_a, pole_b").in("id", signalIds) : { data: [] };
-  const signalById = new Map((signalRows ?? []).map((s) => [s.id, s]));
+  // Same choice as the Storyline page: the remembered future if it still exists, else the first.
+  const chainScenarioId = withChain
+    ? state?.chain_scenario_id && scenarios.some((s) => s.id === state.chain_scenario_id)
+      ? state.chain_scenario_id
+      : scenarios[0]?.id ?? null
+    : null;
 
   const scenarioIds = scenarios.map((s) => s.id);
-  const [{ data: postcards }, { data: narratives }, { data: ratings }, { data: earlySigns }] = await Promise.all([
+  const [{ data: signalRows }, { data: postcards }, { data: narratives }, { data: ratings }, { data: earlySigns }, chainEvents] = await Promise.all([
+    signalIds.length > 0 ? supabase.from("signals").select("id, pole_a, pole_b").in("id", signalIds) : Promise.resolve({ data: [] as { id: string; pole_a: string | null; pole_b: string | null }[] }),
     supabase.from("scenario_postcards").select("*").in("scenario_id", scenarioIds.length > 0 ? scenarioIds : [""]),
     supabase.from("scenario_narratives").select("*").in("scenario_id", scenarioIds.length > 0 ? scenarioIds : [""]),
     supabase.from("scenario_ratings").select("*").in("scenario_id", scenarioIds.length > 0 ? scenarioIds : [""]),
@@ -82,7 +98,9 @@ export async function getFuturesData(projectId: string): Promise<FuturesData> {
       .select("scenario_id, sort, signals(title)")
       .in("scenario_id", scenarioIds.length > 0 ? scenarioIds : [""])
       .order("sort"),
+    chainScenarioId ? getChainEvents(chainScenarioId, targetYear) : Promise.resolve(null),
   ]);
+  const signalById = new Map((signalRows ?? []).map((s) => [s.id, s]));
   const postcardByScenario = new Map((postcards ?? []).map((p) => [p.scenario_id, p]));
   const narrativeByScenario = new Map((narratives ?? []).map((n) => [n.scenario_id, n]));
   const ratingByScenario = new Map((ratings ?? []).map((r) => [r.scenario_id, r]));
@@ -122,7 +140,7 @@ export async function getFuturesData(projectId: string): Promise<FuturesData> {
     };
   });
 
-  return {
+  const futures: FuturesData = {
     targetYear,
     yearOptions: opts,
     generated: !!state?.generated_at,
@@ -132,6 +150,7 @@ export async function getFuturesData(projectId: string): Promise<FuturesData> {
     horizon: project.horizon,
     scenarios: result,
   };
+  return { futures, chain: chainScenarioId && chainEvents ? { scenarioId: chainScenarioId, targetYear, events: chainEvents } : null };
 }
 
 export async function updateFuturesState(projectId: string, patch: { targetYear?: number; chainScenarioId?: string | null }): Promise<void> {

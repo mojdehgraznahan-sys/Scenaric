@@ -12,7 +12,18 @@
 // target year on demand — Futures never needs any scenario's chain loaded, so it isn't fetched
 // until the Chains page actually asks.
 import * as React from "react";
-import { getFuturesData, updateFuturesState, updatePostcard, updateNarrativeStory, rateScenario, getChainEvents, saveChainEvents, type FuturesData } from "@/lib/actions/futures";
+import {
+  getFuturesData,
+  getStorylineData,
+  updateFuturesState,
+  updatePostcard,
+  updateNarrativeStory,
+  rateScenario,
+  getChainEvents,
+  saveChainEvents,
+  type FuturesData,
+  type StorylineData,
+} from "@/lib/actions/futures";
 import { generateFutures, generatePostcard, generateNarrative, generateChain, type ChainEventResult } from "@/lib/actions/ai-futures";
 
 const EVENT_NAME = "fm:futures-updated";
@@ -22,6 +33,9 @@ function dispatchUpdated(projectId: string) {
 
 export interface UseFuturesResult {
   data: FuturesData | null;
+  // With { withChain: true } (Storyline): the open future's saved chain, loaded in the same
+  // request as the futures. Pass it to useEventChain as `initial` so it doesn't fetch again.
+  chain: StorylineData["chain"];
   loading: boolean;
   generating: boolean;
   refresh: () => Promise<void>;
@@ -35,8 +49,10 @@ export interface UseFuturesResult {
   savePostcard: (scenarioId: string, patch: { headline: string; story: string; day: string; us: string }) => Promise<void>;
 }
 
-export function useFutures(projectId: string | null): UseFuturesResult {
+export function useFutures(projectId: string | null, opts: { withChain?: boolean } = {}): UseFuturesResult {
+  const withChain = opts.withChain ?? false;
   const [data, setData] = React.useState<FuturesData | null>(null);
+  const [chain, setChain] = React.useState<StorylineData["chain"]>(null);
   const [loading, setLoading] = React.useState(false);
   const [generating, setGenerating] = React.useState(false);
   // Guards against a project switch while a fetch is in flight — same reasoning as
@@ -49,19 +65,28 @@ export function useFutures(projectId: string | null): UseFuturesResult {
   const refreshFor = React.useCallback(async (id: string) => {
     setLoading(true);
     try {
-      const result = await getFuturesData(id);
-      if (projectIdRef.current !== id) return;
-      setData(result);
+      if (withChain) {
+        const result = await getStorylineData(id);
+        if (projectIdRef.current !== id) return;
+        // Set together, so useEventChain sees the new future and its chain in the same render.
+        setChain(result.chain);
+        setData(result.futures);
+      } else {
+        const result = await getFuturesData(id);
+        if (projectIdRef.current !== id) return;
+        setData(result);
+      }
     } catch (err) {
       console.error("[use-futures] failed to load futures data", err);
     } finally {
       if (projectIdRef.current === id) setLoading(false);
     }
-  }, []);
+  }, [withChain]);
 
   React.useEffect(() => {
     if (!projectId) {
       setData(null);
+      setChain(null);
       return;
     }
     refreshFor(projectId);
@@ -155,7 +180,7 @@ export function useFutures(projectId: string | null): UseFuturesResult {
     [projectId]
   );
 
-  return { data, loading, generating, refresh, regenerateAll, setTargetYear, setChainScenario, rate, regeneratePostcard, regenerateNarrative, saveNarrativeStory, savePostcard };
+  return { data, chain, loading, generating, refresh, regenerateAll, setTargetYear, setChainScenario, rate, regeneratePostcard, regenerateNarrative, saveNarrativeStory, savePostcard };
 }
 
 export interface UseEventChainResult {
@@ -172,8 +197,22 @@ export interface UseEventChainResult {
 // autoGenerate (default true, Storyline's behaviour): when a scenario has no chain yet, ask the AI
 // to build one straight away. The Futures card back passes false, so merely flipping a card
 // never starts an AI run — it offers "Build with AI" instead (regenerate).
-export function useEventChain(scenarioId: string | null, startYear: number, targetYear: number, opts: { autoGenerate?: boolean } = {}): UseEventChainResult {
+// initial: a chain already loaded alongside the futures (useFutures' `chain`). Used instead of
+// fetching when it is for this same future and target year.
+export function useEventChain(
+  scenarioId: string | null,
+  startYear: number,
+  targetYear: number,
+  opts: { autoGenerate?: boolean; initial?: StorylineData["chain"] } = {}
+): UseEventChainResult {
   const autoGenerate = opts.autoGenerate ?? true;
+  // Read through a ref so a later futures refresh (same future and year) doesn't reload the
+  // chain over local edits. Declared before the load effect below so it is current when it runs.
+  const initialRef = React.useRef(opts.initial ?? null);
+  const initial = opts.initial ?? null;
+  React.useEffect(() => {
+    initialRef.current = initial;
+  }, [initial]);
   const [events, setEvents] = React.useState<ChainEventResult[] | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [generating, setGenerating] = React.useState(false);
@@ -185,7 +224,8 @@ export function useEventChain(scenarioId: string | null, startYear: number, targ
     }
     setLoading(true);
     try {
-      const rows = await getChainEvents(scenarioId, targetYear);
+      const pre = initialRef.current;
+      const rows = pre && pre.scenarioId === scenarioId && pre.targetYear === targetYear ? pre.events : await getChainEvents(scenarioId, targetYear);
       if (rows.length === 0 && autoGenerate) {
         // No chain yet for this (scenario, target year) — generate once. Never falls back to
         // a local placeholder chain, per the handoff's own Prompt 5 override of the standalone

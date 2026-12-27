@@ -14,7 +14,8 @@ export function PageStoryline() {
   const store = useStore();
   const navigate = useNavigate();
   const projectId = store.activeProjectId;
-  const futures = useFutures(projectId);
+  // Futures and the open future's chain arrive in one request (getStorylineData).
+  const futures = useFutures(projectId, { withChain: true });
   const { data } = futures;
 
   const scenarios = data?.scenarios ?? [];
@@ -24,7 +25,7 @@ export function PageStoryline() {
   const startYear = new Date().getFullYear();
   const targetYear = data?.targetYear ?? startYear;
 
-  const { events, loading, generating, regenerate, save, rate } = useEventChain(scenario?.id ?? null, startYear, targetYear);
+  const { events, loading, generating, regenerate, save, rate } = useEventChain(scenario?.id ?? null, startYear, targetYear, { initial: futures.chain });
 
   if (!projectId || !data) {
     return <div className="flex-1 p-5 text-sm text-muted-foreground">{projectId ? "Loading…" : "No project selected."}</div>;
