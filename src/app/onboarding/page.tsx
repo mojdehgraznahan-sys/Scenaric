@@ -19,6 +19,7 @@
 // automatically. A second button, "Add my material first" (2026-12-26), goes to the Knowledge
 // Base instead and leaves drafting to that page's hand-off banner, so the first forces draw on
 // the story and the team's material together.
+import { eg, examplesFor } from "@/lib/examples";
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { Icons } from "@/lib/icons";
@@ -31,8 +32,6 @@ import { ResearchPanel } from "@/components/project-setup/research-panel";
 import { NarrativeEditor } from "@/components/project-setup/narrative-editor";
 import {
   DEFAULT_HORIZON,
-  EXAMPLE_ANSWERS,
-  EXAMPLE_PROJECT,
   fill,
   fillContext,
   isIndustry,
@@ -80,7 +79,8 @@ function Onboarding() {
   const [loading, setLoading] = React.useState(!!resumeId);
   const [name, setName] = React.useState("");
   const [horizon, setHorizon] = React.useState<Horizon>(DEFAULT_HORIZON);
-  const [company, setCompany] = React.useState("");
+  // Starts as the company given at sign-up (the workspace name); resuming a setup restores its own.
+  const [company, setCompany] = React.useState(store.user?.company ?? "");
   const [industry, setIndustry] = React.useState<string | null>(null);
   const [answers, setAnswers] = React.useState<Answers>({});
   const [research, setResearch] = React.useState<IndustryResearch | null>(null);
@@ -92,6 +92,13 @@ function Onboarding() {
   const [working, setWorking] = React.useState(false);
   const [draftingForces, setDraftingForces] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+
+  // The signed-in user may load after the first render: fill the company in once it arrives,
+  // for a new project only and never over what the user typed.
+  const signupCompany = store.user?.company ?? null;
+  React.useEffect(() => {
+    if (!resumeId && signupCompany) setCompany((c) => c || signupCompany);
+  }, [resumeId, signupCompany]);
 
   // ── Resume ──
   React.useEffect(() => {
@@ -206,12 +213,13 @@ function Onboarding() {
     setPhase("narrative");
   };
 
+  // Examples follow the chosen industry (src/lib/examples.ts); the DEMO fill buttons use them too.
+  const ex = examplesFor(industry);
   const fillProject = () => {
-    setName(EXAMPLE_PROJECT.name);
-    setCompany(EXAMPLE_PROJECT.company);
-    setIndustry(EXAMPLE_PROJECT.industry);
+    setName(ex.projectName);
+    if (!industry) setIndustry("Energy & Utilities");
   };
-  const fillSet = (i: number) => QUESTION_SETS[i].questions.forEach((q) => setAnswer(q.id, EXAMPLE_ANSWERS[q.id]));
+  const fillSet = (i: number) => QUESTION_SETS[i].questions.forEach((q) => setAnswer(q.id, ex.hints[q.id].replace(/^\w/, (c) => c.toUpperCase())));
 
   // Both ways out of onboarding finish the setup the same way.
   const finishSetup = async (id: string) => {
@@ -325,7 +333,7 @@ function Onboarding() {
                     aria-invalid={(touched && name.trim().length < 2) || nameTaken}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. APAC Expansion 2030"
+                    placeholder={eg(ex.projectName)}
                   />
                   {touched && name.trim().length < 2 && (
                     <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
@@ -349,7 +357,7 @@ function Onboarding() {
                     <span className={FIELD_LABEL}>
                       Company <span className="font-normal text-muted-foreground">· optional</span>
                     </span>
-                    <input className={INPUT_CLASS} value={company} onChange={(e) => setCompany(e.target.value)} placeholder="e.g. Helios Grid" />
+                    <input className={INPUT_CLASS} value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Your company's name" />
                   </label>
                   <IndustrySelect value={industry} onChange={setIndustry} invalid={touched && !industry} error="Choose an industry to continue." />
                 </div>
@@ -399,12 +407,12 @@ function Onboarding() {
                         <textarea
                           rows={2}
                           className={cn(INPUT_CLASS, "min-h-[62px] rounded-xl p-[11px] leading-[1.55]")}
-                          placeholder={q.ph}
+                          placeholder={eg(ex.hints[q.id])}
                           value={answers[q.id] ?? ""}
                           onChange={(e) => setAnswer(q.id, e.target.value)}
                         />
                       ) : (
-                        <input className={INPUT_CLASS} placeholder={q.ph} value={answers[q.id] ?? ""} onChange={(e) => setAnswer(q.id, e.target.value)} />
+                        <input className={INPUT_CLASS} placeholder={eg(ex.hints[q.id])} value={answers[q.id] ?? ""} onChange={(e) => setAnswer(q.id, e.target.value)} />
                       )}
                     </label>
                   ))}

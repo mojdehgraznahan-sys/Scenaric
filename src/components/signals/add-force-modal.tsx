@@ -9,6 +9,7 @@
 // draft and fills the form with it (unless the user has started typing), and asks which way the
 // event pulls so the event is linked to the new force when it's saved. If drafting fails the
 // form stays usable: the user writes the force themselves.
+import { eg, examplesFor } from "@/lib/examples";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -46,9 +47,12 @@ export interface AddForceModalProps {
   onAdd: (input: AddForceInput) => Promise<void>;
   forEvent?: { id: string; title: string; category: SteepCategory | null } | null;
   onDraft?: (eventId: string) => Promise<ForceDraftLike>;
+  // The project's industry: picks the examples in the placeholders (src/lib/examples.ts).
+  industry?: string | null;
 }
 
-export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDraft }: AddForceModalProps) {
+export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDraft, industry = null }: AddForceModalProps) {
+  const example = examplesFor(industry).force;
   const [title, setTitle] = React.useState("");
   const [poleA, setPoleA] = React.useState("");
   const [poleB, setPoleB] = React.useState("");
@@ -163,7 +167,7 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
                 touch();
                 setTitle(e.target.value);
               }}
-              placeholder="e.g. Digital sovereignty across SEA"
+              placeholder={eg(example.title)}
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -174,7 +178,7 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
               <Input id="force-pole-a" value={poleA} onChange={(e) => {
                   touch();
                   setPoleA(e.target.value);
-                }} placeholder="e.g. Open data flows" />
+                }} placeholder={eg(example.poleA)} />
             </div>
             <div>
               <Label htmlFor="force-pole-b" className="mb-1.5 block text-xs">
@@ -183,7 +187,7 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
               <Input id="force-pole-b" value={poleB} onChange={(e) => {
                   touch();
                   setPoleB(e.target.value);
-                }} placeholder="e.g. Digital walls" />
+                }} placeholder={eg(example.poleB)} />
             </div>
           </div>
           <div className="flex flex-wrap gap-1.5">

@@ -40,7 +40,7 @@ export function BuildScenariosModal({
   navigate: Navigate;
 }) {
   const store = useStore();
-  const signals = store.signals || store.seed.signals;
+  const signals = store.signals;
   const currentAxes = store.criticalUncertainties || [];
 
   const [step, setStep] = React.useState(1);

@@ -69,11 +69,11 @@ Hard requirements (an output that breaks any of these is rejected):
    worded differently.
 2. Each is a FORK with 2-3 real options the team must pick between — never
    a goal, an aspiration, or an action already decided on. "Which markets
-   to enter first" is a fork; "Grow in Southeast Asia" is a goal.
+   to enter first" is a fork; "Grow in new markets" is a goal.
 3. Each title is at most 6 words, at most ${TITLE_MAX} characters, and starts with
    one of: Which, How, What, Who, Where, Whether.
 4. Each detail names the actual options, at most ${DETAIL_MAX} characters —
-   e.g. "Indonesia, Vietnam or Thailand", "Build, buy or partner".
+   e.g. "Home market, one neighbour or both", "Build, buy or partner".
 5. Cover different kinds of choice across the set: where to play, how to
    enter (build/buy/partner), what to offer, who to serve, pace and size
    of commitment, operations/supply. Do not return six variations of one

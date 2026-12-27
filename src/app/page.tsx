@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useNavigate } from "@/lib/use-navigate";
 import { createClient } from "@/lib/supabase/client";
 import { requestEarlyAccess } from "@/lib/actions/early-access";
-import { STEP_PAGE_COPY } from "@/lib/step-tracker";
+import { STEP_PAGE_COPY, STEPS } from "@/lib/step-tracker";
 
 const NAV_LINKS = [
   { href: "#features", label: "Features" },
@@ -42,14 +42,15 @@ const FEATURES = [
   },
 ];
 
-// The app's own pages, in order (step-tracker.ts), so a new user recognises every one.
-const HOW_STEPS: { title: string; body: string }[] = [
-  { title: "Focal question", body: "Agree the one question about the future your strategy has to answer." },
-  ...(["knowledge", "signals", "matrix", "futures", "storyline", "monitoring", "strategy"] as const).map((id) => ({
-    title: STEP_PAGE_COPY[id].title,
-    body: STEP_PAGE_COPY[id].does,
-  })),
-];
+// The app's own steps, in order (STEPS in step-tracker.ts): the same 7 the Home tracker counts.
+// Storyline is part of the Futures step, not a step of its own.
+const HOW_STEPS: { title: string; body: string }[] = STEPS.map((s) =>
+  s.id === "focal_question"
+    ? { title: "Focal question", body: "Agree the one question about the future your strategy has to answer." }
+    : s.id === "futures"
+      ? { title: STEP_PAGE_COPY.futures.title, body: `${STEP_PAGE_COPY.futures.does} Then walk each one back to today on the Storyline.` }
+      : { title: STEP_PAGE_COPY[s.id].title, body: STEP_PAGE_COPY[s.id].does }
+);
 
 const APP_HOME = "/home";
 

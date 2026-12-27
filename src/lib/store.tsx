@@ -6,7 +6,6 @@
 // still localStorage-simulated, to be migrated in later build-order steps.
 
 import * as React from "react";
-import { FM_DATA } from "./data";
 import { createClient } from "./supabase/client";
 import type { CurrentUser } from "./actions/me";
 import type { OrgRole } from "./supabase/types";
@@ -57,7 +56,6 @@ import { dragPlacement } from "./matrix-v4-mapping";
 import { buildScenarios as buildScenariosAction, type AxisInput } from "./actions/ai-scenarios";
 import { getScenarios, setScenarioArchived, type ScenarioWithAxes } from "./actions/scenarios";
 import type {
-  ScenaricData,
   Project,
   ProjectSummary,
   Signal,
@@ -67,7 +65,6 @@ import type {
   Quadrant,
   MatrixDot,
   Scenario,
-  Strategy,
 } from "./types";
 
 const { useState, useEffect, useCallback, useMemo, createContext, useContext } = React;
@@ -121,9 +118,11 @@ interface User {
   orgRole: OrgRole | "";
   isSuperAdmin: boolean;
   viewingOrg: { id: string; name: string } | null;
+  // The workspace's company name, or null for a workspace still named "{name}'s workspace".
+  company: string | null;
 }
 
-const EMPTY_USER: User = { id: "", name: "", email: "", role: "", initials: "?", avatarColor: "", orgRole: "", isSuperAdmin: false, viewingOrg: null };
+const EMPTY_USER: User = { id: "", name: "", email: "", role: "", initials: "?", avatarColor: "", orgRole: "", isSuperAdmin: false, viewingOrg: null, company: null };
 function toProjectSummary(row: ProjectRow): ProjectSummary {
   return {
     id: row.id,
@@ -220,7 +219,6 @@ function toScenario(row: ScenarioWithAxes): Scenario {
 }
 
 export interface Store {
-  seed: ScenaricData;
   authed: boolean;
   authLoading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
@@ -427,8 +425,6 @@ export interface Store {
     independenceRationale?: string[];
     requestedNames?: Partial<Record<Quadrant, string>>;
   }) => Promise<void>;
-  strategies: Strategy[];
-  setStrategies: (v: Strategy[]) => void;
   criticalUncertainties: string[];
   setCriticalUncertainties: (v: string[]) => void;
   navCollapsed: boolean;
@@ -447,7 +443,6 @@ export const useStore = () => {
 };
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const seed = FM_DATA;
   const supabase = useMemo(() => createClient(), []);
 
   // ---- Auth (real, Supabase) ----
@@ -485,6 +480,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           orgRole: me.orgRole,
           isSuperAdmin: me.isSuperAdmin,
           viewingOrg: me.viewingOrg,
+          company: me.company,
         });
       } catch (err) {
         if (cancelled) return;
@@ -520,17 +516,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signUp = useCallback(
-    async (email: string, password: string, opts?: { inviteToken?: string; name?: string }) => {
+    async (email: string, password: string, opts?: { inviteToken?: string; name?: string; company?: string }) => {
       const inviteToken = opts?.inviteToken;
       const name = opts?.name?.trim();
+      const company = opts?.company?.trim();
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
           // Invitees join an existing org with its projects — skip onboarding's new-project flow.
           emailRedirectTo: `${window.location.origin}/auth/callback${inviteToken ? "?next=/projects" : ""}`,
-          // handle_new_user (0066) puts the name on the profile and names the workspace after it.
-          data: { ...(name ? { name } : {}), ...(inviteToken ? { invite_token: inviteToken } : {}) },
+          // handle_new_user (0076) puts the name on the profile and names the workspace after the company.
+          data: { ...(name ? { name } : {}), ...(company ? { company } : {}), ...(inviteToken ? { invite_token: inviteToken } : {}) },
         },
       });
       // Email confirmation is on: signUp succeeds but returns no session until the
@@ -556,6 +553,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         orgRole: me.orgRole,
         isSuperAdmin: me.isSuperAdmin,
         viewingOrg: me.viewingOrg,
+        company: me.company,
       });
     } catch (err) {
       console.error("[store] failed to refresh current user", err);
@@ -704,7 +702,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const project: Project = useMemo(() => {
     const active = projects.find((p) => p.id === activeProjectId);
     // No project open (e.g. a new user before onboarding): show nothing rather than the demo
-    // "APAC Expansion 2030" content, which would look like a real project of theirs.
+    // sample content, which would look like a real project of theirs.
     if (!active) return NO_PROJECT;
     return {
       name: active.name,
@@ -1219,7 +1217,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     topAxisPair: { signalId: string; title: string }[];
     axesLocked: boolean;
   } | null>(null);
-  const [strategies, setStrategies] = usePersistentState("fm.strategies", seed.strategies);
   const [criticalUncertainties, setCriticalUncertainties] = usePersistentState<string[]>(
     "fm.cu",
     ["sg2", "sg4"] // AI Adoption, US-China decoupling
@@ -1251,7 +1248,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const store: Store = {
-    seed,
     authed,
     authLoading,
     signIn,
@@ -1331,8 +1327,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     reloadMatrix: reloadMatrixV2,
     archiveScenario,
     buildScenarios,
-    strategies,
-    setStrategies,
     criticalUncertainties,
     setCriticalUncertainties,
     navCollapsed,

@@ -8,6 +8,7 @@
 // Industry is never filled in from anywhere but the user's own choice: a project migrated
 // without one (0060) shows the required-field error until it's chosen. Viewers see everything
 // read-only; the database refuses their writes regardless.
+import { eg, examplesFor, type HintId } from "@/lib/examples";
 import * as React from "react";
 import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
@@ -191,7 +192,7 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
 
       <label className="block">
         <span className={FIELD_LABEL}>Project name</span>
-        <input className={INPUT_CLASS} value={name} disabled={readOnly} onChange={(e) => setName(e.target.value)} placeholder="e.g. APAC Expansion 2030" />
+        <input className={INPUT_CLASS} value={name} disabled={readOnly} onChange={(e) => setName(e.target.value)} placeholder={eg(examplesFor(industry).projectName)} />
         {name.trim().length < 2 && (
           <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
             Give the project a name.
@@ -217,7 +218,7 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
           <span className={FIELD_LABEL}>
             Company <span className="font-normal text-muted-foreground">· optional</span>
           </span>
-          <input className={INPUT_CLASS} value={company} disabled={readOnly} onChange={(e) => setCompany(e.target.value)} placeholder="e.g. Helios Grid" />
+          <input className={INPUT_CLASS} value={company} disabled={readOnly} onChange={(e) => setCompany(e.target.value)} placeholder="Your company's name" />
         </label>
         <IndustrySelect
           id="settings-industry"
@@ -284,7 +285,7 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
                             className={cn(INPUT_CLASS, q.big ? "min-h-[72px]" : "min-h-[48px]")}
                             rows={q.big ? 3 : 2}
                             value={answers[q.id] ?? ""}
-                            placeholder={q.ph}
+                            placeholder={eg(examplesFor(industry).hints[q.id as HintId])}
                             onChange={(e) => setAnswer(q.id as AnswerKey, e.target.value)}
                           />
                         )}

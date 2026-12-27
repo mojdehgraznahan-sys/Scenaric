@@ -7,6 +7,7 @@
 // utilities instead of the standalone's inline styles/bespoke .bc2-* classes (this codebase's
 // own convention for every handoff port, see globals.css's header comment), wired to real data
 // via useFutures instead of the standalone's window.BC/localStorage HOST block.
+import { stepNumber, TOTAL_STEPS } from "@/lib/step-tracker";
 import { StepNotReady } from "@/components/step-not-ready";
 import { ratingStatus } from "@/lib/step-readiness";
 import * as React from "react";
@@ -517,7 +518,7 @@ export function PageFutures() {
   return (
     <div className="scroll-y flex flex-1 flex-col overflow-y-auto">
       <ScenarioYearHeader
-        eyebrow="Scenarios · step 1 of 2"
+        eyebrow={`Step ${stepNumber("futures")} of ${TOTAL_STEPS} · Futures`}
         title={`Four futures from ${data.targetYear}`}
         sub={data.focalQuestion}
         year={data.targetYear}

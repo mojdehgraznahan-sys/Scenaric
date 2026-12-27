@@ -52,9 +52,8 @@ export function PageProjects() {
 
   const userName = (store.user && store.user.name) || "there";
   const userFirst = userName.split(" ")[0];
-  const userEmail = (store.user && store.user.email) || "";
-  const userDomain = userEmail.includes("@") ? userEmail.split("@")[1] : "";
-  const companyLabel = userDomain ? userDomain.split(".")[0].replace(/^\w/, (c) => c.toUpperCase()) : "Acme Co.";
+  // The real company from sign-up (the workspace name), never a guess or a placeholder.
+  const companyLabel = store.user?.company ?? null;
 
   // Onboarding v3 creates the project at "Start the story"; until the user finishes, opening it
   // resumes the setup instead of landing on an empty Home.
@@ -127,7 +126,7 @@ export function PageProjects() {
             </div>
             <h1 className="mb-1 text-[28px] font-semibold tracking-[-0.02em]">Your projects</h1>
             <div className="text-sm text-muted-foreground">
-              {userName} · C-Suite Executive · {companyLabel}
+              {[userName, companyLabel].filter(Boolean).join(" · ")}
             </div>
           </div>
           <Button variant="primary" size="sm" className="flex-shrink-0" onClick={startNewProject}>

@@ -933,6 +933,7 @@ export function PageSignals() {
         onSuggestForce={onSuggestForce}
         onSubmit={onSubmitAddEvent}
         onAdded={(ev) => showToast(ev.links.length > 0 ? "Event added." : "Added to the inbox.")}
+        industry={store.project.industry}
       />
       <AddForceModal
         open={addingForce || !!newForceEvent}
@@ -943,6 +944,7 @@ export function PageSignals() {
         onAdd={onAddForce}
         forEvent={newForceEvent ? { id: newForceEvent.id, title: newForceEvent.title, category: newForceEvent.category } : null}
         onDraft={onDraftForce}
+        industry={store.project.industry}
       />
 
       {toast && (

@@ -63,7 +63,7 @@ Rules:
   a watch_event (triggered when it occurs) or a blocker_event (something to prepare against).
 - 4-10 moves total, spread across lanes and horizons (now/2027/2028/2029_30) — don't cluster
   everything in one lane or one horizon.
-- title is a short, specific action (e.g. "Pre-qualify a Vietnam hosting partner"), not a
+- title is a short, specific action (e.g. "Pre-qualify a second key supplier"), not a
   restatement of the linked event/option name.
 - When onboarding is given, sequence with the stated stakes in mind — what's urgent is what the
   user said breaks if this goes wrong, not just what's structurally earliest in the chain.

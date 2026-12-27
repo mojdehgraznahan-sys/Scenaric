@@ -5,6 +5,7 @@
 // headline (debounced, length >= 12), suggestForceForEvent (ai-forces.ts) proposes which
 // existing force it pulls on and toward which pole — the same job the old KB "merge into
 // signal" modal made the user do by hand (see page-signals.tsx's mergeInsight prefill).
+import { eg, examplesFor } from "@/lib/examples";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -77,9 +78,11 @@ export interface AddEventModalProps {
   onSuggestForce: (input: { title: string; body: string }) => Promise<{ signalId: string; side: "a" | "b"; rationale: string } | null>;
   onSubmit: (input: AddEventInput) => Promise<EventItem>;
   onAdded: (ev: EventItem) => void;
+  // The project's industry: picks the example headline (src/lib/examples.ts).
+  industry?: string | null;
 }
 
-export function AddEventModal({ open, onOpenChange, signals, preset, onSuggestForce, onSubmit, onAdded }: AddEventModalProps) {
+export function AddEventModal({ open, onOpenChange, signals, preset, onSuggestForce, onSubmit, onAdded, industry = null }: AddEventModalProps) {
   const [title, setTitle] = React.useState(preset?.title ?? "");
   const [body, setBody] = React.useState("");
   const [status, setStatus] = React.useState<"observed" | "possible">("possible");
@@ -186,7 +189,7 @@ export function AddEventModal({ open, onOpenChange, signals, preset, onSuggestFo
               autoFocus
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Malaysia caps foreign ownership of data centres at 49%"
+              placeholder={eg(examplesFor(industry).event)}
             />
           </div>
           <Seg

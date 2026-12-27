@@ -39,6 +39,8 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
   const navigate = useNavigate();
   const [tab, setTab] = React.useState<"login" | "signup">(mode);
   const [name, setName] = React.useState("");
+  // The company names the new workspace (handle_new_user, 0076). Invitees join an existing one.
+  const [company, setCompany] = React.useState("");
   const [email, setEmail] = React.useState(invite?.email ?? "");
   const [pwd, setPwd] = React.useState("");
   const [accountType, setAccountType] = React.useState(store.accountType || "self");
@@ -65,9 +67,10 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
 
     if (tab === "signup") {
       const trimmedName = name.trim();
+      const trimmedCompany = company.trim();
       if (!trimmedName) {
         setSubmitting(false);
-        setError("Enter your name.");
+        setError("Enter your first name.");
         return;
       }
       if (trimmedName.length > MAX_NAME) {
@@ -75,8 +78,19 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
         setError(`Keep your name under ${MAX_NAME} characters.`);
         return;
       }
+      if (!invite && !trimmedCompany) {
+        setSubmitting(false);
+        setError("Enter your company.");
+        return;
+      }
+      if (trimmedCompany.length > MAX_NAME) {
+        setSubmitting(false);
+        setError(`Keep the company name under ${MAX_NAME} characters.`);
+        return;
+      }
       const { error: authError, needsEmailConfirmation } = await store.signUp(email, pwd, {
         name: trimmedName,
+        ...(invite ? {} : { company: trimmedCompany }),
         ...(invite ? { inviteToken: invite.token } : {}),
       });
       setSubmitting(false);
@@ -210,17 +224,17 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
             {tab === "signup" && (
               <div>
                 <Label htmlFor="name" className="mb-1.5 block text-[13px]">
-                  Your name
+                  First name
                 </Label>
-                <Input
-                  id="name"
-                  autoComplete="name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  maxLength={MAX_NAME}
-                  required
-                  placeholder="Jane Smith"
-                />
+                <Input id="name" autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_NAME} required />
+              </div>
+            )}
+            {tab === "signup" && !invite && (
+              <div>
+                <Label htmlFor="company" className="mb-1.5 block text-[13px]">
+                  Company
+                </Label>
+                <Input id="company" autoComplete="organization" value={company} onChange={(e) => setCompany(e.target.value)} maxLength={MAX_NAME} required />
               </div>
             )}
             <div>

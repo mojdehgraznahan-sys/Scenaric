@@ -79,7 +79,8 @@ export type Answers = Partial<Record<AnswerKey, string>>;
 export interface Question {
   id: AnswerKey;
   q: string;
-  ph: string;
+  // The example under each question comes from the project's industry: examplesFor(industry).hints
+  // (src/lib/examples.ts), not from here.
   big?: boolean;
   opt?: boolean;
 }
@@ -99,9 +100,9 @@ export const QUESTION_SETS: readonly QuestionSet[] = [
     feeds: "The question your planning will answer",
     intro: "Good plans start with what worries you most, so let's start there.",
     questions: [
-      { id: "awake", q: "What keeps you awake at night about the business?", ph: "e.g. putting capital into the wrong market and not getting it back", big: true },
-      { id: "decision", q: "Which decision does that worry keep coming back to?", ph: "e.g. whether and how to enter Southeast Asia", big: true },
-      { id: "owner", q: "Who will make that call, and by when?", ph: "e.g. the executive team, board sign-off by Q2", opt: true },
+      { id: "awake", q: "What keeps you awake at night about the business?", big: true },
+      { id: "decision", q: "Which decision does that worry keep coming back to?", big: true },
+      { id: "owner", q: "Who will make that call, and by when?", opt: true },
     ],
   },
   {
@@ -113,9 +114,9 @@ export const QUESTION_SETS: readonly QuestionSet[] = [
     feeds: "The big unknowns that could take your future in different directions",
     intro: "Now picture the next {h}. Some things you can see coming; others you can't.",
     questions: [
-      { id: "uncert", q: "Over the next {h}, what are you most unsure about?", ph: "e.g. whether markets stay open; how fast customers adopt", big: true },
-      { id: "o1", q: "If you could ask someone from {end} one question about how things turned out, what would you ask?", ph: "e.g. did the region stay open to foreign suppliers?", big: true },
-      { id: "know", q: "What would you need to know today to make this decision with confidence?", ph: "e.g. which markets will let us own our operations", opt: true },
+      { id: "uncert", q: "Over the next {h}, what are you most unsure about?", big: true },
+      { id: "o1", q: "If you could ask someone from {end} one question about how things turned out, what would you ask?", big: true },
+      { id: "know", q: "What would you need to know today to make this decision with confidence?", opt: true },
     ],
   },
   {
@@ -125,8 +126,8 @@ export const QUESTION_SETS: readonly QuestionSet[] = [
     feeds: "What's already settled, and the people you depend on",
     intro: "Not everything is open. Some things are already on their way, whatever else happens.",
     questions: [
-      { id: "given", q: "What do you feel sure will happen over the next {h}, whatever else changes?", ph: "e.g. demand keeps rising; the population ages", big: true },
-      { id: "actors", q: "Who could change your plans but isn't under your control?", ph: "e.g. key customers, a regulator, a supplier, a competitor", big: true, opt: true },
+      { id: "given", q: "What do you feel sure will happen over the next {h}, whatever else changes?", big: true },
+      { id: "actors", q: "Who could change your plans but isn't under your control?", big: true, opt: true },
     ],
   },
   {
@@ -137,8 +138,8 @@ export const QUESTION_SETS: readonly QuestionSet[] = [
     feeds: "Where you want to end up, and the outcome you most want to avoid",
     intro: "Last step. Imagine it's {end} and you're looking back at how it went.",
     questions: [
-      { id: "good", q: "It went as well as it realistically could. What happened?", ph: "e.g. we're a top-3 supplier with local partners in two countries", big: true },
-      { id: "bad", q: "It went badly. What happened?", ph: "e.g. we built plants early, rules tightened, we sold at a loss", big: true },
+      { id: "good", q: "It went as well as it realistically could. What happened?", big: true },
+      { id: "bad", q: "It went badly. What happened?", big: true },
     ],
   },
 ];
@@ -152,21 +153,6 @@ export const TOTAL_QUESTIONS = QUESTION_SETS.reduce((n, s) => n + s.questions.le
 export function countAnswered(answers: Answers): number {
   return QUESTION_SETS.reduce((n, s) => n + s.questions.filter((q) => (answers[q.id] ?? "").trim()).length, 0);
 }
-
-/** Example data behind the DEMO flag ("Use the example project" / "Fill with example answers"). */
-export const EXAMPLE_PROJECT = { name: "APAC Expansion 2030", company: "Helios Grid", industry: "Energy & Utilities" as Industry };
-export const EXAMPLE_ANSWERS: Required<Answers> = {
-  awake: "Putting serious capital into the wrong Southeast Asian market and not being able to get it back out",
-  decision: "Whether and how to enter the Southeast Asian grid-storage market",
-  owner: "The executive team, with board sign-off by Q2",
-  uncert: "Whether SEA markets stay open to foreign suppliers; whether the US–China split forces the region to pick a side; how fast utilities buy storage",
-  o1: "Did Southeast Asia stay open to foreign suppliers, or close behind local-content rules?",
-  know: "Which markets will let us own our operations, and for how long",
-  given: "Storage demand keeps rising with renewables, and the region's middle class keeps growing",
-  actors: "National utilities, Indonesia's investment ministry, our Chinese inverter suppliers",
-  good: "We're a top-3 storage supplier in the region, with local partners in Indonesia and Vietnam and a third of our revenue from SEA",
-  bad: "We built plants early, ownership rules tightened, and we had to sell at a loss",
-};
 
 // ─────────────────────── Focal framings + narrative ───────────────────────
 

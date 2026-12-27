@@ -23,6 +23,9 @@ export interface CurrentUser {
   isSuperAdmin: boolean;
   // Set only while a super admin is viewing someone else's org.
   viewingOrg: { id: string; name: string } | null;
+  // The workspace's company (its name, from sign-up since 0076). Null when the workspace still
+  // has the old default "{name}'s workspace", which isn't a company.
+  company: string | null;
 }
 
 export async function getCurrentUser(): Promise<CurrentUser | null> {
@@ -35,7 +38,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("id, name, email, role, is_super_admin, viewing_org_id")
+    .select("id, name, email, role, is_super_admin, viewing_org_id, org_id")
     .eq("id", user.id)
     .single();
   if (error) throw error;
@@ -47,6 +50,10 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     if (org) viewingOrg = { id: org.id, name: org.name };
   }
 
+  const { data: ownOrg } = await supabase.from("orgs").select("name").eq("id", profile.org_id).maybeSingle();
+  const orgName = ownOrg?.name?.trim() ?? "";
+  const company = orgName && !orgName.endsWith("'s workspace") ? orgName : null;
+
   return {
     id: profile.id,
     name: profile.name ?? "",
@@ -57,6 +64,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     orgRole: viewingOrg ? "owner" : profile.role,
     isSuperAdmin: profile.is_super_admin,
     viewingOrg,
+    company,
   };
 }
 

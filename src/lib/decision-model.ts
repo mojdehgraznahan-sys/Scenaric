@@ -1,7 +1,7 @@
 // Decision layer roll-up math (design/2026-10-05/01-shared-decision-layer/decision-data.js,
 // window.DecisionModel). Pure functions over already-fetched rows — no Supabase client, no
 // fetching of its own, same spirit as src/lib/indicator-status.ts. Ported 1:1 from the
-// reference mock so the numeric acceptance criteria in the design handoff ("Pacific Connector
+// reference mock so the numeric acceptance criteria in the design handoff ("the target
 // = At risk", "Fragmented Frontier has the highest momentum") hold against real data, not just
 // the mock. Likelihood lives on EVENTS only (TrackedEvent.levels); a scenario never gets a
 // probability, only the derived momentum/health below.

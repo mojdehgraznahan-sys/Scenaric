@@ -103,25 +103,6 @@ interface ChatMsg {
   walkStep?: "q1" | "q2" | "result";
 }
 
-const INITIAL: ChatMsg[] = [
-  { role: "ai", text: "Hi — I'm your AI Analyst. I've read your 12 sources and 5 interviews. Ask me anything about your scenarios." },
-];
-
-const CANNED_REPLIES = [
-  "Based on your 12 sources, the most critical uncertainty cluster is regulatory alignment in Indonesia. The Bamboo Curtain scenario has the highest downside risk — would you like me to map your current strategy against it?",
-  "Three driving forces stand out from your interview transcripts: geopolitical alignment, enterprise AI adoption pace, and capital cost regime. The first two are your strongest candidates for scenario axes.",
-  "Your Pacific Connector narrative is well-supported by signals 3, 5, and 7. The weakest evidence is in the Bamboo Curtain — I'd recommend adding 2-3 more political signals before the next review.",
-  "I noticed that 'Federated regional architecture' is robust across 2 of 4 scenarios. Pairing it with 'JV-first market entry' would cover all 4 futures with low combined risk.",
-  "Two indicators have moved into Alert status this week: US-China tariff escalations and cross-border cloud sanctions. Both point toward Bamboo Curtain.",
-];
-
-const SUGGESTED = [
-  "What are my critical uncertainties?",
-  "Which scenario has the highest downside?",
-  "Stress-test my current strategy",
-  "Summarise this week's signals",
-];
-
 type StrategyTaskId = "stress_test_option" | "explain_non_robust" | "suggest_hedge";
 
 const STRATEGY_TASKS: { id: StrategyTaskId; label: string; needsOption: boolean; needsCell: boolean }[] = [
@@ -555,34 +536,14 @@ export function AskAI({
 }) {
   const store = useStore();
   const [open, setOpen] = React.useState(false);
-  const [messages, setMessages] = React.useState<ChatMsg[]>(INITIAL);
-  const [input, setInput] = React.useState("");
-  const [thinking, setThinking] = React.useState(false);
-  const scrollRef = React.useRef<HTMLDivElement>(null);
 
-  const storageKey = "fm.askai";
-
-  // Reload from storage whenever the context changes (e.g. the user navigates between pages
-  // while the chat drawer's component instance stays mounted) — only meaningful for the
-  // canned-reply default context now; every named context keeps its own dedicated,
-  // non-persisted state (e.g. signalsChatMessages below), same convention Home/Settings/
-  // Knowledge already use.
+  // The mockup's canned demo chat (fake answers about the mockup's sample project) is gone; clear the
+  // copy older versions saved in this browser.
   React.useEffect(() => {
     try {
-      const stored = localStorage.getItem(storageKey);
-      setMessages(stored ? JSON.parse(stored) : INITIAL);
-    } catch {
-      setMessages(INITIAL);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storageKey]);
-
-  React.useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(messages));
+      localStorage.removeItem("fm.askai");
     } catch {}
-    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [messages, thinking, storageKey]);
+  }, []);
 
   // Keyboard shortcut: ⌘/Ctrl + I to toggle, Esc to close.
   React.useEffect(() => {
@@ -596,20 +557,6 @@ export function AskAI({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
-
-  const send = async (text?: string) => {
-    const t = (text || input).trim();
-    if (!t) return;
-    setMessages((m) => [...m, { role: "user", text: t }]);
-    setInput("");
-    setThinking(true);
-
-    setTimeout(() => {
-      const reply = CANNED_REPLIES[Math.floor(Math.random() * CANNED_REPLIES.length)];
-      setMessages((m) => [...m, { role: "ai", text: reply }]);
-      setThinking(false);
-    }, 900 + Math.random() * 500);
-  };
 
   // Strategy mode — fixed task menu, never freeform (freeform is strategyChatMessages below).
   // Results are ephemeral for the same
@@ -1494,8 +1441,6 @@ export function AskAI({
   // research-mode section and RESEARCH_MODE_ALLOWED_STEPS's "settings.research_chat" entry.
   const sendSettingsResearchChat = (text?: string) => sendSettingsChat(text, true);
 
-  const suggested = SUGGESTED;
-  const emptyGreetingCount = INITIAL.length;
 
   return (
     <>
@@ -1540,7 +1485,7 @@ export function AskAI({
                               ? "HOME MODE · SCOPED TASKS + GROUNDED CHAT"
                               : context === "settings"
                                 ? "SETTINGS MODE · SCOPED TASKS + GROUNDED CHAT"
-                                : "ANALYST · READING APAC EXPANSION 2030"}
+                                : "AI ANALYST"}
                 </div>
               </div>
               <button
@@ -1564,7 +1509,7 @@ export function AskAI({
                   } else if (context === "settings") {
                     setSettingsResults([]);
                     setSettingsChatMessages([]);
-                  } else setMessages([{ role: "ai", text: "Cleared. What would you like to explore?" }]);
+                  }
                 }}
                 title={
                   context === "matrix" ||
@@ -2464,63 +2409,10 @@ export function AskAI({
               </div>
             ) : (
               <>
-            {/* Messages */}
-            <div ref={scrollRef} className="scroll-y flex flex-1 flex-col gap-2.5 p-4">
-              {messages.map((m, i) => (
-                <div
-                  key={i}
-                  className={cn(
-                    "max-w-[88%] whitespace-pre-wrap rounded-xl px-3 py-2.5 text-[13.5px] leading-[1.55]",
-                    m.role === "ai" ? "self-start bg-bg text-brand-dark" : "self-end bg-brand-orange text-white"
-                  )}
-                >
-                  {m.text}
-                </div>
-              ))}
-              {thinking && (
-                <div className="flex items-center gap-1.5 self-start rounded-xl bg-bg px-3 py-2.5">
-                  <Dot delay={0} />
-                  <Dot delay={150} />
-                  <Dot delay={300} />
-                </div>
-              )}
-
-              {messages.length <= emptyGreetingCount && (
-                <div className="mt-2 flex flex-col gap-1.5">
-                  <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">SUGGESTED</div>
-                  {suggested.map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => send(s)}
-                      className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight"
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Input */}
-            <div className="border-t border-[#F3F4F6] p-3">
-              <div className="flex items-center gap-1 rounded-xl border border-border bg-white p-1.5 focus-within:border-brand-orange">
-                <input
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") send();
-                  }}
-                  placeholder="Ask anything…"
-                  autoFocus
-                  className="flex-1 border-0 bg-transparent px-2.5 py-[7px] text-[13px] outline-none"
-                />
-                <Button variant="primary" onClick={() => send()} disabled={!input.trim()} className="h-8 w-8 p-2">
-                  <Icons.Send size={12} />
-                </Button>
-              </div>
-              <div className="mt-1.5 text-center font-mono text-[10px] tracking-[0.04em] text-text-3">
-                AI ANALYST · CLAUDE 4 · GROUNDED IN YOUR SOURCES
-              </div>
+            {/* No project-specific analyst on this page (e.g. All Projects). */}
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-[13px] leading-[1.55] text-muted-foreground">
+              <Icons.Sparkle size={16} stroke="#F97316" />
+              Open a project to ask the AI Analyst about it. Its answers are grounded in that project&apos;s own forces, events and futures.
             </div>
               </>
             )}

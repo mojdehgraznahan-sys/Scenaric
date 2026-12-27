@@ -33,6 +33,11 @@ export const STEPS: readonly Step[] = [
 
 export const TOTAL_STEPS = STEPS.length;
 
+/** A step's place in the list, from 1. Every "step N of 7" in the app comes from here. */
+export function stepNumber(id: StepId): number {
+  return STEPS.findIndex((s) => s.id === id) + 1;
+}
+
 /** Headings, as the left nav shows them. */
 export const STEP_GROUP_LABELS: Record<StepGroup, string | null> = {
   setup: "SETUP",

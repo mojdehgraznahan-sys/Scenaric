@@ -27,7 +27,7 @@ given — deterministic narration of an already-decided next step, not creative 
 
 Input: { focal_question: string,
          next_step: { label: string, current: number | null, required: number | null } | null
-           /* null means the whole 9-step methodology is already complete */,
+           /* null means every step is already complete */,
          monitor: { kind: "alerts"|"no_events_yet"|"all_quiet",
            events_total: number, pending_alerts: number } }
 
