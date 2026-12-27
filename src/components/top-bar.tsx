@@ -2,8 +2,9 @@
 
 // TopBar — Tailwind/token-driven. Hidden on storyline/matrix/narrative (full-bleed pages);
 // the (app) shell decides when to render it.
-import { Icons } from "@/lib/icons";
-import { Button } from "@/components/ui/button";
+//
+// The mockup's search box and notification bell were removed (2026-12-27): neither did anything,
+// and the bell always showed an unread dot. Bring them back only once they're wired up.
 import { useStore } from "@/lib/store";
 import { stepLabel } from "@/lib/step-tracker";
 
@@ -36,19 +37,6 @@ export function TopBar({ page }: { page: string }) {
           <span>{TITLES[page] || "Scenaric"}</span>
         </div>
       )}
-      <div className="ml-auto flex items-center gap-2">
-        <div className="relative">
-          <Icons.Search size={14} stroke="#9CA3AF" className="absolute left-2.5 top-[9px]" />
-          <input
-            placeholder="Search…"
-            className="h-8 w-[220px] rounded-md border border-border bg-white pl-[30px] pr-3 text-sm outline-none transition-[border,box-shadow] duration-150 placeholder:text-text-3 focus:border-brand-orange focus:shadow-[0_0_0_3px_rgba(249,115,22,0.2)]"
-          />
-        </div>
-        <Button variant="ghost" size="sm" className="relative h-8 w-8 p-[7px]">
-          <Icons.Bell size={14} />
-          <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-brand-orange" />
-        </Button>
-      </div>
     </div>
   );
 }
