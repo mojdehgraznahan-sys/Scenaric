@@ -4,6 +4,7 @@
 // last activity, so a stuck beta user can be found by email and their step seen at a glance.
 // "Open workspace" enters view-as (full access, logged in admin_access_log) and lands on that
 // workspace's projects.
+import { listEarlyAccessRequests, type EarlyAccessRow } from "@/lib/actions/early-access";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -167,6 +168,55 @@ function BackfillCard() {
   );
 }
 
+// Requests from the landing page's "Request early access" form (0073), newest first.
+function EarlyAccessCard() {
+  const [rows, setRows] = React.useState<EarlyAccessRow[] | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [open, setOpen] = React.useState(false);
+  React.useEffect(() => {
+    listEarlyAccessRequests()
+      .then(setRows)
+      .catch((err) => {
+        console.error("[admin] failed to load early access requests", err);
+        setError("Couldn't load early access requests.");
+      });
+  }, []);
+  return (
+    <div className="mb-5 rounded-xl border border-border bg-white p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="text-[15px] font-semibold">Early access requests{rows ? ` · ${rows.length}` : ""}</div>
+          <div className="mt-0.5 text-[12.5px] text-muted-foreground">From the landing page. Invite people from your own workspace&apos;s Settings › Members.</div>
+        </div>
+        {rows && rows.length > 0 && (
+          <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)}>
+            {open ? "Hide" : "Show"}
+          </Button>
+        )}
+      </div>
+      {error && <div className="mt-2 text-[13px] text-[#B91C1C]">{error}</div>}
+      {!rows && !error && <div className="mt-2 text-[13px] text-muted-foreground">Loading…</div>}
+      {rows && rows.length === 0 && <div className="mt-2 text-[13px] text-muted-foreground">No requests yet.</div>}
+      {open && rows && rows.length > 0 && (
+        <div className="mt-3 flex flex-col">
+          {rows.map((r, i) => (
+            <div key={r.id} className={cn("flex flex-col gap-0.5 py-2 text-[13px]", i > 0 && "border-t border-[#F3F4F6]")}>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span>
+                  <span className="font-medium">{r.name}</span> · <span className="text-muted-foreground">{r.email}</span>
+                </span>
+                <span className="font-mono text-[10.5px] text-text-3">{relativeTime(r.updated_at).toUpperCase()}</span>
+              </div>
+              {(r.company || r.role) && <div className="text-[12.5px] text-[#374151]">{[r.role, r.company].filter(Boolean).join(" · ")}</div>}
+              {r.message && <div className="text-[12.5px] leading-[1.5] text-muted-foreground">{r.message}</div>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function PageAdmin() {
   const store = useStore();
   const [orgs, setOrgs] = React.useState<AdminOrgRow[] | null>(null);
@@ -236,6 +286,8 @@ export function PageAdmin() {
         </div>
 
         <BackfillCard />
+
+        <EarlyAccessCard />
 
         {error && <div className="mb-4 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[13px] text-[#7F1D1D]">{error}</div>}
 

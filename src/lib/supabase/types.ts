@@ -1804,6 +1804,39 @@ export interface Database {
         };
         Relationships: [];
       };
+      early_access_requests: {
+        Row: {
+          id: string;
+          name: string;
+          email: string;
+          company: string | null;
+          role: string | null;
+          message: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          email: string;
+          company?: string | null;
+          role?: string | null;
+          message?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          email?: string;
+          company?: string | null;
+          role?: string | null;
+          message?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       ai_service_status: {
         Row: {
           id: boolean;
