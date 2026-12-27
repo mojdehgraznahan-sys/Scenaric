@@ -220,26 +220,24 @@ export function PageMonitoring() {
 
           {/* Target banner */}
           {target && health ? (
-            <div
-              className="mt-4 grid items-center gap-4 rounded-xl p-3.5"
-              style={{ gridTemplateColumns: "auto minmax(0,1fr) auto", border: `1px solid ${target.color}` }}
-            >
-              <div>
-                <div className="font-mono text-[11px] text-text-3">Target future</div>
-                <div className="mt-1 flex items-center gap-2">
+            <div className="mt-4 rounded-xl p-3.5" style={{ border: `1px solid ${target.color}` }}>
+              {/* Label on its own row, so the name, the status and the button share one line. */}
+              <div className="font-mono text-[11px] text-text-3">Target future</div>
+              <div className="mt-1 grid items-center gap-4" style={{ gridTemplateColumns: "auto minmax(0,1fr) auto" }}>
+                <div className="flex items-center gap-2">
                   <span className="h-[9px] w-[9px] rounded-full" style={{ background: target.color }} />
                   <span className="text-[16px] font-semibold">{target.name}</span>
                 </div>
+                <div className="text-[13px] leading-[1.55] text-[#374151]">
+                  <b style={{ color: toneColor }}>{health.label}.</b> {health.gaining.length} supporting event{health.gaining.length === 1 ? "" : "s"} gaining,{" "}
+                  {health.weakening.length} weakening
+                  {health.weakening[0] ? ` (${trackedById.get(health.weakening[0].eventId)?.title ?? "an untitled event"})` : ""}.{" "}
+                  {health.blockersRising.length} blocker{health.blockersRising.length === 1 ? "" : "s"} rising.
+                </div>
+                <Button variant="ghost" size="sm" onClick={() => navigate("/strategy?tab=plan")}>
+                  View route
+                </Button>
               </div>
-              <div className="text-[13px] leading-[1.55] text-[#374151]">
-                <b style={{ color: toneColor }}>{health.label}.</b> {health.gaining.length} supporting event{health.gaining.length === 1 ? "" : "s"} gaining,{" "}
-                {health.weakening.length} weakening
-                {health.weakening[0] ? ` (${trackedById.get(health.weakening[0].eventId)?.title ?? "an untitled event"})` : ""}.{" "}
-                {health.blockersRising.length} blocker{health.blockersRising.length === 1 ? "" : "s"} rising.
-              </div>
-              <Button variant="ghost" size="sm" onClick={() => navigate("/strategy?tab=plan")}>
-                View route
-              </Button>
             </div>
           ) : (
             <div className="mt-4 rounded-[10px] border border-dashed border-border p-3.5 text-[13px] text-muted-foreground">
