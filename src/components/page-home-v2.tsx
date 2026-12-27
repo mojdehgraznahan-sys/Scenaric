@@ -29,6 +29,8 @@ import { useNavigate } from "@/lib/use-navigate";
 import { useDecisions } from "@/lib/use-decisions";
 import {
   compassPosition,
+  eventMilestone,
+  occurredIndex,
   windowPoints,
   buildHistFromHistory,
   LIKELIHOOD_LEVELS,
@@ -37,6 +39,7 @@ import {
   type MomentumResult,
 } from "@/lib/decision-model";
 import type { TrackedEventRow } from "@/lib/decision-tracking";
+import { healthDisplay, momentumDisplay } from "@/lib/evidence";
 import type { DecisionAxes } from "@/lib/actions/decisions";
 import {
   DcActionCard,
@@ -283,13 +286,14 @@ function HomeCompass({
   );
 }
 
-function HomeGauge({ label }: { label: HealthLabel }) {
+function HomeGauge({ label }: { label: HealthLabel | null }) {
   const W = 240;
   const cx = W / 2;
   const cy = 118;
   const R = 92;
   const posMap: Record<HealthLabel, number> = { "Off course": 0.16, "At risk": 0.42, Holding: 0.6, "On course": 0.84 };
-  const pos = posMap[label];
+  // No needle without enough evidence to place it.
+  const pos = label ? posMap[label] : null;
   const pt = (p: number, rr: number): [number, number] => [cx - rr * Math.cos(Math.PI * p), cy - rr * Math.sin(Math.PI * p)];
   const arc = (a: number, b: number) => {
     const [x1, y1] = pt(a, R);
@@ -301,11 +305,11 @@ function HomeGauge({ label }: { label: HealthLabel }) {
     [0.335, 0.665, "#FCD34D", "At risk"],
     [0.67, 1, "#6EE7B7", "On course"],
   ];
-  const [nx, ny] = pt(pos, R - 18);
+  const needle = pos === null ? null : pt(pos, R - 18);
   return (
     <svg viewBox={`0 0 ${W} 140`} className="block w-full" style={{ maxWidth: 260, margin: "0 auto" }}>
       {bands.map((b) => (
-        <path key={b[3]} d={arc(b[0], b[1])} stroke={b[2]} strokeWidth={16} fill="none" />
+        <path key={b[3]} d={arc(b[0], b[1])} stroke={needle ? b[2] : "#E5E7EB"} strokeWidth={16} fill="none" />
       ))}
       {bands.map((b) => {
         const [x, y] = pt((b[0] + b[1]) / 2, R + 20);
@@ -315,8 +319,8 @@ function HomeGauge({ label }: { label: HealthLabel }) {
           </text>
         );
       })}
-      <line x1={cx} y1={cy} x2={nx} y2={ny} stroke="#1E1B2E" strokeWidth={3} strokeLinecap="round" />
-      <circle cx={cx} cy={cy} r={6} fill="#1E1B2E" />
+      {needle && <line x1={cx} y1={cy} x2={needle[0]} y2={needle[1]} stroke="#1E1B2E" strokeWidth={3} strokeLinecap="round" />}
+      <circle cx={cx} cy={cy} r={6} fill={needle ? "#1E1B2E" : "#D1D5DB"} />
     </svg>
   );
 }
@@ -328,6 +332,7 @@ function HomeMomentumCard({
   max,
   series,
   momentum,
+  momentumLabel,
   hitIndexes,
   windowLabels,
   navigate,
@@ -338,6 +343,7 @@ function HomeMomentumCard({
   max: number;
   series: number[];
   momentum: MomentumResult;
+  momentumLabel: string;
   hitIndexes: { id: string; name: string; index: number }[];
   windowLabels: string[];
   navigate: (p: string) => void;
@@ -359,7 +365,7 @@ function HomeMomentumCard({
           {scenario.name}
         </span>
         <span className="ml-auto flex-shrink-0 text-xs font-semibold" style={{ color: momentum.score > 0 ? "#1E1B2E" : "#6B7280" }}>
-          {momentum.label}
+          {momentumLabel}
         </span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 block w-full">
@@ -438,12 +444,18 @@ function HomeDiverging({
   );
 }
 
-function HomeSignposts({ scenarios, data, target }: { scenarios: ScenarioLite[]; data: NonNullable<ReturnType<typeof useDecisions>["data"]>; target: string | null }) {
+// Each future's storyline progress, and where each of its tracked events stands today (one dot
+// per event: occurred, high likelihood, or not yet).
+function HomeEventProgress({ scenarios, data, target }: { scenarios: ScenarioLite[]; data: NonNullable<ReturnType<typeof useDecisions>["data"]>; target: string | null }) {
+  const MILESTONE_LABEL = { occurred: "Occurred", high: "High likelihood", not_yet: "Not yet", unconfirmed: "Not yet confirmed by evidence" } as const;
   return (
     <div className="flex flex-col gap-3">
       {scenarios.map((s) => {
         const prog = data.progressByScenario[s.id] ?? 0;
-        const sps = data.signposts.filter((p) => p.scenario_id === s.id);
+        // A starting estimate isn't evidence: unconfirmed events show as a dashed "not yet confirmed" dot.
+        const events = data.tracked
+          .filter((t) => t.supports.includes(s.id))
+          .map((t) => ({ t, state: data.eventEvidence[t.eventId]?.confirmed ? eventMilestone(t.currentLevel) : ("unconfirmed" as const) }));
         return (
           <div key={s.id} className="grid items-center gap-3" style={{ gridTemplateColumns: "132px minmax(0,1fr) auto" }}>
             <div className="flex min-w-0 items-center gap-1.5 text-[12.5px]" style={{ fontWeight: s.id === target ? 600 : 500 }} title={s.name}>
@@ -455,15 +467,15 @@ function HomeSignposts({ scenarios, data, target }: { scenarios: ScenarioLite[];
                 <span key={phase} title={phase} className="h-2 rounded-sm" style={{ background: i < prog ? s.color ?? "#9CA3AF" : "#F3F4F6" }} />
               ))}
             </div>
-            <div className="flex gap-1">
-              {sps.map((p) => (
+            <div className="flex flex-wrap justify-end gap-1">
+              {events.map(({ t, state }) => (
                 <span
-                  key={p.id}
-                  title={`${p.name} · ${p.state ?? "not_yet"}`}
+                  key={t.eventId}
+                  title={`${t.title} · ${MILESTONE_LABEL[state]}`}
                   className="h-3 w-3 rounded-full"
                   style={{
-                    border: `2px solid ${p.state === "not_yet" || !p.state ? "#E5E7EB" : s.color ?? "#9CA3AF"}`,
-                    background: p.state === "hit" ? (s.color ?? "#9CA3AF") : p.state === "approaching" ? `linear-gradient(90deg, ${s.color ?? "#9CA3AF"} 50%, #fff 50%)` : "#fff",
+                    border: state === "unconfirmed" ? "1.5px dashed #D1D5DB" : `2px solid ${state === "not_yet" ? "#E5E7EB" : s.color ?? "#9CA3AF"}`,
+                    background: state === "occurred" ? (s.color ?? "#9CA3AF") : state === "high" ? `linear-gradient(90deg, ${s.color ?? "#9CA3AF"} 50%, #fff 50%)` : "#fff",
                   }}
                 />
               ))}
@@ -473,7 +485,7 @@ function HomeSignposts({ scenarios, data, target }: { scenarios: ScenarioLite[];
       })}
       <div className="flex flex-wrap gap-3.5 border-t border-[#F3F4F6] pt-2.5 text-[11px] text-muted-foreground">
         <span>Bar: storyline phases reached</span>
-        <span>● hit · ◐ approaching · ○ not yet</span>
+        <span>Dots: one per tracked event · ● occurred · ◐ high likelihood · ○ not yet · dashed: not yet confirmed by evidence</span>
       </div>
     </div>
   );
@@ -562,16 +574,26 @@ export function PageHomeV2() {
   }
 
   const health = data.healthByScenario[target.id];
-  const toneColor = TONE_COLOR[health.tone];
-  const leading = [...scenarios].sort((a, b) => (data.momentumByScenario[b.id]?.score ?? 0) - (data.momentumByScenario[a.id]?.score ?? 0))[0] ?? target;
+  // Null when there isn't enough evidence to judge the route yet (see src/lib/evidence.ts).
+  const healthLabel = healthDisplay(health, data.evidenceByScenario[target.id]);
+  const toneColor = healthLabel ? TONE_COLOR[health.tone] : "#6B7280";
+  const targetNote = momentumDisplay(data.momentumByScenario[target.id], data.evidenceByScenario[target.id]).note;
+  // Only name a leading future when evidence actually rose for it — never the first in a list of ties at zero.
+  const leading =
+    [...scenarios]
+      .filter((s) => (data.momentumByScenario[s.id]?.score ?? 0) > 0 && data.evidenceByScenario[s.id]?.kind === "ok")
+      .sort((a, b) => (data.momentumByScenario[b.id]?.score ?? 0) - (data.momentumByScenario[a.id]?.score ?? 0))[0] ?? null;
   const pending = data.actions.filter((a) => a.status === "pending");
 
   const points = windowPoints();
   const windowLabels = points.map(formatShortDate);
   const histByEvent = new Map(data.tracked.map((t) => [t.eventId, buildHistFromHistory(t.history, points, t.currentLevel)]));
 
+  // The compass reads only events whose level is confirmed by evidence — a starting estimate
+  // (often an AI guess) must not move it.
+  const confirmedTracked = data.tracked.filter((t) => data.eventEvidence[t.eventId]?.confirmed);
   const axisSeriesFor = (signalId: string): number[] => {
-    const axisEvents = data.tracked.filter((t) => t.forceId === signalId);
+    const axisEvents = confirmedTracked.filter((t) => t.forceId === signalId);
     return points.map((_, i) =>
       compassPosition(axisEvents.map((t) => ({ impact: t.impact, level: histByEvent.get(t.eventId)![i], isPlusPole: t.side === "b" })))
     );
@@ -587,14 +609,19 @@ export function PageHomeV2() {
   // words under the chart instead of drawing it (see HomeCompass's `moved`).
   const trailMoved = trail.some((p) => Math.abs(p.x - trail[0].x) > 1e-6 || Math.abs(p.y - trail[0].y) > 1e-6);
   const compassNote = !data.tracked.length
-    ? "No tracked events yet, so every future still sits at the centre. Monitoring fills this in."
+    ? "No tracked events yet, so the compass sits at the centre. Monitoring fills this in."
+    : !confirmedTracked.length
+      ? "No event has been confirmed by evidence yet, so the compass sits at the centre and each future is shown in its own quadrant."
     : !trailMoved
       ? "Evidence hasn't moved on either axis in the last 12 weeks."
       : null;
 
   const quadrantOf = (scenarioId: string): Quadrant => {
-    if (!data.axes) return "TL";
-    const supporting = data.tracked.filter((t) => t.supports.includes(scenarioId));
+    const own = (scenarios.find((s) => s.id === scenarioId)?.quadrant ?? "TL") as Quadrant;
+    if (!data.axes) return own;
+    const supporting = confirmedTracked.filter((t) => t.supports.includes(scenarioId));
+    // No confirmed evidence on either axis: show the future where the Matrix defines it.
+    if (!supporting.some((t) => t.forceId === data.axes!.xSignalId || t.forceId === data.axes!.ySignalId)) return own;
     const xv = compassPosition(supporting.filter((t) => t.forceId === data.axes!.xSignalId).map((t) => ({ impact: t.impact, level: t.currentLevel, isPlusPole: t.side === "b" })));
     const yv = compassPosition(supporting.filter((t) => t.forceId === data.axes!.ySignalId).map((t) => ({ impact: t.impact, level: t.currentLevel, isPlusPole: t.side === "b" })));
     return ((yv >= 0 ? "T" : "B") + (xv >= 0 ? "R" : "L")) as Quadrant;
@@ -608,21 +635,12 @@ export function PageHomeV2() {
   const seriesMin = Math.min(0, ...allSeries.flat());
   const seriesMax = Math.max(0, ...allSeries.flat());
 
+  // ◆ markers: supporting events that reached Occurred inside the 12-week window.
   const hitIndexesFor = (scenarioId: string) => {
-    const sps = data.signposts.filter((p) => p.scenario_id === scenarioId && p.state === "hit" && p.hit_at);
-    return sps.map((p) => {
-      const hitTime = new Date(p.hit_at!).getTime();
-      let bestIdx = 0;
-      let bestDiff = Infinity;
-      points.forEach((pt, i) => {
-        const diff = Math.abs(pt.getTime() - hitTime);
-        if (diff < bestDiff) {
-          bestDiff = diff;
-          bestIdx = i;
-        }
-      });
-      return { id: p.id, name: p.name, index: bestIdx };
-    });
+    return data.tracked
+      .filter((t) => t.supports.includes(scenarioId))
+      .map((t) => ({ id: t.eventId, name: t.title, index: occurredIndex(histByEvent.get(t.eventId)!) }))
+      .filter((h): h is { id: string; name: string; index: number } => h.index !== null);
   };
 
   const deltaOf = (t: TrackedEventRow) => {
@@ -651,8 +669,14 @@ export function PageHomeV2() {
               {store.project.name} · {new Date().toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
             </div>
             <h1 className="m-0 max-w-[760px] text-[26px] font-semibold leading-[1.25] tracking-[-0.02em] [text-wrap:pretty]">
-              Evidence is building fastest toward {leading.name}. Your route to {target.name} is{" "}
-              <span style={{ color: toneColor }}>{health.label.toLowerCase()}</span>.
+              {leading ? `Evidence is building fastest toward ${leading.name}. ` : "There isn't enough evidence yet to say which future is building. "}
+              {healthLabel ? (
+                <>
+                  Your route to {target.name} is <span style={{ color: toneColor }}>{healthLabel.toLowerCase()}</span>.
+                </>
+              ) : (
+                <>It&apos;s too early to judge your route to {target.name}.</>
+              )}
             </h1>
             <div className="mt-1.5 text-[13px] text-muted-foreground">
               {pending.length} decision{pending.length === 1 ? "" : "s"} waiting
@@ -688,11 +712,12 @@ export function PageHomeV2() {
                   </button>
                 }
               >
-                <HomeGauge label={health.label} />
+                <HomeGauge label={healthLabel as HealthLabel | null} />
                 <div className="-mt-1.5 text-center">
                   <div className="text-lg font-semibold" style={{ color: toneColor }}>
-                    {health.label}
+                    {healthLabel ?? "Not enough information yet"}
                   </div>
+                  {!healthLabel && targetNote && <div className="mt-1 text-xs leading-[1.45] text-[#4B5563]">{targetNote}</div>}
                   {offCourse && (
                     <div className="mt-1 text-xs leading-[1.45] text-[#4B5563]">
                       Pulling off course: {titleForTrackedEvent(data.tracked, offCourse.eventId)}
@@ -733,7 +758,7 @@ export function PageHomeV2() {
         {/* Scenario momentum */}
         <HomeCard
           title="Scenario momentum"
-          sub="Change in supporting evidence over 12 weeks. ◆ marks a signpost that fired. Momentum is relative — never a probability."
+          sub="Which futures are gaining ground, based on how their events have changed over the last 12 weeks. ◆ marks an event that occurred."
           right={
             <button onClick={() => navigate("/monitoring")} className="text-[12.5px] font-medium text-muted-foreground hover:text-brand-dark">
               Monitoring
@@ -752,6 +777,7 @@ export function PageHomeV2() {
                   max={seriesMax}
                   series={momentumSeriesFor(s.id)}
                   momentum={data.momentumByScenario[s.id]}
+                  momentumLabel={momentumDisplay(data.momentumByScenario[s.id], data.evidenceByScenario[s.id]).label}
                   hitIndexes={hitIndexesFor(s.id)}
                   windowLabels={windowLabels}
                   navigate={navigate}
@@ -760,13 +786,13 @@ export function PageHomeV2() {
           </div>
         </HomeCard>
 
-        {/* What moved + Signpost progress */}
+        {/* What moved + Event progress */}
         <div className="grid gap-3.5" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,400px),1fr))" }}>
           <HomeCard title="What moved" sub={`Event likelihood changes, weighted by impact, relative to ${target.name}.`}>
             <HomeDiverging rows={divergingRows} navigate={navigate} />
           </HomeCard>
-          <HomeCard title="Signpost progress" sub="How far each storyline has advanced, and which signposts have fired.">
-            <HomeSignposts scenarios={scenariosLite} data={data} target={target.id} />
+          <HomeCard title="Event progress" sub="How far each future's storyline has advanced, and where each of its events stands.">
+            <HomeEventProgress scenarios={scenariosLite} data={data} target={target.id} />
           </HomeCard>
         </div>
 

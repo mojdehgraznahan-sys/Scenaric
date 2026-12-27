@@ -103,6 +103,13 @@ export async function rankScenariosByEventSignal(projectId: string): Promise<Ran
     const h = health(scenarioId, trackedForModel, scenarioIds);
     return { scenarioId, scenarioName: scenarioNameById.get(scenarioId) ?? scenarioId, score: m.score, eventCount: m.contrib.length, tone: h.tone };
   });
+  // Nothing has moved for any future: there is no signal to rank, so don't crown whichever
+  // future happens to sort first.
+  if (scored.every((s) => s.score === 0)) {
+    return noRanking(
+      "No tracked event's likelihood has changed yet, so there isn't enough information to say which future is emerging. Keep tracking: the news scan needs a few weeks to build a picture."
+    );
+  }
   scored.sort((a, b) => toneSeverity[b.tone] - toneSeverity[a.tone] || Math.abs(b.score) - Math.abs(a.score));
   const ranking: ScenarioSignalRank[] = scored.map((s) => ({ scenarioId: s.scenarioId, scenarioName: s.scenarioName, score: s.score, eventCount: s.eventCount }));
 

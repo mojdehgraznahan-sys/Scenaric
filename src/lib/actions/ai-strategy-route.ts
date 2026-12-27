@@ -21,7 +21,7 @@ const RouteDraftSchema = z.object({
         lane: z.enum(["noregret", "shaping", "hedge"]),
         horizon: z.enum(["now", "2027", "2028", "2029_30"]),
         title: z.string(),
-        link_kind: z.enum(["event", "signpost", "option"]),
+        link_kind: z.enum(["event", "option"]),
         link_id: z.string(),
         pushes: z.boolean(),
       })
@@ -42,7 +42,6 @@ Input: { target_scenario_name: string,
          influence_events: [{ id: string, title: string, phase: string|null }],  // events a partnership/coalition can push
          watch_events: [{ id: string, title: string, phase: string|null }],       // events you can only prepare for
          blocker_events: [{ id: string, title: string, phase: string|null }],     // events that pull toward other futures
-         signposts: [{ id: string, name: string }],
          options: [{ id: string, name: string }],              // existing strategic options
          onboarding: { decision: string|null, owner: string|null, stakes: string|null } | null
          /* the user's own onboarding answers — context only, for sequencing/urgency */ }
@@ -52,21 +51,20 @@ Each event carries its Storyline phase (precursors/catalysts/first_order/second_
 horizon by phase: precursors or catalysts -> "now", first_order -> "2027", second_order ->
 "2028", realized -> "2029_30". Use that default for any move linked to an event UNLESS the
 move's own nature clearly calls for a different horizon (e.g. a hedge you deliberately hold
-until a later signpost) — a move should not casually contradict its own linked event's already-
+until a later event occurs) — a move should not casually contradict its own linked event's already-
 known timeline.
 
 Rules:
 - Every move's link_id must be a real id from exactly one of shape_events/influence_events/
-  watch_events/blocker_events (if link_kind = "event"), signposts (if link_kind = "signpost"),
-  or options (if link_kind = "option"). Never invent an id.
+  watch_events/blocker_events (if link_kind = "event"), or options (if link_kind = "option"). Never invent an id.
 - Shaping moves should link to shape_events (you make these happen directly — prefer these when
   available) or influence_events (a partnership/coalition makes them more likely), and set
   pushes = true. No-regret moves typically link to an existing option. Hedges typically link to
-  a signpost (triggered when it fires) or a blocker_event (something to prepare against).
+  a watch_event (triggered when it occurs) or a blocker_event (something to prepare against).
 - 4-10 moves total, spread across lanes and horizons (now/2027/2028/2029_30) — don't cluster
   everything in one lane or one horizon.
 - title is a short, specific action (e.g. "Pre-qualify a Vietnam hosting partner"), not a
-  restatement of the linked event/option/signpost name.
+  restatement of the linked event/option name.
 - When onboarding is given, sequence with the stated stakes in mind — what's urgent is what the
   user said breaks if this goes wrong, not just what's structurally earliest in the chain.
 
@@ -75,7 +73,7 @@ Output schema: { moves: [{ lane, horizon, title, link_kind, link_id, pushes }] }
 export interface RouteDraftCandidate {
   id: string;
   title: string;
-  // Only meaningful for events — signposts/options have no storyline placement. See the task
+  // Only meaningful for events — options have no storyline placement. See the task
   // prompt's phase->horizon anchor: without this, the model picks a horizon with no knowledge
   // of the same event's already-known Storyline/Monitor Events timeline, and the two can
   // flatly contradict each other.
@@ -86,7 +84,7 @@ export interface RouteDraftMove {
   lane: "noregret" | "shaping" | "hedge";
   horizon: "now" | "2027" | "2028" | "2029_30";
   title: string;
-  linkKind: "event" | "signpost" | "option";
+  linkKind: "event" | "option";
   linkId: string;
   pushes: boolean;
 }
@@ -99,7 +97,6 @@ export async function draftRouteForTarget(
     influenceEvents: RouteDraftCandidate[];
     watchEvents: RouteDraftCandidate[];
     blockerEvents: RouteDraftCandidate[];
-    signposts: RouteDraftCandidate[];
     options: RouteDraftCandidate[];
   }
 ): Promise<RouteDraftMove[]> {
@@ -115,7 +112,6 @@ export async function draftRouteForTarget(
       influence_events: candidates.influenceEvents,
       watch_events: candidates.watchEvents,
       blocker_events: candidates.blockerEvents,
-      signposts: candidates.signposts,
       options: candidates.options,
       onboarding: decisionFraming(onboarding),
     },
@@ -126,7 +122,6 @@ export async function draftRouteForTarget(
 
   const validIdsByKind: Record<RouteDraftMove["linkKind"], Set<string>> = {
     event: new Set([...candidates.shapeEvents, ...candidates.influenceEvents, ...candidates.watchEvents, ...candidates.blockerEvents].map((c) => c.id)),
-    signpost: new Set(candidates.signposts.map((c) => c.id)),
     option: new Set(candidates.options.map((c) => c.id)),
   };
 

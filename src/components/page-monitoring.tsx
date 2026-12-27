@@ -14,7 +14,9 @@ import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
 import { useDecisions } from "@/lib/use-decisions";
-import { delta, windowPoints, LIKELIHOOD_LEVELS, STORYLINE_PHASES } from "@/lib/decision-model";
+import { delta, eventMilestone, windowPoints, LIKELIHOOD_LEVELS, STORYLINE_PHASES } from "@/lib/decision-model";
+import { desirabilityLabel, suggestTarget } from "@/lib/target-suggestion";
+import { healthDisplay, momentumDisplay } from "@/lib/evidence";
 import { isSeedEntry, toTrackedEvent, type StartOrigin, type TrackedEventRow } from "@/lib/decision-tracking";
 import { DcSpark, DcTrend, DcScenarioDots, DcActionCard, DcBriefing, PHASE_LABEL, type ScenarioLite } from "@/components/decision-ui";
 import { slPole } from "@/components/signals/pole";
@@ -49,7 +51,7 @@ export function PageMonitoring() {
   const eventById = React.useMemo(() => new Map(store.events.map((e) => [e.id, e])), [store.events]);
   const signalById = React.useMemo(() => new Map(store.signals.map((s) => [s.id, s])), [store.signals]);
 
-  const { data, loading, refresh, actOnCard, reviewDiscovery } = useDecisions(projectId);
+  const { data, loading, refresh, actOnCard, reviewDiscovery, setTarget } = useDecisions(projectId);
   const readOnly = store.user.orgRole === "viewer";
   const trackedIds = React.useMemo(() => new Set((data?.tracked ?? []).map((t) => t.eventId)), [data?.tracked]);
   // Two-step "Stop tracking" on a tracked row: first click asks, second click removes.
@@ -171,6 +173,15 @@ export function PageMonitoring() {
 
   const target = data.targetScenarioId ? scenarioById.get(data.targetScenarioId) ?? null : null;
   const health = data.targetScenarioId ? data.healthByScenario[data.targetScenarioId] : null;
+  // Null when there isn't enough evidence to judge the route yet (see src/lib/evidence.ts).
+  const targetHealthLabel = data.targetScenarioId ? healthDisplay(health ?? undefined, data.evidenceByScenario[data.targetScenarioId]) : null;
+  // Ratings from the Futures page only ever suggest a target; choosing one stays a click.
+  const suggestion = suggestTarget(
+    scenarios.map((s) => s.id),
+    data.desirabilityByScenario,
+    target?.id ?? null
+  );
+  const namesOf = (ids: string[]) => ids.map((id) => scenarioById.get(id)?.name).filter(Boolean).join(" and ");
   const pending = data.actions.filter((a) => a.status === "pending");
   const helps = (eventId: string) => (target ? (trackedById.get(eventId)?.supports.includes(target.id) ?? false) : false);
 
@@ -244,24 +255,65 @@ export function PageMonitoring() {
                   <span className="h-[9px] w-[9px] rounded-full" style={{ background: target.color }} />
                   <span className="text-[16px] font-semibold">{target.name}</span>
                 </div>
-                <div className="text-[13px] leading-[1.55] text-[#374151]">
-                  <b style={{ color: toneColor }}>{health.label}.</b> {health.gaining.length} supporting event{health.gaining.length === 1 ? "" : "s"} gaining,{" "}
-                  {health.weakening.length} weakening
-                  {health.weakening[0] ? ` (${trackedById.get(health.weakening[0].eventId)?.title ?? "an untitled event"})` : ""}.{" "}
-                  {health.blockersRising.length} blocker{health.blockersRising.length === 1 ? "" : "s"} rising.
-                </div>
+                {targetHealthLabel ? (
+                  <div className="text-[13px] leading-[1.55] text-[#374151]">
+                    <b style={{ color: toneColor }}>{targetHealthLabel}.</b> {health.gaining.length} supporting event{health.gaining.length === 1 ? "" : "s"} gaining,{" "}
+                    {health.weakening.length} weakening
+                    {health.weakening[0] ? ` (${trackedById.get(health.weakening[0].eventId)?.title ?? "an untitled event"})` : ""}.{" "}
+                    {health.blockersRising.length} blocker{health.blockersRising.length === 1 ? "" : "s"} rising.
+                  </div>
+                ) : (
+                  <div className="text-[13px] leading-[1.55] text-[#4B5563]">
+                    <b>Not enough information yet.</b> {momentumDisplay(data.momentumByScenario[target.id], data.evidenceByScenario[target.id]).note}
+                  </div>
+                )}
                 <Button variant="ghost" size="sm" onClick={() => navigate("/strategy?tab=plan")}>
                   View route
                 </Button>
               </div>
+              {suggestion.kind === "mismatch" && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#F3F4F6] pt-2.5 text-[12.5px] text-[#92400E]">
+                  <span>
+                    Your team rated {namesOf(suggestion.topIds)} “{desirabilityLabel(suggestion.topScore)}”, but the target is{" "}
+                    {suggestion.targetScore == null ? "not rated" : `rated “${desirabilityLabel(suggestion.targetScore)}”`}.
+                  </span>
+                  {!readOnly &&
+                    (suggestion.topIds.length === 1 ? (
+                      <button onClick={() => setTarget(suggestion.topIds[0], store.user.id || null)} className="font-semibold text-brand-orange700 hover:underline">
+                        Make {scenarioById.get(suggestion.topIds[0])?.name} the target
+                      </button>
+                    ) : (
+                      <button onClick={() => navigate("/strategy")} className="font-semibold text-brand-orange700 hover:underline">
+                        Review in Strategy
+                      </button>
+                    ))}
+                </div>
+              )}
             </div>
           ) : (
-            <div className="mt-4 rounded-[10px] border border-dashed border-border p-3.5 text-[13px] text-muted-foreground">
-              Choose a target future in{" "}
-              <button onClick={() => navigate("/strategy")} className="font-semibold text-brand-orange700 underline">
-                Strategy
-              </button>
-              .
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[10px] border border-dashed border-border p-3.5 text-[13px] text-muted-foreground">
+              {suggestion.kind === "suggest" ? (
+                <>
+                  <span>
+                    No target future chosen yet. Your team rated <b className="text-brand-dark">{scenarioById.get(suggestion.scenarioId)?.name}</b>{" "}
+                    “{desirabilityLabel(suggestion.score)}”, your highest rating.
+                  </span>
+                  {!readOnly && (
+                    <Button variant="primary" size="sm" onClick={() => setTarget(suggestion.scenarioId, store.user.id || null)}>
+                      Make it the target
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <span>
+                  {suggestion.kind === "tie" ? `No target future chosen yet. ${namesOf(suggestion.scenarioIds)} share the highest rating. ` : ""}
+                  Choose a target future in{" "}
+                  <button onClick={() => navigate("/strategy")} className="font-semibold text-brand-orange700 underline">
+                    Strategy
+                  </button>
+                  .
+                </span>
+              )}
             </div>
           )}
         </div>
@@ -276,9 +328,14 @@ export function PageMonitoring() {
             {scenarios.map((s) => {
               const m = data.momentumByScenario[s.id];
               const prog = data.progressByScenario[s.id] ?? 0;
-              const sps = data.signposts.filter((p) => p.scenario_id === s.id);
+              // Same events the Tracked events list shows for this future (wildcards excluded).
+              // Only a confirmed level counts as occurred/high — a starting estimate isn't evidence.
+              const mine = mainTracked.filter((t) => t.supports.includes(s.id));
+              const confirmed = mine.filter((t) => data.eventEvidence[t.eventId]?.confirmed);
+              const milestones = confirmed.map((t) => eventMilestone(t.currentLevel));
+              const unconfirmedCount = mine.length - confirmed.length;
               const isTarget = s.id === target?.id;
-              const arrow = m.score >= 2 ? "↑" : m.score <= -2 ? "↓" : "→";
+              const md = momentumDisplay(m, data.evidenceByScenario[s.id]);
               const focused = focusScenario?.id === s.id;
               return (
                 <div
@@ -305,9 +362,12 @@ export function PageMonitoring() {
                     <span className="text-[13.5px] font-semibold">{s.name}</span>
                     {isTarget && <span className="ml-auto font-mono text-[11px]" style={{ color: s.color }}>Target</span>}
                   </div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="font-mono text-[22px] font-semibold text-brand-dark">{arrow}</span>
-                    <span className="text-[15px] font-semibold">{m.label}</span>
+                  <div>
+                    <div className="flex items-baseline gap-1.5">
+                      <span className={cn("font-mono text-[22px] font-semibold", md.known ? "text-brand-dark" : "text-text-3")}>{md.arrow}</span>
+                      <span className={cn("font-semibold", md.known ? "text-[15px]" : "text-[14px] text-[#4B5563]")}>{md.label}</span>
+                    </div>
+                    {md.note && <div className="mt-0.5 text-[11.5px] leading-[1.4] text-muted-foreground">{md.note}</div>}
                   </div>
                   <div>
                     <div className="grid grid-cols-5 gap-[3px]">
@@ -316,12 +376,14 @@ export function PageMonitoring() {
                       ))}
                     </div>
                     <div className="mt-1 text-[11.5px] text-muted-foreground">
-                      Storyline: {prog ? `${PHASE_LABEL[STORYLINE_PHASES[prog - 1]]} reached` : "no phase complete yet"}
+                      Storyline: {prog ? `${PHASE_LABEL[STORYLINE_PHASES[prog - 1]]} reached` : md.known ? "no phase complete yet" : "not enough information yet"}
                     </div>
                   </div>
                   <div className="text-[11.5px] text-muted-foreground">
-                    Signposts: {sps.filter((p) => p.state === "hit").length} hit · {sps.filter((p) => p.state === "approaching").length} approaching ·{" "}
-                    {sps.length} total
+                    Events: {mine.length} tracked
+                    {confirmed.length > 0 &&
+                      ` · ${milestones.filter((x) => x === "occurred").length} occurred · ${milestones.filter((x) => x === "high").length} high likelihood`}
+                    {unconfirmedCount > 0 && ` · ${unconfirmedCount} not yet confirmed by evidence`}
                   </div>
                   <div className="flex flex-col gap-[5px] border-t border-[#F3F4F6] pt-2">
                     {m.contrib.slice(0, 2).map((c) => (
@@ -332,7 +394,9 @@ export function PageMonitoring() {
                         <span>{trackedById.get(c.event.eventId)?.title ?? "an untitled event"}</span>
                       </div>
                     ))}
-                    {!m.contrib.length && <div className="text-[12px] text-text-3">No supporting event moved.</div>}
+                    {!m.contrib.length && (
+                      <div className="text-[12px] text-text-3">{md.known ? "No supporting event moved." : "Nothing to report until its events have been tracked longer."}</div>
+                    )}
                   </div>
                 </div>
               );
@@ -378,7 +442,7 @@ export function PageMonitoring() {
                 const latestScanChange = [...row.history].filter((h) => h.changedBy === "scan").sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0];
                 const latestUserChange = !latestScanChange ? [...row.history].sort((a, b) => b.observedAt.localeCompare(a.observedAt))[0] : null;
                 const showStart = !latestScanChange && row.startOrigin && (!latestUserChange || isSeedEntry(latestUserChange));
-                const checkedByScan = !!(data.lastScan && row.trackedSince && data.lastScan.ran_at >= row.trackedSince);
+                const checkedByScan = !!data.eventEvidence[row.eventId]?.checked;
                 const selectedForAskAi = store.monitoringAskAiContext?.selectedEvent?.id === row.eventId;
                 return (
                   <div

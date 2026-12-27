@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildHistFromHistory, compassPosition, health, horizonForPhase, initiativeLane, levers, momentum, progress, windowPoints, type TrackedEvent } from "./decision-model";
+import { buildHistFromHistory, compassPosition, eventMilestone, occurredIndex, health, horizonForPhase, initiativeLane, levers, momentum, progress, windowPoints, type TrackedEvent } from "./decision-model";
 
 // Verbatim from design/2026-10-05/01-shared-decision-layer/decision-data.js's
 // window.FM_DECISIONS.tracked, with `phase` (smallint) translated to the phase enum
@@ -130,6 +130,18 @@ describe("windowPoints / buildHistFromHistory", () => {
     // the Sep 18 row (2) and then the Sep 25 row (1) respectively.
     expect(hist).toEqual([2, 2, 2, 2, 2, 2, 1]);
   });
+
+  it("shows a change for an event tracked less than the whole window", () => {
+    const points = windowPoints(new Date("2026-10-04T00:00:00Z"));
+    // Tracking began Sep 1 at Medium (2); the scan raised it to Occurred (4) on Oct 1.
+    const history = [
+      { level: 2, observedAt: "2026-09-01T00:00:00Z" },
+      { level: 4, observedAt: "2026-10-01T00:00:00Z" },
+    ];
+    const hist = buildHistFromHistory(history, points, 4);
+    expect(hist[0]).toBe(2);
+    expect(hist[hist.length - 1]).toBe(4);
+  });
 });
 
 describe("horizonForPhase", () => {
@@ -173,5 +185,18 @@ describe("compassPosition", () => {
   it("clamps the minus side symmetrically", () => {
     const pos = compassPosition([{ impact: 5, level: 4, isPlusPole: false }]);
     expect(pos).toBe(-0.9);
+  });
+});
+
+describe("eventMilestone / occurredIndex", () => {
+  it("maps levels to milestones", () => {
+    expect(eventMilestone(4)).toBe("occurred");
+    expect(eventMilestone(3)).toBe("high");
+    expect(eventMilestone(2)).toBe("not_yet");
+  });
+  it("finds the first point an event occurred inside the window", () => {
+    expect(occurredIndex([2, 2, 3, 4, 4])).toBe(3);
+    expect(occurredIndex([4, 4])).toBeNull();
+    expect(occurredIndex([1, 2, 3])).toBeNull();
   });
 });

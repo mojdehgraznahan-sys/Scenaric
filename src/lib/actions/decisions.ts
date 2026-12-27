@@ -15,6 +15,7 @@ import {
   type MomentumResult,
 } from "@/lib/decision-model";
 import { fetchTrackedEvents, toTrackedEvent, type TrackedEventRow } from "@/lib/decision-tracking";
+import { eventEvidence, scenarioEvidence, type EventEvidence, type ScenarioEvidence } from "@/lib/evidence";
 import { listInitiativesWithTargets, type InitiativeWithTargets } from "./initiatives";
 import type { Database } from "@/lib/supabase/types";
 
@@ -38,6 +39,9 @@ export interface DecisionAxes {
 
 export interface DecisionsData {
   targetScenarioId: string | null;
+  // The team's desirability rating per live future (Futures page, 1-5; null = not rated).
+  // Never sets the target by itself — Strategy/Monitoring use it to suggest one.
+  desirabilityByScenario: Record<string, number | null>;
   tracked: TrackedEventRow[];
   signposts: SignpostRow[];
   inbox: DiscoveredEventRow[];
@@ -49,13 +53,18 @@ export interface DecisionsData {
   axes: DecisionAxes | null;
   momentumByScenario: Record<string, MomentumResult>;
   healthByScenario: Record<string, HealthResult>;
+  // Storyline phases reached, counting only events whose level is confirmed by evidence (see
+  // src/lib/evidence.ts) — a starting estimate never advances a storyline.
   progressByScenario: Record<string, number>;
+  // What can honestly be said per event and per future — see src/lib/evidence.ts.
+  eventEvidence: Record<string, EventEvidence>;
+  evidenceByScenario: Record<string, ScenarioEvidence>;
 }
 
 export async function getDecisionsData(projectId: string): Promise<DecisionsData> {
   const supabase = createClient();
 
-  const [targetResult, scenarioRows, tracked, signpostsResult, inboxResult, actionsResult, revisionResult, lastScanResult, axesResult, initiatives] = await Promise.all([
+  const [targetResult, scenarioRows, tracked, signpostsResult, inboxResult, actionsResult, revisionResult, lastScanResult, axesResult, initiatives, ratingsResult] = await Promise.all([
     supabase.from("strategy_targets").select("scenario_id").eq("project_id", projectId).maybeSingle(),
     supabase.from("scenarios").select("id").eq("project_id", projectId).eq("is_archived", false),
     fetchTrackedEvents(supabase, projectId),
@@ -66,8 +75,10 @@ export async function getDecisionsData(projectId: string): Promise<DecisionsData
     supabase.from("scan_runs").select("*").eq("project_id", projectId).order("ran_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("axes").select("x_signal_id, y_signal_id").eq("project_id", projectId).eq("is_active", true).maybeSingle(),
     listInitiativesWithTargets(projectId),
+    supabase.from("scenario_ratings").select("scenario_id, desirability").eq("project_id", projectId),
   ]);
   if (targetResult.error) throw targetResult.error;
+  if (ratingsResult.error) throw ratingsResult.error;
   if (scenarioRows.error) throw scenarioRows.error;
   if (signpostsResult.error) throw signpostsResult.error;
   if (inboxResult.error) throw inboxResult.error;
@@ -99,16 +110,29 @@ export async function getDecisionsData(projectId: string): Promise<DecisionsData
 
   const targetScenarioId = targetResult.data?.scenario_id ?? null;
   const allScenarioIds = scenarioRows.data.map((s) => s.id);
+  const ratingByScenario = new Map(ratingsResult.data.map((r) => [r.scenario_id, r.desirability]));
+  const desirabilityByScenario: Record<string, number | null> = {};
+  for (const id of allScenarioIds) desirabilityByScenario[id] = ratingByScenario.get(id) ?? null;
   const points = windowPoints();
   const trackedForModel = tracked.map((t) => toTrackedEvent(t, points));
+
+  const lastScanAt = lastScanResult.data?.ran_at ?? null;
+  const eventEvidenceMap: Record<string, EventEvidence> = {};
+  for (const t of tracked) eventEvidenceMap[t.eventId] = eventEvidence(t, lastScanAt);
+  // For storyline progress only: an unconfirmed event can't count as having reached High, so
+  // treat its level as 0 there. Momentum/health need no such filter — they only read changes,
+  // and every change is a cited scan result or a named team edit.
+  const confirmedForProgress = trackedForModel.map((t) => (eventEvidenceMap[t.eventId]?.confirmed ? t : { ...t, hist: t.hist.map(() => 0 as const) }));
 
   const momentumByScenario: Record<string, MomentumResult> = {};
   const healthByScenario: Record<string, HealthResult> = {};
   const progressByScenario: Record<string, number> = {};
+  const evidenceByScenario: Record<string, ScenarioEvidence> = {};
   for (const scenarioId of allScenarioIds) {
     momentumByScenario[scenarioId] = momentum(scenarioId, trackedForModel);
     healthByScenario[scenarioId] = health(scenarioId, trackedForModel, allScenarioIds);
-    progressByScenario[scenarioId] = progress(scenarioId, trackedForModel);
+    progressByScenario[scenarioId] = progress(scenarioId, confirmedForProgress);
+    evidenceByScenario[scenarioId] = scenarioEvidence(scenarioId, tracked, eventEvidenceMap, momentumByScenario[scenarioId].score);
   }
 
   let route: RouteMoveRow[] = [];
@@ -120,6 +144,7 @@ export async function getDecisionsData(projectId: string): Promise<DecisionsData
 
   return {
     targetScenarioId,
+    desirabilityByScenario,
     tracked,
     signposts: signpostsResult.data,
     inbox: inboxResult.data,
@@ -132,6 +157,8 @@ export async function getDecisionsData(projectId: string): Promise<DecisionsData
     momentumByScenario,
     healthByScenario,
     progressByScenario,
+    eventEvidence: eventEvidenceMap,
+    evidenceByScenario,
   };
 }
 

@@ -20,6 +20,8 @@ import { CATEGORY_COLOR } from "@/lib/matrix-mapping";
 import { listStrategicOptions, type StrategicOptionWithScores } from "@/lib/actions/strategy";
 import { delta, levers, windowPoints, LIKELIHOOD_LEVELS, type LeversResult, type TrackedEvent, type InitiativeKind, type InitiativeWind } from "@/lib/decision-model";
 import { toTrackedEvent } from "@/lib/decision-tracking";
+import { desirabilityLabel, suggestTarget } from "@/lib/target-suggestion";
+import { healthDisplay, momentumDisplay } from "@/lib/evidence";
 import { draftRouteForTarget, type RouteDraftMove } from "@/lib/actions/ai-strategy-route";
 import type { InitiativeWithTargets } from "@/lib/actions/initiatives";
 import {
@@ -252,11 +254,20 @@ export function PageStrategy() {
 
   const target = data.targetScenarioId ? scenarioById.get(data.targetScenarioId) ?? null : null;
   const health = data.targetScenarioId ? data.healthByScenario[data.targetScenarioId] : null;
+  // Ratings from the Futures page suggest a target; the target itself is still this page's click.
+  const suggestion = suggestTarget(
+    scenarios.map((s) => s.id),
+    data.desirabilityByScenario,
+    target?.id ?? null
+  );
+  const suggestedId = suggestion.kind === "suggest" ? suggestion.scenarioId : null;
   const lev: LeversResult = target ? levers(target.id, modeled) : { shape: [], influence: [], watch: [], block: [], unclassified: [] };
   const route = data.route;
   const pending = data.actions.filter((a) => a.status === "pending");
   const handled = data.actions.filter((a) => a.status !== "pending");
-  const toneColor = health ? ({ low: "#10B981", mid: "#F59E0B", high: "#EF4444" }[health.tone]) : "#9CA3AF";
+  // Null when there isn't enough evidence to judge the route yet (see src/lib/evidence.ts).
+  const healthLabel = data.targetScenarioId ? healthDisplay(health ?? undefined, data.evidenceByScenario[data.targetScenarioId]) : null;
+  const toneColor = health && healthLabel ? ({ low: "#10B981", mid: "#F59E0B", high: "#EF4444" }[health.tone]) : "#9CA3AF";
 
   const evidenceTitleFor = (card: ActionCardRow): string | null => {
     if (card.evidence_event_id) return trackedTitleById.get(card.evidence_event_id) ?? null;
@@ -266,7 +277,12 @@ export function PageStrategy() {
 
   const linkLabel = (m: RouteMoveRow): { kind: string; value: string } => {
     if (m.link_kind === "event") return { kind: "Event", value: trackedTitleById.get(m.link_id) ?? data.inbox.find((d) => d.id === m.link_id)?.title ?? "an event" };
-    if (m.link_kind === "signpost") return { kind: "Trigger", value: data.signposts.find((sp) => sp.id === m.link_id)?.name ?? "a signpost" };
+    // Older moves could link to a signpost, which only ever stood for one event — show that event.
+    if (m.link_kind === "signpost") {
+      const sp = data.signposts.find((p) => p.id === m.link_id);
+      const eventTitle = sp?.source_event_id ? trackedTitleById.get(sp.source_event_id) : undefined;
+      return { kind: "Event", value: eventTitle ?? sp?.name ?? "an event" };
+    }
     if (m.link_kind === "initiative") {
       const initiative = data.initiatives.find((i) => i.id === m.link_id);
       const primaryTarget = initiative?.targets[0];
@@ -287,7 +303,6 @@ export function PageStrategy() {
         influenceEvents: lev.influence.map((t) => ({ id: t.eventId, title: trackedTitleById.get(t.eventId) ?? "", phase: t.phase })),
         watchEvents: lev.watch.map((t) => ({ id: t.eventId, title: trackedTitleById.get(t.eventId) ?? "", phase: t.phase })),
         blockerEvents: lev.block.map((t) => ({ id: t.eventId, title: trackedTitleById.get(t.eventId) ?? "", phase: t.phase })),
-        signposts: data.signposts.filter((sp) => sp.scenario_id === target.id).map((sp) => ({ id: sp.id, title: sp.name })),
         options: options.map((o) => ({ id: o.id, title: o.name })),
       });
       setDraftMoves(moves);
@@ -372,25 +387,51 @@ export function PageStrategy() {
           <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))" }}>
             {scenarios.map((s) => {
               const on = s.id === target?.id;
+              const suggested = s.id === suggestedId;
               const m = data.momentumByScenario[s.id];
+              const rating = data.desirabilityByScenario[s.id];
               return (
                 <button
                   key={s.id}
                   onClick={() => setTarget(s.id, store.user.id || null)}
                   className="cursor-pointer rounded-[10px] px-3 py-2.5 text-left"
-                  style={{ background: on ? "#fff" : "#FAFAFA", border: on ? `1.5px solid ${s.color}` : "1px solid #E5E7EB" }}
+                  style={{
+                    background: on || suggested ? "#fff" : "#FAFAFA",
+                    border: on ? `1.5px solid ${s.color}` : suggested ? `1.5px dashed ${s.color}` : "1px solid #E5E7EB",
+                  }}
                 >
                   <div className="flex items-center gap-1.5 text-[13.5px] font-semibold text-brand-dark">
                     <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />
                     {s.name}
                   </div>
                   <div className="mt-[3px] text-[11.5px] text-muted-foreground">
-                    {s.tagline} · {m?.label ?? "Steady"}
+                    {s.tagline} · {momentumDisplay(m, data.evidenceByScenario[s.id]).label}
+                  </div>
+                  <div className="mt-1 text-[11.5px] font-medium" style={{ color: rating == null ? "#9CA3AF" : "#374151" }}>
+                    {rating == null ? "Not rated" : `Rated “${desirabilityLabel(rating)}”`}
+                    {suggested && <span style={{ color: s.color }}> · Suggested by your ratings</span>}
                   </div>
                 </button>
               );
             })}
           </div>
+          {suggestion.kind === "suggest" && (
+            <div className="mt-2 text-[12.5px] text-[#374151]">
+              No target chosen yet. {scenarioById.get(suggestion.scenarioId)?.name} has your team&apos;s highest rating. Click it to make it the target.
+            </div>
+          )}
+          {suggestion.kind === "tie" && (
+            <div className="mt-2 text-[12.5px] text-[#374151]">
+              No target chosen yet. {suggestion.scenarioIds.map((id) => scenarioById.get(id)?.name).filter(Boolean).join(" and ")} share your team&apos;s
+              highest rating. Click one to make it the target.
+            </div>
+          )}
+          {suggestion.kind === "mismatch" && (
+            <div className="mt-2 text-[12.5px] text-[#92400E]">
+              Your team rated {suggestion.topIds.map((id) => scenarioById.get(id)?.name).filter(Boolean).join(" and ")} “{desirabilityLabel(suggestion.topScore)}”, but the
+              target is {suggestion.targetScore == null ? "not rated" : `rated “${desirabilityLabel(suggestion.targetScore)}”`}. Click a future to change the target.
+            </div>
+          )}
           <div className="mt-2 text-[12px] text-text-3">
             The target is your strategic choice, not a score on the scenario. All four futures stay on the board, and every move below is still tested against each one.
           </div>
@@ -399,7 +440,16 @@ export function PageStrategy() {
             <div className="mt-4 grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))" }}>
               <div className="pl-3" style={{ borderLeft: `3px solid ${toneColor}` }}>
                 <div className="font-mono text-[11px] text-text-3">Route health</div>
-                <div className="mt-0.5 text-[20px] font-semibold">{health.label}</div>
+                {healthLabel ? (
+                  <div className="mt-0.5 text-[20px] font-semibold">{healthLabel}</div>
+                ) : (
+                  <>
+                    <div className="mt-0.5 text-[15px] font-semibold text-[#4B5563]">Not enough information yet</div>
+                    <div className="mt-0.5 text-[11.5px] leading-[1.4] text-muted-foreground">
+                      {momentumDisplay(data.momentumByScenario[target.id], data.evidenceByScenario[target.id]).note}
+                    </div>
+                  </>
+                )}
               </div>
               <div>
                 <div className="font-mono text-[11px] text-text-3">Gaining</div>
@@ -608,7 +658,7 @@ export function PageStrategy() {
         {/* Route */}
         {target && (
           <div className="rounded-xl border border-border bg-card p-5 shadow-card">
-            {sectionHeader(`Route to ${target.name}`, "Every move is tied to the event it pushes or the signpost that triggers it. Accepted actions update this map.")}
+            {sectionHeader(`Route to ${target.name}`, "Every move is tied to the event it pushes or the event that triggers it. Accepted actions update this map.")}
             {route.length ? (
               <div className="overflow-x-auto">
                 <div className="grid overflow-hidden rounded-xl border border-border" style={{ gridTemplateColumns: "170px repeat(4,minmax(170px,1fr))", minWidth: 860 }}>
@@ -670,7 +720,7 @@ export function PageStrategy() {
               <div className="rounded-xl border border-dashed border-border p-6 text-center">
                 <div className="text-[14px] font-semibold">No route to {target.name} yet</div>
                 <div className="mx-auto mt-1 mb-3 max-w-[420px] text-[12.5px] text-muted-foreground">
-                  AI drafts no-regret, shaping and hedge moves from this future&apos;s levers and signposts. You review the draft before anything is added.
+                  AI drafts no-regret, shaping and hedge moves from this future&apos;s levers and events. You review the draft before anything is added.
                 </div>
                 <Button variant="primary" size="sm" onClick={onOpenDraft}>
                   <Icons.Sparkle size={12} /> Draft route

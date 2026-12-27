@@ -37,7 +37,7 @@ export async function getProjectIntegrations(projectId: string): Promise<Integra
   return [
     {
       name: "Slack",
-      desc: "Push signposts and alerts to channels",
+      desc: "Push event updates and alerts to channels",
       connected: !!data?.slack_webhook_url,
       manageable: true,
       detail: data?.slack_webhook_url ? truncateUrl(data.slack_webhook_url) : null,

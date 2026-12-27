@@ -19,6 +19,7 @@ import type { Database } from "@/lib/supabase/types";
 import { LIKELIHOOD_LEVELS, type HealthResult, type LikelihoodLevel, type MomentumResult, type StorylinePhase } from "@/lib/decision-model";
 import type { HistoryEntry } from "@/lib/decision-tracking";
 import type { DecisionsData } from "@/lib/actions/decisions";
+import { healthDisplay, momentumDisplay } from "@/lib/evidence";
 
 // Shared by Monitoring (tracked events, storyline progress bar) and Strategy (route moves,
 // Phase B.1's "show the linked event's storyline phase inline" fix) — one label set, not two.
@@ -262,7 +263,13 @@ export function DcBriefing({ onClose, projectName, data, scenarios }: DcBriefing
   const target = data.targetScenarioId ? (scenarioById.get(data.targetScenarioId) ?? null) : null;
   const health: HealthResult | null = data.targetScenarioId ? data.healthByScenario[data.targetScenarioId] : null;
 
-  const leading = [...scenarios].sort((a, b) => (data.momentumByScenario[b.id]?.score ?? 0) - (data.momentumByScenario[a.id]?.score ?? 0))[0] ?? null;
+  // Null when there isn't enough evidence to judge the route (see src/lib/evidence.ts).
+  const healthLabel = data.targetScenarioId ? healthDisplay(health ?? undefined, data.evidenceByScenario[data.targetScenarioId]) : null;
+  // Only name a leading future when evidence actually rose for it.
+  const leading =
+    [...scenarios]
+      .filter((s) => (data.momentumByScenario[s.id]?.score ?? 0) > 0 && data.evidenceByScenario[s.id]?.kind === "ok")
+      .sort((a, b) => (data.momentumByScenario[b.id]?.score ?? 0) - (data.momentumByScenario[a.id]?.score ?? 0))[0] ?? null;
 
   const decisions = data.actions.filter((a) => a.status === "pending" && (audience === "CSO" || a.audience === "ceo"));
 
@@ -319,7 +326,11 @@ export function DcBriefing({ onClose, projectName, data, scenarios }: DcBriefing
         <div style={{ padding: "24px 28px 28px" }}>
           <div style={dcMono}>{projectName}</div>
           <h2 style={{ margin: "6px 0 8px", fontSize: 22, fontWeight: 600, letterSpacing: "-0.015em", lineHeight: 1.25 }}>
-            {target && health ? `Route to ${target.name} is ${health.label.toLowerCase()}.` : "No target future chosen yet."}
+            {!target
+              ? "No target future chosen yet."
+              : healthLabel
+                ? `Route to ${target.name} is ${healthLabel.toLowerCase()}.`
+                : `Not enough information yet to judge the route to ${target.name}.`}
           </h2>
           {health && (health.weakening[0] || health.blockersRising[0]) && (
             <div style={{ fontSize: 13.5, color: "#374151", lineHeight: 1.6, marginBottom: 4 }}>
@@ -336,7 +347,7 @@ export function DcBriefing({ onClose, projectName, data, scenarios }: DcBriefing
             </div>
           )}
           <div style={{ fontSize: 13.5, color: "#4B5563", lineHeight: 1.6 }}>
-            {leading && `Evidence is building fastest toward ${leading.name}. `}
+            {leading ? `Evidence is building fastest toward ${leading.name}. ` : "There isn't enough evidence yet to say which future is building. "}
             {decisions.length} decision{decisions.length === 1 ? "" : "s"} below.
           </div>
           <H>Decisions needed</H>
@@ -383,7 +394,7 @@ export function DcBriefing({ onClose, projectName, data, scenarios }: DcBriefing
                     {s.name}
                   </div>
                   <div style={{ fontSize: 12, color: "#6B7280", marginTop: 3 }}>
-                    {m?.label ?? "Steady"}
+                    {momentumDisplay(m, data.evidenceByScenario[s.id]).label}
                     {s.id === data.targetScenarioId ? " · target" : ""}
                   </div>
                 </div>

@@ -144,6 +144,22 @@ export function progress(scenarioId: string, tracked: TrackedEvent[]): number {
   return reached;
 }
 
+// Where each event supporting a future stands today: "occurred" (Occurred, 4), "high" (High, 3)
+// or "not_yet". Replaces the old signposts on Monitoring and Home — a signpost only ever
+// mirrored one event's level this same way, and nothing creates signposts any more.
+export type EventMilestone = "occurred" | "high" | "not_yet";
+export function eventMilestone(level: number): EventMilestone {
+  return level >= 4 ? "occurred" : level === 3 ? "high" : "not_yet";
+}
+
+// Index of the window point where this event first reached Occurred, if that happened inside
+// the window (it wasn't already Occurred at the start). Feeds Home's ◆ markers.
+export function occurredIndex(hist: LikelihoodLevel[]): number | null {
+  if (hist.length === 0 || hist[0] >= 4) return null;
+  const i = hist.findIndex((l) => l >= 4);
+  return i === -1 ? null : i;
+}
+
 // shape/influence/watch = events supporting the scenario, split by the project's own lever
 // classification (event_levers; null/unclassified events appear in `unclassified`, not block).
 // block = tracked events that do NOT support this scenario — candidates to reduce
@@ -214,17 +230,19 @@ export function windowPoints(asOf: Date = new Date()): Date[] {
 // Resamples an event's (irregular, change-only) likelihood history onto the fixed window
 // points above, carrying the latest known level forward through each point — history is only
 // ever written when the level actually changes, so most points fall between writes.
-// `seedLevel` covers every point before the first real history row (there is always at least
-// one row in practice, the scan seeds one on first tracking — see decision-scan.ts — but this
-// stays safe against an empty array too).
+// Points before the first history row take that first row's level — the event's level when
+// tracking began. (Using the current level there made any change inside the window cancel
+// out: first point = current level = last point, so delta was 0 until the event had been
+// tracked a full 12 weeks.) `seedLevel` is only used when there is no history at all.
 export function buildHistFromHistory(
   history: { level: number; observedAt: string }[],
   points: Date[],
   seedLevel: LikelihoodLevel
 ): LikelihoodLevel[] {
   const sorted = [...history].sort((a, b) => new Date(a.observedAt).getTime() - new Date(b.observedAt).getTime());
+  const startLevel: number = sorted.length ? sorted[0].level : seedLevel;
   return points.map((point) => {
-    let level: number = seedLevel;
+    let level: number = startLevel;
     for (const row of sorted) {
       if (new Date(row.observedAt).getTime() <= point.getTime()) level = row.level;
       else break;
