@@ -10,8 +10,7 @@
 // lockAxes/onReaxis/onBuildScenarios route to the EXISTING ReAxisModal/BuildScenariosModal
 // unchanged (neither modal's own code changes here) — both read store.criticalUncertainties
 // directly, so this host keeps that field synced to the live `scenarioAxisIds` pick exactly as
-// the old page-matrix.tsx did, and keeps running the same real checkAxisIndependence AI check
-// (feeding BuildScenariosModal's `independence` prop) rather than inventing a new gate.
+// the old page-matrix.tsx did. (The independence check moved into the modals, 2026-12-26.)
 //
 // MatrixV2 got one small addition on top of the verbatim port: an `initialSelected` prop, so
 // the `/matrix?focus=<id>` deep link (Signals page's "+ Add to Matrix") still pre-selects that
@@ -33,7 +32,6 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { useStore } from "@/lib/store";
 import type { Navigate } from "@/lib/use-navigate";
-import { checkAxisIndependence, type IndependenceResult } from "@/lib/actions/ai-matrix";
 import { AXES_LOCKED } from "@/lib/matrix-mapping";
 import { eventCategory } from "@/components/signals/pole";
 import { mxQuadrantOf } from "@/lib/matrix-v3-mapping";
@@ -119,34 +117,8 @@ export function PageMatrix({ navigate }: { navigate: Navigate }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store.scenarioAxisIds.join()]);
 
-  // Same real AI content-correlation check as before (ai-matrix.ts), just keyed on
-  // scenarioAxisIds instead of the old `critical` state — feeds BuildScenariosModal unchanged.
-  const [independence, setIndependence] = React.useState<IndependenceResult | null>(null);
-  React.useEffect(() => {
-    const [a, b] = store.scenarioAxisIds;
-    if (!a || !b || !store.activeProjectId) {
-      setIndependence(null);
-      return;
-    }
-    let cancelled = false;
-    checkAxisIndependence({ projectId: store.activeProjectId, axisASignalId: a, axisBSignalId: b })
-      .then((result) => {
-        if (!cancelled) setIndependence(result);
-      })
-      .catch((err) => {
-        console.error("[matrix] independence check failed", err);
-        if (!cancelled) setIndependence(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-    // store.scenarioAxisIds is a fresh array reference on every matrix-v2 realtime tick
-    // (matrix_placements/axes/axis_headlines changes) even when the actual pair of ids hasn't
-    // changed — depending on the array itself re-fired this on every placement a user made
-    // while the Matrix page was open, not just on an actual axis-pair change. .join() depends
-    // on the ids' VALUES instead, matching the sibling effect right above this one.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store.scenarioAxisIds.join(), store.activeProjectId]);
+  // The independence check now runs inside BuildScenariosModal for the pair it's about to build
+  // (and in ReAxisModal for its pair), not here for whatever axes happen to be saved (2026-12-26).
 
   const hasScenarios = (store.scenarios || []).some((s) => !s.archived);
   // Ground truth for "what the live scenarios were actually built from" — same derivation as
@@ -209,7 +181,7 @@ export function PageMatrix({ navigate }: { navigate: Navigate }) {
       </div>
 
       <ReAxisModal open={reaxisOpen} onClose={() => setReaxisOpen(false)} navigate={navigate} builtAxes={builtAxisIds} replaceId={reaxisReplace} />
-      <BuildScenariosModal open={buildOpen} onClose={() => setBuildOpen(false)} navigate={navigate} independence={independence} />
+      <BuildScenariosModal open={buildOpen} onClose={() => setBuildOpen(false)} navigate={navigate} />
     </div>
   );
 }

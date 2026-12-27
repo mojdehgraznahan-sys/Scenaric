@@ -345,12 +345,11 @@ export function ReAxisModal({
                   <div className="text-[12.5px] leading-[1.5] text-[#92400E]">
                     {independence.state === "correlated" ? (
                       <>
-                        These two look <b>linked</b>: if they move together, your four futures collapse into two. Pick a different pair.
+                        These two look <b>linked</b>: one of the four combinations of their ends can&apos;t really happen, so you&apos;d get fewer than four futures. Pick a different pair.
                       </>
                     ) : (
                       <>
-                        There isn&apos;t enough in your Signals yet to tell whether these two move independently. Add more forces in their areas on Signals, or pick a
-                        different pair.
+                        The AI couldn&apos;t judge these two: at least one needs clearer ends. Name both ends on Signals, or pick a different pair.
                       </>
                     )}
                     {independence.rationale.length > 0 && (

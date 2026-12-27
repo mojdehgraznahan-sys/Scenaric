@@ -21,29 +21,32 @@ const IndependenceSchema = z.object({
 
 const INDEPENDENCE_TASK_PROMPT = `${PERSONA_UNCERTAINTY_CARTOGRAPHER}
 
-Task: Assess whether two candidate scenario axes resolve independently
-of one another. Schwartz's method requires the two axes to be able to
-combine into all 4 plausible quadrants — correlated axes collapse the
-matrix to effectively 2 scenarios, which is a methodology violation.
+Task: Decide whether two forces can serve together as the two axes of a 2x2 of futures. They
+can if all FOUR combinations of their ends could plausibly happen by the horizon; then the 2x2
+gives four genuinely different futures. They can't if the two are linked so tightly that one
+combination is effectively impossible, because the 2x2 would collapse into fewer futures.
 
-Input: { axis_a: {title, body, category}, axis_b: {title, body, category},
-         library_signals: [{title, category}] /* full signal library for context */ }
+Input: { focal_question, horizon,
+         axis_a: { title, body, pole_a, pole_b },
+         axis_b: { title, body, pole_a, pole_b },
+         other_forces: string[] /* the project's other forces, context only */ }
 
-Decision procedure (must follow, do not skip steps):
-1. If axis_a and axis_b share a common underlying causal driver (one's
-   outcome mechanically constrains the other's), return "correlated"
-   and name the shared driver in rationale.
-2. Else if the library contains fewer than 2 supporting signals for
-   either axis's category, return "uncertain" — there isn't enough
-   evidence in this project to judge independence either way. Do not
-   guess in this case.
-3. Else return "independent".
+Decision procedure (follow it; do not skip steps):
+1. Write out the four combinations: (axis_a pole_a + axis_b pole_a), (axis_a pole_a + axis_b
+   pole_b), (axis_a pole_b + axis_b pole_a), (axis_a pole_b + axis_b pole_b).
+2. For each, ask: could a reasonable person describe a world, by the horizon, where both ends
+   hold at once? An unlikely or uncomfortable combination still counts as plausible. Only call
+   one implausible when one end essentially forces the other force's end (a direct causal or
+   definitional link), not merely because both relate to the same industry, economy or company.
+3. If all four are plausible → "independent".
+   If at least one is implausible → "correlated"; name that combination and the link in
+   rationale.
+   Only if a force's ends are missing, identical, or too vague to picture → "uncertain", and say
+   which force needs clearer ends.
 
-Every rationale bullet must reference axis_a/axis_b's actual content or
-a named library signal — never a generic statement like "these seem
-different." Refer to axes/signals by their title only — never by an id,
-real or invented; no id is given to you in this task's input, and none
-belongs in your output either.
+Every rationale bullet must refer to the two forces' actual content (by title, never an id).
+Sharing a broad theme is never by itself a reason for "correlated". The number of other forces
+is never a reason for "uncertain".
 
 Output schema:
 { state: "independent"|"correlated"|"uncertain",
@@ -63,7 +66,7 @@ export async function checkAxisIndependence(input: {
 
   const { data: signals, error } = await supabase
     .from("signals")
-    .select("id, title, body, category")
+    .select("id, title, body, category, pole_a, pole_b")
     .eq("project_id", input.projectId);
   if (error) throw error;
 
@@ -73,18 +76,25 @@ export async function checkAxisIndependence(input: {
 
   // Reject before spending a model call on an already-invalid request.
   await assertAxisCandidates(input.projectId, [input.axisASignalId, input.axisBSignalId]);
+  const { data: project } = await supabase.from("projects").select("focal_question, refined_focal_question, horizon").eq("id", input.projectId).maybeSingle();
 
   const output = await runStructured({
     step: "matrix.independence_check",
     projectId: input.projectId,
     taskPrompt: INDEPENDENCE_TASK_PROMPT,
     input: {
-      axis_a: { title: axisA.title, body: axisA.body, category: axisA.category },
-      axis_b: { title: axisB.title, body: axisB.body, category: axisB.category },
-      library_signals: signals.map((s) => ({ title: s.title, category: s.category })),
+      focal_question: project?.refined_focal_question ?? project?.focal_question ?? null,
+      horizon: project?.horizon ?? null,
+      axis_a: { title: axisA.title, body: axisA.body, pole_a: axisA.pole_a, pole_b: axisA.pole_b },
+      axis_b: { title: axisB.title, body: axisB.body, pole_a: axisB.pole_a, pole_b: axisB.pole_b },
+      other_forces: signals.filter((s) => s.id !== axisA.id && s.id !== axisB.id).map((s) => s.title),
     },
     schema: IndependenceSchema,
     effort: "medium",
+    // v2 (2026-12-26): the four-combinations test. The cache is keyed on the input, not the prompt
+    // text, so without a new version every pair would keep its old v1 verdict, which called
+    // forces "correlated" for sharing an industry and "uncertain" for having few siblings.
+    promptVersion: "v2",
     // A judgment call, not a generative one — "are these two axes independent" shouldn't
     // flip-flop between identical calls, and there's no "regenerate" button for it (the
     // Matrix Ask AI "check_independence" task asks the same real question the automatic

@@ -10,7 +10,7 @@ import { Icons } from "@/lib/icons";
 import { useStore } from "@/lib/store";
 import type { Navigate } from "@/lib/use-navigate";
 import type { Quadrant, SteepCategory } from "@/lib/types";
-import type { IndependenceResult } from "@/lib/actions/ai-matrix";
+import { checkAxisIndependence, type IndependenceResult } from "@/lib/actions/ai-matrix";
 import { axisMeta } from "./axis-data";
 import { mxQuadrantOf } from "@/lib/matrix-v3-mapping";
 
@@ -34,12 +34,10 @@ export function BuildScenariosModal({
   open,
   onClose,
   navigate,
-  independence,
 }: {
   open: boolean;
   onClose: () => void;
   navigate: Navigate;
-  independence: IndependenceResult | null;
 }) {
   const store = useStore();
   const signals = store.signals || store.seed.signals;
@@ -87,6 +85,36 @@ export function BuildScenariosModal({
   // Independence must have already passed (real AI check, run on the Matrix page as soon as
   // 2 candidates are selected) — mirrors the server-side rejection in buildScenarios itself,
   // so the button reflects the block instead of only surfacing it after a failed call.
+  // The independence check for THIS dialog's pair (2026-12-26). It used to come from the Matrix
+  // page, which checked the axes saved there, so swapping a force inside this dialog was judged
+  // by the old pair's result, and a check still running or failed read as "not independent".
+  const [independence, setIndependence] = React.useState<IndependenceResult | null>(null);
+  const [checkState, setCheckState] = React.useState<"idle" | "checking" | "failed">("idle");
+  const [checkRun, setCheckRun] = React.useState(0);
+  const pairKey = axesValid ? `${axes[0]}|${axes[1]}` : "";
+  React.useEffect(() => {
+    setIndependence(null);
+    if (!open || !pairKey || !store.activeProjectId) {
+      setCheckState("idle");
+      return;
+    }
+    let cancelled = false;
+    setCheckState("checking");
+    checkAxisIndependence({ projectId: store.activeProjectId, axisASignalId: axes[0], axisBSignalId: axes[1] })
+      .then((r) => {
+        if (cancelled) return;
+        setIndependence(r);
+        setCheckState("idle");
+      })
+      .catch((err) => {
+        console.error("[matrix] independence check failed", err);
+        if (!cancelled) setCheckState("failed");
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, pairKey, store.activeProjectId, checkRun]);
   const canBuild = axesValid && independence?.state === "independent";
 
   const build = async () => {
@@ -94,7 +122,11 @@ export function BuildScenariosModal({
       setError(
         !axesValid
           ? "Pick two different forces first."
-          : "These two don't move independently, so they can't make four different futures. Pick a different pair."
+          : checkState === "checking"
+            ? "Still checking these two. One moment."
+            : checkState === "failed"
+              ? "The check on these two didn't run. Try again."
+              : "These two don't move independently, so they can't make four different futures. Pick a different pair."
       );
       return;
     }
@@ -315,11 +347,32 @@ export function BuildScenariosModal({
 
           {step === 3 && (
             <div>
+              {checkState === "checking" && (
+                <div className="mb-3 flex items-center gap-2 text-[12.5px] text-muted-foreground">
+                  <Icons.Loader size={12} className="animate-spin" /> The AI is checking these two can make four different futures…
+                </div>
+              )}
+              {checkState === "failed" && (
+                <div className="mb-3 flex items-center gap-2 rounded-md border border-border p-2.5 text-[12.5px] text-muted-foreground">
+                  The check on these two didn&apos;t run.
+                  <button className="border-0 bg-transparent p-0 font-medium text-brand-orange" onClick={() => setCheckRun((n) => n + 1)}>
+                    Try again
+                  </button>
+                </div>
+              )}
+              {independence?.state === "independent" && <div className="mb-3 text-[12.5px] text-[#047857]">✓ These two can make four different futures.</div>}
               {independence && independence.state !== "independent" && (
                 <div className="mb-3 rounded-md border border-[rgba(245,158,11,0.4)] bg-[#FFFBEB] p-2.5 text-[12.5px] text-[#92400E]">
                   {independence.state === "correlated"
-                    ? "These two look linked: if they move together, your four futures collapse into two. Pick a different pair."
-                    : "There isn't enough in your Signals yet to tell whether these two move independently. Add more forces in their areas on Signals, or pick a different pair."}
+                    ? "These two look linked: one of the four combinations of their ends can't really happen, so you'd get fewer than four futures. Pick a different pair."
+                    : "The AI couldn't judge these two: at least one needs clearer ends. Name both ends on Signals, or pick a different pair."}
+                  {independence.rationale.length > 0 && (
+                    <ul className="mb-0 mt-1.5 list-disc pl-4">
+                      {independence.rationale.map((r, i) => (
+                        <li key={i}>{r}</li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               )}
               <div className="mb-3.5 text-[13.5px] leading-[1.5] text-[#374151]">
