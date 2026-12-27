@@ -21,6 +21,7 @@
 // moves a force except the user's own drag, tap or key press.
 import * as React from "react";
 import { MX4_QUADRANT_LABELS, mxQuadrantOf, needsDirection, suggestAxes, type MxQuadrant } from "@/lib/matrix-v4-mapping";
+import { trayHeading } from "@/lib/step-readiness";
 import { MX_CAT, MXAxisCard, MXChip, MXWorlds, mxPole, mxUseCss, type MxEvent, type MxForce } from "./matrix-parts";
 
 export interface Mx4Placement {
@@ -728,9 +729,15 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
       {/* ── Tray ── */}
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <span style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
-          <span style={{ fontSize: 13.5, fontWeight: 600 }}>{unplaced.length ? `To place (${unplaced.length})` : "All forces placed"}</span>
+          <span style={{ fontSize: 13.5, fontWeight: 600 }}>{trayHeading(signals.length, unplaced.length)}</span>
           <span style={{ fontSize: 12, color: "#6B7280" }}>
-            {unplaced.length ? "Drag one onto the grid, or tap it and then tap where it belongs." : critical.length < 2 && !lockAxes ? "Move at least two into the top-right corner to shape your four futures." : ""}
+            {signals.length === 0
+              ? "Forces are added on Signals."
+              : unplaced.length
+                ? "Drag one onto the grid, or tap it and then tap where it belongs."
+                : critical.length < 2 && !lockAxes
+                  ? "Move at least two into the top-right corner to shape your four futures."
+                  : ""}
           </span>
         </span>
         {unplaced.length > 0 && (
@@ -773,6 +780,19 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
               );
             })}
           </div>
+        )}
+        {unplaced.some((s) => !hasPoles(s)) && (
+          <span style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 12, color: "#92400E" }}>
+            {(() => {
+              const n = unplaced.filter((s) => !hasPoles(s)).length;
+              return `${n} greyed-out ${n === 1 ? "force needs" : "forces need"} both ends named before ${n === 1 ? "it" : "they"} can be placed.`;
+            })()}
+            {onNavigate && (
+              <button className="mx-link" onClick={() => onNavigate("/signals")}>
+                Name them on Signals →
+              </button>
+            )}
+          </span>
         )}
         {armed && sigBy[armed] && (
           <span style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 12, color: "#C2410C" }}>

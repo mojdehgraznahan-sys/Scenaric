@@ -12,6 +12,7 @@ import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Pager, clampPage } from "@/components/ui/pager";
 import { toast } from "@/components/ui/use-toast";
+import { StepNotReady } from "@/components/step-not-ready";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
@@ -164,6 +165,15 @@ export function PageMonitoring() {
   }
   if (!data) {
     return <div className="flex-1 p-5 text-sm text-muted-foreground">Couldn&apos;t load Monitoring. Try reloading.</div>;
+  }
+
+  // No futures yet: Storyline can't help either, so send them to the Matrix where futures start.
+  if (scenarios.length === 0 && !store.scenariosLoading) {
+    return (
+      <div className="scroll-y flex-1 overflow-y-auto p-5">
+        <StepNotReady page="monitoring" />
+      </div>
+    );
   }
 
   if (mainTracked.length === 0 && wildcardTracked.length === 0) {

@@ -62,3 +62,52 @@ export function countDone(status: StepStatus): number {
 export function firstOpenStep(status: StepStatus): Step | null {
   return STEPS.find((s) => !status[s.id]) ?? null;
 }
+
+/* ─────────────── What each step page is for, and what has to happen first ─────────────── */
+// One place for the "not ready yet" panels (StepNotReady) so every page explains itself the same
+// way. Storyline is a page but not a step, so it's listed here too.
+export type StepPageId = StepId | "storyline";
+
+export interface StepNeed {
+  text: string; // what has to happen first
+  route: string; // the page where that happens
+  button: string; // the button label that goes there
+}
+
+export const STEP_PAGE_COPY: Record<Exclude<StepPageId, "focal_question">, { title: string; does: string; needs: StepNeed | null }> = {
+  knowledge: {
+    title: "Knowledge Base",
+    does: "Upload your own material. The AI pulls out insights that later suggest forces and events.",
+    needs: null,
+  },
+  signals: {
+    title: "Signals",
+    does: "Collect the forces that could shape your future, and the events that pull each one either way.",
+    needs: null,
+  },
+  matrix: {
+    title: "Matrix",
+    does: "Place each force by how much it matters and how uncertain it is, then pick the two that shape your four futures.",
+    needs: { text: "At least two forces with both ends named. You add those on Signals.", route: "/signals", button: "Go to Signals" },
+  },
+  futures: {
+    title: "Futures",
+    does: "Four futures built from your two axes, each written as a postcard from your target year. You rate how much you'd want each one.",
+    needs: { text: "Your two axes, chosen on the Matrix. Pick them there and build your futures.", route: "/matrix", button: "Go to the Matrix" },
+  },
+  storyline: {
+    title: "Storyline",
+    does: "Walk back from each future to today: the chain of events that would have to happen for it to arrive.",
+    needs: { text: "Your four futures. They're built from the two axes you choose on the Matrix.", route: "/matrix", button: "Go to the Matrix" },
+  },
+  strategy: {
+    title: "Strategy",
+    does: "Choose the future you're aiming for and plan the moves that make it more likely.",
+    needs: { text: "Your four futures. They're built from the two axes you choose on the Matrix.", route: "/matrix", button: "Go to the Matrix" },
+  },
+  monitoring: {
+    title: "Monitoring",
+    does: "Tracks the events in each future's chain and shows which future the evidence is moving toward.",
+    needs: { text: "Your four futures. They're built from the two axes you choose on the Matrix.", route: "/matrix", button: "Go to the Matrix" },
+  },
+};

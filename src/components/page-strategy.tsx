@@ -5,6 +5,7 @@
 // grid survives as this page's "Wind tunnel" section (extended with a target-column highlight
 // and Robust/Depends-on-target/Hedge verdicts), everything else here (target picker, route
 // health, levers, route swimlane, revision card) is new, wired to useDecisions(projectId).
+import { StepNotReady } from "@/components/step-not-ready";
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Icons } from "@/lib/icons";
@@ -251,6 +252,13 @@ export function PageStrategy() {
   if (!projectId) return <div className="flex-1 p-5 text-sm text-muted-foreground">Select a project to see Strategy.</div>;
   if (loading && !data) return <div className="flex-1 p-5 text-sm text-muted-foreground">Loading…</div>;
   if (!data) return <div className="flex-1 p-5 text-sm text-muted-foreground">Couldn&apos;t load Strategy. Try reloading.</div>;
+  if (scenarios.length === 0 && !store.scenariosLoading) {
+    return (
+      <div className="scroll-y flex-1 overflow-y-auto p-5">
+        <StepNotReady page="strategy" />
+      </div>
+    );
+  }
 
   const target = data.targetScenarioId ? scenarioById.get(data.targetScenarioId) ?? null : null;
   const health = data.targetScenarioId ? data.healthByScenario[data.targetScenarioId] : null;
@@ -415,6 +423,15 @@ export function PageStrategy() {
               );
             })}
           </div>
+          {suggestion.kind === "none" && !target && (
+            <div className="mt-2">
+              <StepNotReady
+                page="strategy"
+                variant="banner"
+                need={{ text: "Rate how much you'd want each future. Your ratings suggest which one to aim for.", route: "/futures", button: "Go to Futures" }}
+              />
+            </div>
+          )}
           {suggestion.kind === "suggest" && (
             <div className="mt-2 text-[12.5px] text-[#374151]">
               No target chosen yet. {scenarioById.get(suggestion.scenarioId)?.name} has your team&apos;s highest rating. Click it to make it the target.

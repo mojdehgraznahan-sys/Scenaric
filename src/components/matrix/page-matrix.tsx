@@ -28,6 +28,8 @@
 // Strategy). The force check moves to Signals. MatrixV2.tsx stays only for the pieces MatrixV4
 // reuses (axis cards, four futures) until the clean-up step.
 
+import { StepNotReady } from "@/components/step-not-ready";
+import { MIN_FORCES_FOR_MATRIX, placeableForceCount } from "@/lib/step-readiness";
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { useStore } from "@/lib/store";
@@ -154,10 +156,28 @@ export function PageMatrix({ navigate }: { navigate: Navigate }) {
 
   const effectiveFocal = store.project.focal_question;
 
+  // Fewer than two forces with both ends named: the Matrix can't shape futures yet. With none at
+  // all there's nothing to show, so the page explains itself and links to Signals; with some, a
+  // banner above the grid does. Not once futures exist (their axes are already chosen).
+  const placeable = placeableForceCount(store.signals);
+  const notReady = !hasScenarios && placeable < MIN_FORCES_FOR_MATRIX && !store.signalsLoading;
+  if (notReady && signals.length === 0) {
+    return (
+      <div className="scroll-y flex-1 overflow-y-auto p-5">
+        <StepNotReady page="matrix" />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-1 flex-col overflow-hidden p-5">
       <div className="scroll-y flex min-h-0 flex-1 flex-col rounded-xl border border-border bg-card p-[18px] shadow-card">
         <ScenarioContextHeader view="matrix" className="mb-3.5 flex-shrink-0 p-0" />
+        {notReady && (
+          <div className="mb-3.5 flex-shrink-0">
+            <StepNotReady page="matrix" variant="banner" />
+          </div>
+        )}
         <MatrixV4
           signals={signals}
           events={events}

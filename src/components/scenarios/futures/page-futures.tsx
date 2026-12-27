@@ -7,6 +7,8 @@
 // utilities instead of the standalone's inline styles/bespoke .bc2-* classes (this codebase's
 // own convention for every handoff port, see globals.css's header comment), wired to real data
 // via useFutures instead of the standalone's window.BC/localStorage HOST block.
+import { StepNotReady } from "@/components/step-not-ready";
+import { ratingStatus } from "@/lib/step-readiness";
 import * as React from "react";
 import { PastFuturesButton } from "./past-futures";
 import { keepNewestFutures } from "@/lib/actions/past-futures";
@@ -474,6 +476,20 @@ export function PageFutures() {
   if (!data) {
     return <div className="flex-1 p-5 text-sm text-muted-foreground">No project selected.</div>;
   }
+  // No futures yet: say what this page is for and send them to the Matrix, instead of an empty
+  // grid that claimed "All rated". Past futures can still be restored from here.
+  if (data.scenarios.length === 0) {
+    return (
+      <div className="scroll-y flex flex-1 flex-col gap-3.5 overflow-y-auto p-5">
+        {projectId && (
+          <div className="flex justify-end empty:hidden">
+            <PastFuturesButton projectId={projectId} onRestored={afterSetChange} refreshKey={pastKey} />
+          </div>
+        )}
+        <StepNotReady page="futures" />
+      </div>
+    );
+  }
 
   const startYear = new Date().getFullYear();
   const byId = new Map(data.scenarios.map((s) => [s.id, s]));
@@ -483,7 +499,7 @@ export function PageFutures() {
     if (!s || s.desirability == null) return null;
     return ranked.filter((r) => (r.desirability ?? 0) > (s.desirability ?? 0)).length + 1;
   };
-  const unrated = data.scenarios.length - ranked.length;
+  const rating = ratingStatus(data.scenarios);
   const allGenerated = data.scenarios.every((s) => !!s.postcard);
   const firstScenario = data.scenarios[0];
 
@@ -567,11 +583,11 @@ export function PageFutures() {
                 how much you&apos;d want it. Your ratings decide what you&apos;ll try to make happen and what you&apos;ll try to prevent.
               </div>
               <div className="flex items-center gap-2">
-                {unrated > 0 ? (
-                  <span className="text-xs text-[#B45309]">{unrated} to rate</span>
-                ) : (
+                {rating.kind === "unrated" ? (
+                  <span className="text-xs text-[#B45309]">{rating.count} to rate</span>
+                ) : rating.kind === "all_rated" ? (
                   <span className="text-xs text-[#047857]">All rated</span>
-                )}
+                ) : null}
                 <Button variant="ghost" size="sm" onClick={() => setOpen(firstScenario.id)}>
                   Read all narratives
                 </Button>

@@ -3,6 +3,7 @@
 // Storyline (design/storyline_handoff/) — merges the old Storyline page and Event chains into
 // one. Same page-shell pattern as PageFutures: useStore for the active project, useFutures for
 // the 4 scenarios + target year, useEventChain for the active scenario's chain.
+import { StepNotReady } from "@/components/step-not-ready";
 import * as React from "react";
 import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
@@ -31,7 +32,11 @@ export function PageStoryline() {
     return <div className="flex-1 p-5 text-sm text-muted-foreground">{projectId ? "Loading…" : "No project selected."}</div>;
   }
   if (!scenario) {
-    return <div className="flex-1 p-5 text-sm text-muted-foreground">No scenarios yet — build your scenario matrix first.</div>;
+    return (
+      <div className="scroll-y flex-1 overflow-y-auto p-5">
+        <StepNotReady page="storyline" />
+      </div>
+    );
   }
 
   const goTo = (id: string) => futures.setChainScenario(id).catch((err) => console.error("[storyline] failed to switch scenario", err));
