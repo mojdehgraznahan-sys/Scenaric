@@ -605,6 +605,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     activeProjectIdRef.current = activeProjectId;
   }, [activeProjectId]);
 
+  // The open project is remembered per user in this browser, so a page refresh reopens it
+  // instead of falling back to the first project. Plain read/write on purpose, not
+  // usePersistentState: that one broadcasts to every open tab, which would swap the project
+  // under someone working in another tab. Here each tab keeps its own until it reloads.
+  const activeProjectStorageKey = user.id ? `scenaric.activeProject.${user.id}` : null;
+  const rememberActiveProject = useCallback(
+    (id: string | null) => {
+      if (!activeProjectStorageKey) return;
+      try {
+        if (id) window.localStorage.setItem(activeProjectStorageKey, id);
+        else window.localStorage.removeItem(activeProjectStorageKey);
+      } catch {}
+    },
+    [activeProjectStorageKey]
+  );
+  const selectActiveProject = useCallback(
+    (id: string | null) => {
+      setActiveProjectId(id);
+      rememberActiveProject(id);
+    },
+    [rememberActiveProject]
+  );
+
   const refreshProjects = useCallback(async () => {
     const rows = await listProjects();
     const summaries = rows.map(toProjectSummary);
@@ -621,11 +644,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setProjectsLoading(true);
     refreshProjects()
       .then((summaries) => {
-        setActiveProjectId((prev) => prev || (summaries.find((p) => !p.archived) || summaries[0])?.id || null);
+        let saved: string | null = null;
+        try {
+          saved = activeProjectStorageKey ? window.localStorage.getItem(activeProjectStorageKey) : null;
+        } catch {}
+        // A saved project that was deleted, or isn't in this org's list, falls back to the
+        // first open project, and the fallback is remembered in its place.
+        const savedProject = saved ? summaries.find((p) => p.id === saved) : undefined;
+        const fallback = (summaries.find((p) => !p.archived) || summaries[0])?.id || null;
+        // A project already chosen before the list arrived (onboarding resume) still wins.
+        const next = activeProjectIdRef.current || savedProject?.id || fallback;
+        setActiveProjectId(next);
+        if (next !== saved) rememberActiveProject(next);
       })
       .catch((err) => console.error("[store] failed to load projects", err))
       .finally(() => setProjectsLoading(false));
-  }, [authed, refreshProjects]);
+  }, [authed, refreshProjects, activeProjectStorageKey, rememberActiveProject]);
 
   const renameProject = useCallback(
     async (id: string, name: string) => {
@@ -1238,7 +1272,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     restoreProject,
     deleteProject,
     activeProjectId,
-    setActiveProjectId,
+    setActiveProjectId: selectActiveProject,
     signals,
     signalsLoading,
     refreshSignals,
