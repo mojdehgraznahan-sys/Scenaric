@@ -5,6 +5,8 @@
 // headline (debounced, length >= 12), suggestForceForEvent (ai-forces.ts) proposes which
 // existing force it pulls on and toward which pole — the same job the old KB "merge into
 // signal" modal made the user do by hand (see page-signals.tsx's mergeInsight prefill).
+import { SteepPicker } from "./steep-picker";
+import { localToday } from "@/lib/event-dates";
 import { eg, examplesFor } from "@/lib/examples";
 import * as React from "react";
 import { cn } from "@/lib/utils";
@@ -14,12 +16,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Chip } from "@/components/chip";
 import { Stars } from "@/lib/icons";
 import type { EventItem, Signal, SteepCategory } from "@/lib/types";
 import { slPole } from "./pole";
 
-const STEEP_CATEGORIES: SteepCategory[] = ["Social", "Technology", "Economic", "Ecological", "Political"];
 
 function Seg<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
@@ -86,11 +86,15 @@ export function AddEventModal({ open, onOpenChange, signals, preset, onSuggestFo
   const [title, setTitle] = React.useState(preset?.title ?? "");
   const [body, setBody] = React.useState("");
   const [status, setStatus] = React.useState<"observed" | "possible">("possible");
-  const [date, setDate] = React.useState("");
+  // Separate fields, so switching between "It happened" and "It could happen" can't send one as
+  // the other. The happened date starts on today (local), visibly, so what you see is what's saved.
+  const [happenedOn, setHappenedOn] = React.useState(localToday());
+  const [windowLabel, setWindowLabel] = React.useState("");
   const [source, setSource] = React.useState("");
   const [likelihood, setLikelihood] = React.useState<"Low" | "Medium" | "High">("Medium");
   const [impact, setImpact] = React.useState(3);
-  const [category, setCategory] = React.useState<SteepCategory>("Political");
+  // No category until the user picks one (only needed when the event isn't tied to a force).
+  const [category, setCategory] = React.useState<SteepCategory | null>(null);
   const [target, setTarget] = React.useState<{ sigId: string; side: "a" | "b" } | null>(
     preset?.sigId ? { sigId: preset.sigId, side: preset.side ?? "b" } : null
   );
@@ -105,11 +109,12 @@ export function AddEventModal({ open, onOpenChange, signals, preset, onSuggestFo
     setTitle(preset?.title ?? "");
     setBody(preset?.body ?? "");
     setStatus(preset?.status ?? "possible");
-    setDate("");
+    setHappenedOn(localToday());
+    setWindowLabel("");
     setSource(preset?.source ?? "");
     setLikelihood("Medium");
     setImpact(3);
-    setCategory("Political");
+    setCategory(null);
     setTarget(preset?.sigId ? { sigId: preset.sigId, side: preset.side ?? "b" } : null);
     setTouched(!!preset?.sigId);
     setSuggestion(null);
@@ -140,7 +145,10 @@ export function AddEventModal({ open, onOpenChange, signals, preset, onSuggestFo
   }, [title, body, touched, onSuggestForce]);
 
   const sig = target ? signals.find((s) => s.id === target.sigId) : undefined;
-  const ok = title.trim().length >= 8 && !saving;
+  const needsCategory = !sig && !category;
+  const needsDate = status === "observed" && !happenedOn;
+  const ok = title.trim().length >= 8 && !needsCategory && !needsDate && !saving;
+  const blocker = title.trim().length < 8 ? null : needsCategory ? "Pick a category." : needsDate ? "Add the date it happened." : null;
 
   const submit = async () => {
     if (!ok) return;
@@ -151,8 +159,9 @@ export function AddEventModal({ open, onOpenChange, signals, preset, onSuggestFo
         title: title.trim(),
         body: body.trim(),
         status,
-        occurredOn: status === "observed" ? date.trim() || new Date().toISOString().slice(0, 10) : null,
-        windowLabel: status === "possible" ? date.trim() || "Within horizon" : null,
+        // Exactly as entered: no invented "today" or "Within horizon".
+        occurredOn: status === "observed" ? happenedOn : null,
+        windowLabel: status === "possible" ? windowLabel.trim() || null : null,
         source: status === "observed" ? source.trim() || null : null,
         likelihood: status === "possible" ? likelihood : null,
         impact,
@@ -206,7 +215,7 @@ export function AddEventModal({ open, onOpenChange, signals, preset, onSuggestFo
                 <Label htmlFor="event-date" className="mb-1.5 block text-xs">
                   When
                 </Label>
-                <Input id="event-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                <Input id="event-date" type="date" required value={happenedOn} max={localToday()} onChange={(e) => setHappenedOn(e.target.value)} />
               </div>
               <div>
                 <Label htmlFor="event-source" className="mb-1.5 block text-xs">
@@ -221,7 +230,7 @@ export function AddEventModal({ open, onOpenChange, signals, preset, onSuggestFo
                 <Label htmlFor="event-window" className="mb-1.5 block text-xs">
                   By when
                 </Label>
-                <Input id="event-window" value={date} onChange={(e) => setDate(e.target.value)} placeholder="e.g. 2027–28" />
+                <Input id="event-window" value={windowLabel} onChange={(e) => setWindowLabel(e.target.value)} placeholder="e.g. 2027–28 (optional)" />
               </div>
               <div>
                 <Label className="mb-1.5 block text-xs">How likely</Label>
@@ -294,22 +303,12 @@ export function AddEventModal({ open, onOpenChange, signals, preset, onSuggestFo
               />
             )}
             {!sig && (
-              <div className="flex flex-wrap gap-1.5">
-                {STEEP_CATEGORIES.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setCategory(c)}
-                    className={cn("rounded-full border-0 bg-transparent p-0", category === c && "outline outline-2 outline-offset-1 outline-brand-dark")}
-                  >
-                    <Chip category={c} />
-                  </button>
-                ))}
-              </div>
+              <SteepPicker value={category} onChange={setCategory} label="Event category" />
             )}
           </div>
           {error && <div className="rounded-[7px] border border-[#FECACA] bg-[#FEF2F2] px-[11px] py-2 text-[12.5px] text-[#EF4444]">{error}</div>}
-          <div className="flex justify-end gap-2">
+          <div className="flex items-center justify-end gap-2">
+            {blocker && <span className="mr-auto text-[12px] text-[#92400E]">{blocker}</span>}
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>

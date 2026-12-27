@@ -17,7 +17,9 @@ export interface ProjectDashboard {
   steps: StepStatus;
   stepsComplete: number;
   kpis: {
-    signals: DashboardKpi;
+    signals: DashboardKpi; // forces (the signals table)
+    // Every event the team added, inbox ones included (not the ones generated from future chains).
+    events: DashboardKpi;
     scenarios: DashboardKpi;
     trackedEvents: DashboardKpi;
     strategicOptions: DashboardKpi;
@@ -37,12 +39,25 @@ export async function getProjectDashboard(projectId: string): Promise<ProjectDas
     { data: scenarios, error: scenariosError },
     { data: eventLinks, error: eventLinksError },
     { data: pendingActionCards, error: actionCardsError },
+    { data: events, error: eventsError },
+    { data: forceLinks, error: forceLinksError },
   ] = await Promise.all([
     supabase.from("signals").select("created_at").eq("project_id", projectId),
     supabase.from("scenarios").select("id").eq("project_id", projectId).eq("is_archived", false),
     supabase.from("event_scenario_links").select("event_id").eq("project_id", projectId),
     supabase.from("action_cards").select("id").eq("project_id", projectId).eq("status", "pending"),
+    supabase.from("events").select("id").eq("project_id", projectId).neq("created_via", "chain"),
+    supabase.from("event_signal_links").select("event_id").eq("project_id", projectId),
   ]);
+  if (eventsError) throw eventsError;
+  if (forceLinksError) throw forceLinksError;
+  const linkedToForce = new Set(forceLinks.map((l) => l.event_id));
+  const inboxCount = events.filter((e) => !linkedToForce.has(e.id)).length;
+  // How many of the current futures still need a rating (Futures page).
+  const { data: ratedRows } = scenarios && scenarios.length > 0
+    ? await supabase.from("scenario_ratings").select("scenario_id").in("scenario_id", scenarios.map((s) => s.id)).not("desirability", "is", null)
+    : { data: [] as { scenario_id: string }[] };
+  const unrated = (scenarios?.length ?? 0) - new Set((ratedRows ?? []).map((r) => r.scenario_id)).size;
   if (signalsError) throw signalsError;
   if (scenariosError) throw scenariosError;
   if (eventLinksError) throw eventLinksError;
@@ -75,11 +90,15 @@ export async function getProjectDashboard(projectId: string): Promise<ProjectDas
     kpis: {
       signals: {
         value: signals.length,
-        sub: signals.length > 0 ? `+${signalsThisWeek} this week` : "Add your first signal",
+        sub: signals.length > 0 ? `+${signalsThisWeek} this week` : "Add your first force",
+      },
+      events: {
+        value: events.length,
+        sub: events.length === 0 ? "Add your first event" : inboxCount > 0 ? `${inboxCount} not tied to a force yet` : "All tied to forces",
       },
       scenarios: {
         value: scenarios.length,
-        sub: scenarios.length > 0 ? "Ready for narratives" : "Build your matrix first",
+        sub: scenarios.length === 0 ? "Build them on the Matrix" : unrated > 0 ? `${unrated} to rate on Futures` : "All rated",
       },
       trackedEvents: {
         value: trackedEventCount,

@@ -92,19 +92,26 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
 
   const kpis = [
     {
-      label: "Signals tracked",
+      label: "Forces",
       ...(dashboard?.kpis.signals ?? EMPTY_KPI),
       tone: "text-brand-orange",
       route: "/signals",
     },
     {
-      label: "Scenarios drafted",
+      // Inbox events count too (beta feedback 2026-12-27).
+      label: "Events",
+      ...(dashboard?.kpis.events ?? EMPTY_KPI),
+      tone: "text-[#8B5CF6]",
+      route: "/signals",
+    },
+    {
+      label: "Futures",
       ...(dashboard?.kpis.scenarios ?? EMPTY_KPI),
       tone: "text-[#3B82F6]",
       route: "/futures",
     },
     {
-      label: "Events monitored",
+      label: "Events tracked",
       ...(dashboard?.kpis.trackedEvents ?? EMPTY_KPI),
       tone: "text-[#EF4444]",
       route: "/monitoring",
@@ -192,7 +199,7 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
         </div>
 
         {/* Four KPI cards */}
-        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
           {kpis.map((k) => (
             <button
               key={k.label}

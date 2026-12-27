@@ -5,6 +5,7 @@
 // tug-of-war spectrum between two named poles; events pull toward one side or sit in the
 // Inbox until grouped. No flip-cards, no tabs — Suggestions/Scores (Ask AI's Find/Rank
 // review queues) are restyled panels on this same page rather than separate tabs.
+import { localToday } from "@/lib/event-dates";
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -637,7 +638,7 @@ export function PageSignals() {
 
   const onMarkHappened = (eventId: string) => {
     store
-      .updateEvent({ id: eventId, status: "observed", occurredOn: new Date().toISOString().slice(0, 10), likelihood: null })
+      .updateEvent({ id: eventId, status: "observed", occurredOn: localToday(), likelihood: null })
       .catch((err) => {
         console.error("[signals] failed to mark event happened", err);
         showToast("Couldn't update that event — try again.");

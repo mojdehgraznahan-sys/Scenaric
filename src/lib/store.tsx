@@ -5,6 +5,7 @@
 // Supabase-backed (real auth + the projects table); everything else in this store is
 // still localStorage-simulated, to be migrated in later build-order steps.
 
+import { eventDateLabel } from "@/lib/event-dates";
 import * as React from "react";
 import { createClient } from "./supabase/client";
 import type { CurrentUser } from "./actions/me";
@@ -156,14 +157,6 @@ function toSignal(row: SignalRow): Signal {
   };
 }
 
-const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-// Fixed "Mon YYYY" format regardless of environment locale (occurred_on is a plain date
-// string like "2026-03-15" from Supabase) — matches the prototype's date display exactly.
-function formatOccurredOn(isoDate: string): string {
-  const d = new Date(`${isoDate}T00:00:00Z`);
-  return `${MONTH_ABBR[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-}
 
 function toEventItem(row: EventWithLinks, indicatorId: string | null): EventItem {
   return {
@@ -172,7 +165,8 @@ function toEventItem(row: EventWithLinks, indicatorId: string | null): EventItem
     body: row.description ?? "",
     status: row.status,
     wildcard: row.is_wildcard,
-    date: row.occurred_on ? formatOccurredOn(row.occurred_on) : (row.window_label ?? ""),
+    // Exactly as entered: "14 Mar 2026", or the window typed in (event-dates.ts).
+    date: eventDateLabel(row),
     title: row.title,
     impact: row.impact,
     likelihood: row.likelihood,

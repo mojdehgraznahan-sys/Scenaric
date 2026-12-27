@@ -9,6 +9,7 @@
 // draft and fills the form with it (unless the user has started typing), and asks which way the
 // event pulls so the event is linked to the new force when it's saved. If drafting fails the
 // form stays usable: the user writes the force themselves.
+import { SteepPicker } from "./steep-picker";
 import { eg, examplesFor } from "@/lib/examples";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -16,11 +17,9 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Chip } from "@/components/chip";
 import { cn } from "@/lib/utils";
 import type { SteepCategory } from "@/lib/types";
 
-const STEEP_CATEGORIES: SteepCategory[] = ["Social", "Technology", "Economic", "Ecological", "Political"];
 
 export interface AddForceInput {
   title: string;
@@ -56,7 +55,8 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
   const [title, setTitle] = React.useState("");
   const [poleA, setPoleA] = React.useState("");
   const [poleB, setPoleB] = React.useState("");
-  const [category, setCategory] = React.useState<SteepCategory>("Political");
+  // No category until the user (or the draft, or the event) picks one.
+  const [category, setCategory] = React.useState<SteepCategory | null>(null);
   const [body, setBody] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -72,7 +72,7 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
     setTitle("");
     setPoleA("");
     setPoleB("");
-    setCategory("Political");
+    setCategory(null);
     setBody("");
     setError(null);
     setSide("b");
@@ -112,10 +112,11 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, eventId]);
 
-  const ok = title.trim().length >= 4 && poleA.trim().length > 0 && poleB.trim().length > 0 && !submitting;
+  const ok = title.trim().length >= 4 && poleA.trim().length > 0 && poleB.trim().length > 0 && !!category && !submitting;
+  const blocker = title.trim().length >= 4 && poleA.trim() && poleB.trim() && !category ? "Pick a category." : null;
 
   const submit = async () => {
-    if (!ok) return;
+    if (!ok || !category) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -190,21 +191,14 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
                 }} placeholder={eg(example.poleB)} />
             </div>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {STEEP_CATEGORIES.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => {
-                  touch();
-                  setCategory(c);
-                }}
-                className={cn("rounded-full border-0 bg-transparent p-0", category === c && "outline outline-2 outline-offset-1 outline-brand-dark")}
-              >
-                <Chip category={c} />
-              </button>
-            ))}
-          </div>
+          <SteepPicker
+            value={category}
+            label="Force category"
+            onChange={(c) => {
+              touch();
+              setCategory(c);
+            }}
+          />
           <div>
             <Label htmlFor="force-body" className="mb-1.5 block text-xs">
               Why it matters <span className="font-normal normal-case text-text-3">· optional</span>
@@ -245,7 +239,8 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
             </div>
           )}
           {error && <div className="rounded-[7px] border border-[#FECACA] bg-[#FEF2F2] px-[11px] py-2 text-[12.5px] text-[#EF4444]">{error}</div>}
-          <div className="flex justify-end gap-2">
+          <div className="flex items-center justify-end gap-2">
+            {blocker && <span className="mr-auto text-[12px] text-[#92400E]">{blocker}</span>}
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
