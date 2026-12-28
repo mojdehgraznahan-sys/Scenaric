@@ -4,6 +4,7 @@
 // last activity, so a stuck beta user can be found by email and their step seen at a glance.
 // "Open workspace" enters view-as (full access, logged in admin_access_log) and lands on that
 // workspace's projects.
+import { refreshSampleProject } from "@/lib/actions/sample";
 import { listEarlyAccessRequests, type EarlyAccessRow } from "@/lib/actions/early-access";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -168,6 +169,41 @@ function BackfillCard() {
   );
 }
 
+// The shared read-only sample project (Kettlebrook Coffee, 0077). Creating it again replaces the
+// old one with a fresh copy, which also brings its dates up to date (do this before a demo).
+function SampleProjectCard() {
+  const store = useStore();
+  const [state, setState] = React.useState<"idle" | "working" | "done" | "error">("idle");
+  const refresh = async () => {
+    setState("working");
+    try {
+      await refreshSampleProject();
+      setState("done");
+      // Pick up the new sample's id (the old one was replaced).
+      window.setTimeout(() => window.location.reload(), 600);
+    } catch (err) {
+      console.error("[admin] sample refresh failed", err);
+      setState("error");
+    }
+  };
+  return (
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-white p-4">
+      <div>
+        <div className="text-[15px] font-semibold">Sample project</div>
+        <div className="mt-0.5 text-[12.5px] text-muted-foreground">
+          {store.sampleProject ? `${store.sampleProject.name} is live for every signed-in user, read-only.` : "Not created yet."} Refreshing replaces it
+          with a fresh copy and brings its dates up to date.
+        </div>
+        {state === "error" && <div className="mt-1 text-[12.5px] text-[#B91C1C]">Couldn&apos;t refresh the sample. Check the server logs.</div>}
+        {state === "done" && <div className="mt-1 text-[12.5px] text-[#047857]">Done. Reloading…</div>}
+      </div>
+      <Button variant="dark" size="sm" disabled={state === "working"} onClick={() => void refresh()}>
+        {state === "working" ? "Working…" : store.sampleProject ? "Refresh the sample" : "Create the sample"}
+      </Button>
+    </div>
+  );
+}
+
 // Requests from the landing page's "Request early access" form (0073), newest first.
 function EarlyAccessCard() {
   const [rows, setRows] = React.useState<EarlyAccessRow[] | null>(null);
@@ -288,6 +324,8 @@ export function PageAdmin() {
         <BackfillCard />
 
         <EarlyAccessCard />
+
+        <SampleProjectCard />
 
         {error && <div className="mb-4 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[13px] text-[#7F1D1D]">{error}</div>}
 

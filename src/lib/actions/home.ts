@@ -20,6 +20,8 @@ export interface HomeSummary {
   next: NextAction;
   // since = when you were last here (null on a first visit); items are only what changed.
   since: { since: string | null; items: SinceItem[] };
+  // The read-only sample project: no visit is recorded and there's no "since" panel.
+  isSample: boolean;
 }
 
 type Supabase = ReturnType<typeof createClient>;
@@ -89,10 +91,12 @@ export async function getHomeSummary(projectId: string): Promise<HomeSummary> {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) throw new Error("Not signed in.");
 
-  const [{ data: project, error: projectError }, status] = await Promise.all([
+  const [{ data: project, error: projectError }, status, { data: sampleId }] = await Promise.all([
     supabase.from("projects").select("focal_question, refined_focal_question, horizon").eq("id", projectId).single(),
     getProjectStepStatus(projectId),
+    supabase.rpc("sample_project_id"),
   ]);
+  const isSample = !!sampleId && sampleId === projectId;
   if (projectError) throw projectError;
 
   const open = firstOpenStep(status);
@@ -106,7 +110,7 @@ export async function getHomeSummary(projectId: string): Promise<HomeSummary> {
           .eq("project_id", projectId)
           .eq("status", "pending")
           .then(({ data }) => [...(data ?? [])].sort((a, b) => URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency])[0] ?? null),
-    sinceLastVisit(supabase, projectId, auth.user.id),
+    isSample ? Promise.resolve({ since: null, items: [] }) : sinceLastVisit(supabase, projectId, auth.user.id),
   ]);
 
   return {
@@ -114,5 +118,6 @@ export async function getHomeSummary(projectId: string): Promise<HomeSummary> {
     horizon: project.horizon ?? null,
     next: nextAction(status, progress, topDecision),
     since,
+    isSample,
   };
 }

@@ -33,9 +33,9 @@ export interface Database {
   public: {
     Tables: {
       orgs: {
-        Row: { id: string; name: string; plan: string; created_at: string; scheduled_ai_monthly_limit_usd: number };
-        Insert: { id?: string; name: string; plan?: string; created_at?: string; scheduled_ai_monthly_limit_usd?: number };
-        Update: { id?: string; name?: string; plan?: string; created_at?: string; scheduled_ai_monthly_limit_usd?: number };
+        Row: { id: string; name: string; plan: string; created_at: string; scheduled_ai_monthly_limit_usd: number; is_sample: boolean };
+        Insert: { id?: string; name: string; plan?: string; created_at?: string; scheduled_ai_monthly_limit_usd?: number; is_sample?: boolean };
+        Update: { id?: string; name?: string; plan?: string; created_at?: string; scheduled_ai_monthly_limit_usd?: number; is_sample?: boolean };
         Relationships: [];
       };
       profiles: {
@@ -2697,6 +2697,7 @@ export interface Database {
       };
     };
     Functions: {
+      sample_project_id: { Args: Record<string, never>; Returns: string | null };
       list_projects_with_progress: {
         Args: Record<PropertyKey, never>;
         Returns: ProjectRowShape[];

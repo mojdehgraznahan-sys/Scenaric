@@ -3,6 +3,7 @@
 // The top of Home, shown above both the Setup and CEO views (2026-12-27, beta feedback): the
 // focal question, one next step with its "done when", and what changed since you were last here.
 // Data: getHomeSummary (actions/home.ts), rules: next-step.ts.
+import { OpenSampleLink } from "@/components/open-sample-link";
 import { Term } from "@/components/term";
 import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
@@ -38,19 +39,23 @@ export function HomeSummaryStrip({ summary, error }: { summary: HomeSummary | nu
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className={summary.isSample ? "grid grid-cols-1 gap-3" : "grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"}>
         {/* One main action */}
         <div className="flex flex-col items-start gap-1.5 rounded-xl border border-brand-orange100 bg-brand-orangeLight p-4">
           <span className={`${label} text-brand-orange700`}>{next.kind === "step" ? "Your next step" : "Next"}</span>
           <span className="text-[16px] font-semibold leading-[1.35] text-brand-dark">{next.title}</span>
           {next.doneWhen && <span className="text-[13px] leading-[1.5] text-[#374151]">{next.doneWhen}</span>}
           {next.soFar && <span className="text-[12.5px] text-muted-foreground">{next.soFar}</span>}
-          <Button variant="primary" size="sm" className="mt-1.5" onClick={() => navigate(next.route)}>
-            {next.button} <Icons.ArrowRight size={12} />
-          </Button>
+          <span className="mt-1.5 flex flex-wrap items-center gap-3">
+            <Button variant="primary" size="sm" onClick={() => navigate(next.route)}>
+              {next.button} <Icons.ArrowRight size={12} />
+            </Button>
+            <OpenSampleLink>See a finished example →</OpenSampleLink>
+          </span>
         </div>
 
-        {/* Since you were last here */}
+        {/* Since you were last here (not on the read-only sample) */}
+        {summary.isSample ? null : (
         <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-white p-4">
           <span className={`${label} text-text-3`}>
             Since you were last here{since.since ? ` · ${shortDate(since.since)}` : ""}
@@ -71,6 +76,7 @@ export function HomeSummaryStrip({ summary, error }: { summary: HomeSummary | nu
             </ul>
           )}
         </div>
+        )}
       </div>
     </div>
   );

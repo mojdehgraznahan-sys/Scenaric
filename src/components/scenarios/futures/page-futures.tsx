@@ -443,7 +443,7 @@ export function PageFutures() {
   // never generated futures at all, so after a change of axes the new four never got postcards
   // and the page sat on "Building your futures" for good.) Not while two sets are live: tidy first.
   React.useEffect(() => {
-    if (!data || generating || triedGenerateRef.current) return;
+    if (!data || generating || triedGenerateRef.current || readOnly) return;
     if (data.scenarios.length === 0 || data.scenarios.length > 4) return;
     if (data.generated && data.scenarios.every((s) => !!s.postcard)) return;
     triedGenerateRef.current = true;
@@ -452,7 +452,7 @@ export function PageFutures() {
       console.error("[futures] failed to generate", err);
       setGenFailed(true);
     });
-  }, [data, generating, regenerateAll]);
+  }, [data, generating, regenerateAll, readOnly]);
 
   const afterSetChange = async () => {
     if (!projectId) return;

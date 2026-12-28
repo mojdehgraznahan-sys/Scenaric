@@ -5,6 +5,7 @@
 // Supabase-backed (real auth + the projects table); everything else in this store is
 // still localStorage-simulated, to be migrated in later build-order steps.
 
+import { getSampleProject, type SampleProject } from "@/lib/actions/sample";
 import { eventDateLabel } from "@/lib/event-dates";
 import * as React from "react";
 import { createClient } from "./supabase/client";
@@ -233,6 +234,11 @@ export interface Store {
   setProject: (v: Project) => void;
   projects: ProjectSummary[];
   projectsLoading: boolean;
+  // The shared, read-only sample project (Kettlebrook Coffee), or null before it's created.
+  sampleProject: SampleProject | null;
+  // True while the sample is the open project: every page is then read-only (user.orgRole is
+  // reported as "viewer"), and nothing writes or calls the AI.
+  isSampleProject: boolean;
   /** Re-reads the project list (e.g. after onboarding creates or completes a project). */
   refreshProjects: () => Promise<void>;
   renameProject: (id: string, name: string) => Promise<void>;
@@ -622,6 +628,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [rememberActiveProject]
   );
 
+  const [sampleProject, setSampleProject] = useState<SampleProject | null>(null);
+
   const refreshProjects = useCallback(async () => {
     const rows = await listProjects();
     const summaries = rows.map(toProjectSummary);
@@ -636,15 +644,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     setProjectsLoading(true);
-    refreshProjects()
-      .then((summaries) => {
+    Promise.all([refreshProjects(), getSampleProject().catch(() => null)])
+      .then(([summaries, sample]) => {
+        setSampleProject(sample);
         let saved: string | null = null;
         try {
           saved = activeProjectStorageKey ? window.localStorage.getItem(activeProjectStorageKey) : null;
         } catch {}
         // A saved project that was deleted, or isn't in this org's list, falls back to the
         // first open project, and the fallback is remembered in its place.
-        const savedProject = saved ? summaries.find((p) => p.id === saved) : undefined;
+        // The sample counts as a saved project too, so a refresh reopens it.
+        const savedProject = saved ? (summaries.find((p) => p.id === saved) ?? (sample && sample.id === saved ? sample : undefined)) : undefined;
         const fallback = (summaries.find((p) => !p.archived) || summaries[0])?.id || null;
         // A project already chosen before the list arrived (onboarding resume) still wins.
         const next = activeProjectIdRef.current || savedProject?.id || fallback;
@@ -693,8 +703,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // `project` (legacy singular) derives from the active project row so every existing
   // methodology page keeps reading the same shape it always has.
+  const isSampleProject = !!sampleProject && activeProjectId === sampleProject.id;
   const project: Project = useMemo(() => {
     const active = projects.find((p) => p.id === activeProjectId);
+    if (!active && sampleProject && activeProjectId === sampleProject.id) {
+      return {
+        name: sampleProject.name,
+        role: "Viewer",
+        focal_question: sampleProject.focal_question,
+        horizon: sampleProject.horizon,
+        industry: sampleProject.industry ?? "",
+        summary: "",
+        created: "",
+      };
+    }
     // No project open (e.g. a new user before onboarding): show nothing rather than the demo
     // sample content, which would look like a real project of theirs.
     if (!active) return NO_PROJECT;
@@ -707,7 +729,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       summary: active.summary || "",
       created: active.created || active.lastEdited,
     };
-  }, [projects, activeProjectId]);
+  }, [projects, activeProjectId, sampleProject]);
   // The real state transition happens via setActiveProjectId; kept only so existing
   // call sites (page-projects.tsx's openProject) that pass a full Project object don't
   // need to change — `project` above already re-derives from activeProjectId.
@@ -1252,7 +1274,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     updatePassword,
     accountType,
     setAccountType,
-    user,
+    // On the sample, everyone is a viewer: every page's read-only mode switches on.
+    user: isSampleProject ? { ...user, orgRole: "viewer" } : user,
+    sampleProject,
+    isSampleProject,
     refreshProjects: async () => {
       await refreshProjects();
     },

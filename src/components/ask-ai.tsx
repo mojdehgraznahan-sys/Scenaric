@@ -547,8 +547,11 @@ function taskHint(label: string): string | undefined {
 
 export function AskAI({
   context,
+  sample = false,
 }: {
   context?: "signals" | "strategy" | "monitoring" | "home" | "settings" | "knowledge" | "matrix";
+  // The read-only sample project: no AI calls; say how to get a copy that can use them.
+  sample?: boolean;
 }) {
   const store = useStore();
   const [open, setOpen] = React.useState(false);
@@ -2438,7 +2441,9 @@ export function AskAI({
             {/* No project-specific analyst on this page (e.g. All Projects). */}
             <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-[13px] leading-[1.55] text-muted-foreground">
               <Icons.Sparkle size={16} stroke="#F97316" />
-              Open a project to ask the AI Analyst about it. Its answers are grounded in that project&apos;s own forces, events and futures.
+              {sample
+                ? "Ask AI is off in the sample project. Use Make my own copy at the top of the page to get your own version, then ask the AI Analyst anything about it."
+                : "Open a project to ask the AI Analyst about it. Its answers are grounded in that project’s own forces, events and futures."}
             </div>
               </>
             )}

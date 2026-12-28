@@ -135,7 +135,8 @@ export function PageSignals() {
   const checkingRef = React.useRef(false);
   React.useEffect(() => {
     const projectId = store.activeProjectId;
-    if (!projectId || checkingRef.current) return;
+    // Viewers (and everyone on the read-only sample) never trigger the AI check.
+    if (!projectId || checkingRef.current || store.user.orgRole === "viewer") return;
     const next = signals.find((sg) => {
       if (currentChecks[sg.id] || arePolesWeak(sg.title, [sg.poleA, sg.poleB])) return false;
       return triedChecks.current.get(sg.id) !== [sg.title, sg.poleA, sg.poleB].join("\u241f");

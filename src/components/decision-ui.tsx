@@ -12,6 +12,7 @@
 // window.DecisionStore directly. The real equivalent is useDecisions(projectId).actOnCard,
 // which a caller passes in as this file's `onAct` prop — DcActionCard itself stays agnostic
 // to how accepting/deferring/dismissing a card is actually persisted.
+import { useStore } from "@/lib/store";
 import { Term } from "@/components/term";
 import * as React from "react";
 import { Icons } from "@/lib/icons";
@@ -293,7 +294,9 @@ export function DcBriefing({ onClose, projectId, projectName, data, scenarios }:
       return next;
     });
   };
-  const canSend = brief.hasContent && chosen.length > 0 && !sending;
+  // The read-only sample never sends email.
+  const isSample = useStore().isSampleProject;
+  const canSend = !isSample && brief.hasContent && chosen.length > 0 && !sending;
 
   const send = async () => {
     setSending(true);
@@ -377,7 +380,11 @@ export function DcBriefing({ onClose, projectId, projectName, data, scenarios }:
               ))}
             </div>
           )}
-          {!brief.hasContent && <span style={{ color: "#92400E" }}>{EMPTY_BRIEF_REASON}</span>}
+          {isSample ? (
+            <span style={{ color: "#92400E" }}>Sending is off in the sample project. Make your own copy to send briefs.</span>
+          ) : (
+            !brief.hasContent && <span style={{ color: "#92400E" }}>{EMPTY_BRIEF_REASON}</span>
+          )}
           {sendResult && (
             <span role="status" style={{ color: sendResult.ok ? "#047857" : "#B91C1C" }}>
               {sendResult.ok && <Icons.Check size={12} />} {sendResult.text}

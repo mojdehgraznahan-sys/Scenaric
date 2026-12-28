@@ -5,6 +5,7 @@
 // disagree. Styled like Settings › Project: one card, sections split by a hairline, Settings'
 // type sizes and colours. Search filters names and explanations; /glossary#wind-tunnel jumps to
 // and highlights one term.
+import { OpenSampleLink } from "@/components/open-sample-link";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { useNavigate } from "@/lib/use-navigate";
@@ -53,7 +54,8 @@ export function PageGlossary() {
         <div className="flex flex-col gap-[18px]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="max-w-[520px] text-[12.5px] text-muted-foreground">
-              The words this app uses, each in one line, in the order the steps meet them. The same explanations appear when you hover over a dotted word.
+              The words this app uses, each in one line, in the order the steps meet them. The same explanations appear when you hover over a dotted word.{" "}
+              <OpenSampleLink>See them all in the sample project →</OpenSampleLink>
             </span>
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search terms…" aria-label="Search terms" className={cn(INPUT_CLASS, "w-[240px]")} />
           </div>

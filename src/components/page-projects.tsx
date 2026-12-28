@@ -171,6 +171,28 @@ export function PageProjects() {
           </div>
         )}
 
+        {/* The read-only sample project (Kettlebrook Coffee). */}
+        {store.sampleProject && (
+          <div className="mt-6">
+            <div className="mb-2 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-text-3">See a finished example</div>
+            <button
+              onClick={() => {
+                store.setActiveProjectId(store.sampleProject!.id);
+                navigate("/home");
+              }}
+              className="flex w-full flex-col gap-1.5 rounded-xl border border-dashed border-brand-orange100 bg-brand-orangeLight/40 p-4 text-left hover:bg-brand-orangeLight sm:max-w-[620px]"
+            >
+              <span className="flex items-center gap-2">
+                <span className="rounded bg-brand-orange700 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.04em] text-white">Sample</span>
+                <span className="text-[15px] font-semibold text-brand-dark">{store.sampleProject.name}</span>
+                <span className="text-[12.5px] text-muted-foreground">· {store.sampleProject.company}</span>
+              </span>
+              <span className="text-[13px] leading-[1.5] text-[#374151]">{store.sampleProject.focal_question}</span>
+              <span className="text-[12px] text-muted-foreground">Every step filled in. Read-only: open it to look around, or make your own copy to edit.</span>
+            </button>
+          </div>
+        )}
+
         {/* Archived section */}
         {archived.length > 0 && (
           <div className="mt-7">

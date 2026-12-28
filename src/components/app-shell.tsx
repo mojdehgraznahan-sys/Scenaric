@@ -2,6 +2,7 @@
 
 // App shell — sidenav + topbar + page content.
 // Ported from the handoff app-shell.jsx; routing now comes from the App Router.
+import { SampleBanner } from "@/components/sample-banner";
 import * as React from "react";
 import { usePathname } from "next/navigation";
 import { SideNav } from "@/components/side-nav";
@@ -64,7 +65,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         )}
-        {store.user.orgRole === "viewer" && (
+        {store.isSampleProject && page !== "projects" && <SampleBanner />}
+        {store.user.orgRole === "viewer" && !store.isSampleProject && (
           <div className="border-b border-border bg-[#F9FAFB] px-4 py-1.5 text-[12px] text-muted-foreground">
             You have view-only access to this workspace. Ask an owner if you need to make changes.
           </div>
@@ -81,8 +83,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <AskAI
         // Same reason: chat history, selections and results belong to one project.
         key={store.activeProjectId ?? "no-project"}
+        // No AI on the read-only sample: Ask AI explains how to get a copy instead.
+        sample={store.isSampleProject && page !== "projects"}
         context={
-          page === "matrix"
+          store.isSampleProject
+            ? undefined
+            : page === "matrix"
             ? "matrix"
             : page === "knowledge"
               ? "knowledge"

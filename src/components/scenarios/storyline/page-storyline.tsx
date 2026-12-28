@@ -28,7 +28,11 @@ export function PageStoryline() {
   const startYear = new Date().getFullYear();
   const targetYear = data?.targetYear ?? startYear;
 
-  const { events, loading, generating, regenerate, save, rate } = useEventChain(scenario?.id ?? null, startYear, targetYear, { initial: futures.chain });
+  const { events, loading, generating, regenerate, save, rate } = useEventChain(scenario?.id ?? null, startYear, targetYear, {
+    initial: futures.chain,
+    // Read-only (viewers, the sample): never generate a missing chain on open.
+    autoGenerate: store.user.orgRole !== "viewer",
+  });
 
   if (!projectId || !data) {
     return <div className="flex-1 p-5 text-sm text-muted-foreground">{projectId ? "Loading…" : "No project selected."}</div>;

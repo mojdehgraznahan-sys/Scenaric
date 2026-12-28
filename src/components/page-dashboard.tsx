@@ -61,14 +61,15 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
       } finally {
         // Fired only after the unread fetch above resolves — stamping the view first would
         // erase this same visit's own "unread" badge before it's ever shown.
-        if (!cancelled) fetch(`/api/projects/${projectId}/dashboard/view`, { method: "POST" }).catch(() => {});
+        // Not on the read-only sample, where nothing is written.
+        if (!cancelled && !store.isSampleProject) fetch(`/api/projects/${projectId}/dashboard/view`, { method: "POST" }).catch(() => {});
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [projectId, store.isSampleProject]);
 
   // Same steps, names and order as the left nav. Until the dashboard loads, nothing is shown as
   // done (the project list only carries a count, not which steps it covers).

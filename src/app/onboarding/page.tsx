@@ -19,6 +19,7 @@
 // automatically. A second button, "Add my material first" (2026-12-26), goes to the Knowledge
 // Base instead and leaves drafting to that page's hand-off banner, so the first forces draw on
 // the story and the team's material together.
+import { OpenSampleLink } from "@/components/open-sample-link";
 import { eg, examplesFor } from "@/lib/examples";
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
@@ -325,6 +326,7 @@ function Onboarding() {
                   <p className="m-0 text-sm leading-[1.5] text-muted-foreground">
                     A few basics first. Then we&apos;ll walk through your situation as a short story, and the AI will turn it into a narrative you can edit.
                   </p>
+                  <OpenSampleLink className="mt-1.5">Not sure where to start? Explore a finished sample project →</OpenSampleLink>
                 </div>
                 <label className="block">
                   <span className={FIELD_LABEL}>Project name</span>

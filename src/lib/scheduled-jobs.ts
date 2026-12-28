@@ -119,8 +119,14 @@ export async function runScheduledJob(job: ScheduledJob, now: Date = new Date())
   const admin = createAdminClient();
   const summary: ScheduledJobSummary = { job, ran: 0, failed: 0, skippedLimit: 0, notDue: 0, errors: [] };
 
-  const { data: projects, error } = await admin.from("projects").select("id, org_id").eq("archived", false);
+  const [{ data: allProjects, error }, { data: sampleOrgs }] = await Promise.all([
+    admin.from("projects").select("id, org_id").eq("archived", false),
+    admin.from("orgs").select("id").eq("is_sample", true),
+  ]);
   if (error) throw error;
+  // Never the read-only sample project (0077): its settings are off anyway, this makes sure.
+  const sampleOrgIds = new Set((sampleOrgs ?? []).map((o) => o.id));
+  const projects = allProjects.filter((p) => !sampleOrgIds.has(p.org_id));
   if (projects.length === 0) return summary;
 
   const column = FREQUENCY_COLUMN[job];
