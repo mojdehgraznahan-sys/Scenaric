@@ -7,6 +7,7 @@
 // utilities instead of the standalone's inline styles/bespoke .bc2-* classes (this codebase's
 // own convention for every handoff port, see globals.css's header comment), wired to real data
 // via useFutures instead of the standalone's window.BC/localStorage HOST block.
+import { Term } from "@/components/term";
 import { stepNumber, TOTAL_STEPS } from "@/lib/step-tracker";
 import { StepNotReady } from "@/components/step-not-ready";
 import { ratingStatus } from "@/lib/step-readiness";
@@ -32,7 +33,9 @@ function DesirabilityPicker({ value, onChange }: { value: number | null; onChang
   return (
     <div className="flex flex-col gap-[5px]">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-text-3">Desirability</span>
+        <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-text-3">
+          <Term id="desirability">Desirability</Term>
+        </span>
         <span className="text-xs font-semibold" style={{ color: cur ? cur[2] : "#B45309" }}>
           {cur ? cur[1] : "Not rated"}
         </span>

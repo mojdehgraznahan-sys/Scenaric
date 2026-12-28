@@ -12,6 +12,7 @@
 // window.DecisionStore directly. The real equivalent is useDecisions(projectId).actOnCard,
 // which a caller passes in as this file's `onAct` prop — DcActionCard itself stays agnostic
 // to how accepting/deferring/dismissing a card is actually persisted.
+import { Term } from "@/components/term";
 import * as React from "react";
 import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
@@ -439,7 +440,9 @@ export function DcBriefing({ onClose, projectId, projectName, data, scenarios }:
               </div>
             </div>
           ))}
-          <H>Scenario momentum</H>
+          <H>
+            Scenario <Term id="momentum">momentum</Term>
+          </H>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>
             {brief.momentum.map((s) => (
               <div key={s.id} style={{ border: "1px solid " + (s.isTarget ? (s.color ?? "#E5E7EB") : "#E5E7EB"), borderRadius: 8, padding: 10 }}>

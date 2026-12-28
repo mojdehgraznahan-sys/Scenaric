@@ -3,6 +3,7 @@
 // Storyline (design/storyline_handoff/) — merges the old Storyline page and Event chains into
 // one. Same page-shell pattern as PageFutures: useStore for the active project, useFutures for
 // the 4 scenarios + target year, useEventChain for the active scenario's chain.
+import { define } from "@/lib/glossary";
 import { stepNumber, TOTAL_STEPS } from "@/lib/step-tracker";
 import { StepNotReady } from "@/components/step-not-ready";
 import * as React from "react";
@@ -48,6 +49,7 @@ export function PageStoryline() {
         // Storyline is part of the Futures step, not a step of its own (step-tracker.ts).
         eyebrow={`Step ${stepNumber("futures")} of ${TOTAL_STEPS} · Futures · Storyline · future ${i + 1} of ${scenarios.length}`}
         title={`Storyline to ${targetYear}: ${scenario.name}`}
+        sub={define("storyline")}
         year={targetYear}
         yearOptions={data.yearOptions}
         horizon={data.horizon}

@@ -8,6 +8,7 @@
 // Industry is never filled in from anywhere but the user's own choice: a project migrated
 // without one (0060) shows the required-field error until it's chosen. Viewers see everything
 // read-only; the database refuses their writes regardless.
+import { Term } from "@/components/term";
 import { eg, examplesFor, type HintId } from "@/lib/examples";
 import * as React from "react";
 import { Icons } from "@/lib/icons";
@@ -264,7 +265,9 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
       </label>
 
       <label className="block">
-        <span className={FIELD_LABEL}>Focal question</span>
+        <span className={FIELD_LABEL}>
+          <Term id="focal_question">Focal question</Term>
+        </span>
         <span className="mb-1.5 block text-xs text-muted-foreground">The one question about the future your strategy has to answer.</span>
         <textarea
           id="focal-question"

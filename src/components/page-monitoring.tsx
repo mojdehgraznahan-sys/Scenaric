@@ -6,6 +6,8 @@
 // grace period, but nothing here reads them anymore. Reference:
 // design/2026-10-05/02-monitoring/Monitoring Standalone.html's PageMonitoring, wired to real
 // data via useDecisions(projectId) instead of the mockup's window.FM_DECISIONS/DecisionStore.
+import { define } from "@/lib/glossary";
+import { Term } from "@/components/term";
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { Icons } from "@/lib/icons";
@@ -254,7 +256,7 @@ export function PageMonitoring() {
     return { forceTitle: signal.title, poleText: side ? slPole(signal, side) : signal.poleB };
   };
 
-  const sectionHeader = (title: string, sub?: string, right?: React.ReactNode) => (
+  const sectionHeader = (title: React.ReactNode, sub?: string, right?: React.ReactNode) => (
     <div className="mb-2.5 flex flex-wrap items-end justify-between gap-3">
       <div>
         <div className="text-sm font-semibold text-brand-dark">{title}</div>
@@ -292,7 +294,9 @@ export function PageMonitoring() {
             <div className="mt-4 rounded-xl p-3.5" style={{ border: `1px solid ${target.color}` }}>
               {/* Label on its own row, so the name, the status and the button share one line. */}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="font-mono text-[11px] text-text-3">{tiedTargets ? `Target futures · ${data.targetScenarioIds.length} tied` : "Target future"}</div>
+                <div className="font-mono text-[11px] text-text-3">
+                  <Term id="target">{tiedTargets ? `Target futures · ${data.targetScenarioIds.length} tied` : "Target future"}</Term>
+                </div>
                 <TargetSwitcher targetIds={data.targetScenarioIds} focusId={target.id} scenarios={scenariosLite} onFocus={setTargetFocusId} />
               </div>
               <div className="mt-1 grid items-center gap-4" style={{ gridTemplateColumns: "auto minmax(0,1fr) auto" }}>
@@ -340,7 +344,9 @@ export function PageMonitoring() {
         {/* Scenario momentum */}
         <div className="rounded-xl border border-border bg-card p-5 shadow-card">
           {sectionHeader(
-            "Scenario momentum",
+            <>
+              Scenario <Term id="momentum">momentum</Term>
+            </>,
             "Which futures are gaining ground, based on how their events have changed over the last 12 weeks. Click a future to see its events."
           )}
           <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))" }}>
@@ -679,7 +685,11 @@ function WildcardsRow({ tracked, eventById }: { tracked: { eventId: string; titl
   const [open, setOpen] = React.useState(false);
   return (
     <div className="mt-2.5 border-t border-[#F3F4F6] pt-2.5">
-      <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-1.5 border-none bg-transparent p-0 text-left font-mono text-[11px] text-text-3">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        title={define("wildcard")}
+        className="flex w-full items-center gap-1.5 border-none bg-transparent p-0 text-left font-mono text-[11px] text-text-3"
+      >
         <Icons.ArrowRight size={10} className={cn("transition-transform", open && "rotate-90")} />
         Wildcards · watched ({tracked.length})
       </button>

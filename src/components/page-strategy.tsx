@@ -5,6 +5,8 @@
 // grid survives as this page's "Wind tunnel" section (extended with a target-column highlight
 // and Robust/Depends-on-target/Hedge verdicts), everything else here (target picker, route
 // health, levers, route swimlane, revision card) is new, wired to useDecisions(projectId).
+import { Term } from "@/components/term";
+import { define, type TermId } from "@/lib/glossary";
 import { StepNotReady } from "@/components/step-not-ready";
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -47,6 +49,10 @@ function riskBadge(risk: string | null) {
   if (risk === "High") return "bg-brand-orangeLight text-brand-orange700";
   return "bg-[#F3F4F6] text-muted-foreground";
 }
+
+// Fit badges and route lanes, each with its one-line explanation (glossary.ts).
+const VERDICT_TERM: Record<string, TermId> = { Robust: "robust", Partial: "partial", Hedge: "hedge_option", "Depends on target": "depends_on_target" };
+const LANE_TERM: Record<string, TermId> = { noregret: "no_regret", shaping: "shaping", hedge: "hedge" };
 
 export function PageStrategy() {
   const store = useStore();
@@ -365,7 +371,7 @@ export function PageStrategy() {
     return !route.some((other) => other.lane === "hedge" && other.horizon === m.horizon);
   };
 
-  const sectionHeader = (title: string, sub?: string, right?: React.ReactNode) => (
+  const sectionHeader = (title: React.ReactNode, sub?: string, right?: React.ReactNode) => (
     <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
       <div>
         <div className="text-sm font-semibold text-brand-dark">{title}</div>
@@ -390,7 +396,8 @@ export function PageStrategy() {
             </Button>
           </div>
 
-          <div className="mt-4 font-mono text-[11px] text-text-3">{tiedTargets ? `Target futures · ${data.targetScenarioIds.length} tied` : "Target future"}</div>
+          <div className="mt-4 font-mono text-[11px] text-text-3"><Term id="target">{tiedTargets ? `Target futures · ${data.targetScenarioIds.length} tied` : "Target future"}</Term>
+          </div>
           <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))" }}>
             {scenarios.map((s) => {
               const isTarget = data.targetScenarioIds.includes(s.id);
@@ -450,7 +457,9 @@ export function PageStrategy() {
           {target && health && (
             <div className="mt-4 grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))" }}>
               <div className="pl-3" style={{ borderLeft: `3px solid ${toneColor}` }}>
-                <div className="font-mono text-[11px] text-text-3">Route health</div>
+                <div className="font-mono text-[11px] text-text-3">
+                  <Term id="route_health">Route health</Term>
+                </div>
                 {healthLabel ? (
                   <div className="mt-0.5 text-[20px] font-semibold">{healthLabel}</div>
                 ) : (
@@ -484,7 +493,7 @@ export function PageStrategy() {
             [
               ["decisions", "Decisions", pending.length + (data.revision?.status === "proposed" ? 1 : 0), "Actions from Monitoring and proposed revisions"],
               ["plan", "Plan", route.length, "Levers, initiatives and route to the target"],
-              ["wind", "Wind tunnel", options.length, "Options tested in all four futures"],
+              ["wind", "Wind tunnel", options.length, define("wind_tunnel")],
             ] as const
           ).map(([id, label, count, title]) => {
             const on = tab === id;
@@ -642,7 +651,7 @@ export function PageStrategy() {
               <LeverColumn title="Shape" sub="You make these happen yourself." items={lev.shape} kind="support" titleById={trackedTitleById} />
               <LeverColumn title="Influence" sub="Push these with your own moves." items={lev.influence} kind="support" titleById={trackedTitleById} />
               <LeverColumn title="Watch" sub="Outside your control. Prepare for them." items={lev.watch} kind="support" titleById={trackedTitleById} />
-              <LeverColumn title="Blockers" sub="These pull toward other futures. Reduce or hedge." items={lev.block} kind="block" titleById={trackedTitleById} />
+              <LeverColumn title={<Term id="blocker">Blockers</Term>} sub="These pull toward other futures. Reduce or hedge." items={lev.block} kind="block" titleById={trackedTitleById} />
             </div>
           </div>
         )}
@@ -682,7 +691,9 @@ export function PageStrategy() {
                   {LANES.map((lane, li) => (
                     <React.Fragment key={lane.id}>
                       <div className={cn("p-3", li > 0 && "border-t border-[#F3F4F6]")}>
-                        <div className="text-[13px] font-semibold">{lane.name}</div>
+                        <div className="text-[13px] font-semibold">
+                          <Term id={LANE_TERM[lane.id]}>{lane.name}</Term>
+                        </div>
                         <div className="mt-0.5 text-[11.5px] leading-[1.4] text-muted-foreground">{lane.sub}</div>
                       </div>
                       {HORIZONS.map((h) => (
@@ -782,7 +793,7 @@ export function PageStrategy() {
         {/* Wind tunnel */}
         <div className="rounded-xl border border-border bg-card p-5 shadow-card">
           {sectionHeader(
-            "Wind tunnel",
+            <Term id="wind_tunnel">Wind tunnel</Term>,
             "How each option performs in all four futures. A route that only works in the target leaves you exposed.",
             <Button variant="primary" size="sm" onClick={onGenerateOptions} disabled={generating}>
               <Icons.Sparkle size={12} /> {generating ? "Generating…" : "Generate options"}
@@ -852,7 +863,9 @@ export function PageStrategy() {
                       </div>
                       <div className="text-center text-xs font-medium text-muted-foreground">{option.cost ?? "Unscored"}</div>
                       <div className="text-center">
-                        <span className={cn(BADGE_BASE, verdict.tone)}>{verdict.label}</span>
+                        <span className={cn(BADGE_BASE, verdict.tone)}>
+                          <Term id={VERDICT_TERM[verdict.label]}>{verdict.label}</Term>
+                        </span>
                       </div>
                     </div>
                   );
@@ -966,7 +979,7 @@ function LeverColumn({
   kind,
   titleById,
 }: {
-  title: string;
+  title: React.ReactNode;
   sub: string;
   items: TrackedEvent[];
   kind: "support" | "block";

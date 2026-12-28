@@ -19,6 +19,8 @@
 //
 // Ranking stays the team's own judgment (SCHWARTZ_METHODOLOGY_SKILL.md): nothing here places or
 // moves a force except the user's own drag, tap or key press.
+import { Term } from "@/components/term";
+import type { TermId } from "@/lib/glossary";
 import * as React from "react";
 import { MX4_QUADRANT_LABELS, mxQuadrantOf, needsDirection, suggestAxes, type MxQuadrant } from "@/lib/matrix-v4-mapping";
 import { trayHeading } from "@/lib/step-readiness";
@@ -67,6 +69,9 @@ const QUAD_STYLE: Record<MxQuadrant, { bg: string; fg: string; hint: string }> =
   monitor: { bg: "#EFF6FF", fg: "#1D4ED8", hint: "Smaller, and could go either way" },
   background: { bg: "#FAFAF9", fg: "#4B5563", hint: "Smaller, and predictable" },
 };
+
+// Each zone's method term, explained on the selected force's zone line (glossary.ts).
+const ZONE_TERM: Record<MxQuadrant, TermId> = { critical: "critical_uncertainty", predetermined: "predetermined", monitor: "monitor_zone", background: "background_zone" };
 
 const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
 const catColor = (s: MxForce) => (MX_CAT[s.category] || ["#F3F4F6", "#6B7280"])[1];
@@ -392,7 +397,10 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
         const st = QUAD_STYLE[q];
         return (
           <span style={{ fontSize: 12, borderRadius: 8, padding: "7px 9px", background: st.bg, color: st.fg, lineHeight: 1.45 }}>
-            <b>{MX4_QUADRANT_LABELS[q]}.</b> {st.hint}.
+            <b>
+              <Term id={ZONE_TERM[q]}>{MX4_QUADRANT_LABELS[q]}</Term>.
+            </b>{" "}
+            {st.hint}.
             {!selP.confirmed && <span style={{ display: "block", marginTop: 3 }}>From an earlier version. Drag it, or keep it here.</span>}
           </span>
         );

@@ -3,6 +3,7 @@
 // The top of Home, shown above both the Setup and CEO views (2026-12-27, beta feedback): the
 // focal question, one next step with its "done when", and what changed since you were last here.
 // Data: getHomeSummary (actions/home.ts), rules: next-step.ts.
+import { Term } from "@/components/term";
 import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "@/lib/use-navigate";
@@ -21,7 +22,9 @@ export function HomeSummaryStrip({ summary, error }: { summary: HomeSummary | nu
     <div className="mb-3.5 flex flex-col gap-3">
       {/* Focal question bar */}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-xl border border-border bg-white px-4 py-2.5">
-        <span className={`${label} text-text-3`}>Focal question</span>
+        <span className={`${label} text-text-3`}>
+          <Term id="focal_question">Focal question</Term>
+        </span>
         {summary.focalQuestion ? (
           <span className="min-w-0 flex-1 text-[14px] font-medium leading-[1.45] text-brand-dark">
             {summary.focalQuestion}

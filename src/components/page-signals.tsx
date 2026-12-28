@@ -5,6 +5,7 @@
 // tug-of-war spectrum between two named poles; events pull toward one side or sit in the
 // Inbox until grouped. No flip-cards, no tabs — Suggestions/Scores (Ask AI's Find/Rank
 // review queues) are restyled panels on this same page rather than separate tabs.
+import { Term } from "@/components/term";
 import { localToday } from "@/lib/event-dates";
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -676,7 +677,8 @@ export function PageSignals() {
           <div className="min-w-0">
             <h2 className="text-lg font-semibold">Signals Library</h2>
             <div className="mt-0.5 max-w-[620px] text-[13px] text-muted-foreground">
-              Add what&apos;s happening, or what could. Each event pulls on a force, and every force can go two ways.
+              Add what&apos;s happening, or what could. Each <Term id="event">event</Term> pulls on a <Term id="force">force</Term>, and every force can go{" "}
+              <Term id="poles">two ways</Term>.
             </div>
           </div>
           <div className="flex flex-shrink-0 gap-2">
@@ -741,7 +743,7 @@ export function PageSignals() {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <EventDot ev={{ status: "possible", wildcard: true }} />
-              Wildcard
+              <Term id="wildcard">Wildcard</Term>
             </span>
           </span>
         </div>

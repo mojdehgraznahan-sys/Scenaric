@@ -7,6 +7,7 @@
 // are each a fixed task menu, several PLUS a real grounded "Ask anything…" freeform input
 // alongside it (ScenarioChatPanel). Every other page keeps the original canned-reply demo
 // behavior untouched.
+import { define } from "@/lib/glossary";
 import * as React from "react";
 import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
@@ -527,6 +528,20 @@ function ScenarioChatPanel({
       </div>
     </div>
   );
+}
+
+// The one-line explanation of the method term a task is about (glossary.ts), shown on hover.
+function taskHint(label: string): string | undefined {
+  const l = label.toLowerCase();
+  if (l.includes("critical uncertaint")) return define("critical_uncertainty");
+  if (l.includes("predetermined")) return define("predetermined");
+  if (l.includes("wildcard")) return define("wildcard");
+  if (l.includes("driving force")) return define("force");
+  if (l.includes("robust")) return define("robust");
+  if (l.includes("hedge")) return define("hedge");
+  if (l.includes("focal question")) return define("focal_question");
+  if (l.includes("momentum")) return define("momentum");
+  return undefined;
 }
 
 export function AskAI({
@@ -1552,7 +1567,7 @@ export function AskAI({
                         key={t.id}
                         onClick={() => runStrategyTask(t.id)}
                         disabled={disabled}
-                        title={title}
+                        title={title ?? taskHint(t.label)}
                         className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {runningStrategyTask === t.id ? "Running…" : t.label}
@@ -1662,7 +1677,7 @@ export function AskAI({
                         key={t.id}
                         onClick={() => runMonitoringTask(t.id)}
                         disabled={disabled}
-                        title={title}
+                        title={title ?? taskHint(t.label)}
                         className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {runningMonitoringTask === t.id ? "Running…" : t.label}
@@ -1779,6 +1794,7 @@ export function AskAI({
                     return (
                       <button
                         key={t.id}
+                        title={taskHint(t.label)}
                         onClick={() => runSignalsTask(t.id)}
                         disabled={disabled}
                         className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
@@ -1796,6 +1812,7 @@ export function AskAI({
                     return (
                       <button
                         key={t.id}
+                        title={taskHint(t.label)}
                         onClick={() => runSignalsTask(t.id)}
                         disabled={disabled}
                         className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
@@ -1816,7 +1833,7 @@ export function AskAI({
                         key={t.id}
                         onClick={() => runSignalsTask(t.id)}
                         disabled={disabled}
-                        title={noSignals ? "Add signals first" : undefined}
+                        title={noSignals ? "Add signals first" : taskHint(t.label)}
                         className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {runningSignalsTask === t.id ? "Running…" : t.label}
@@ -1835,7 +1852,7 @@ export function AskAI({
                         key={t.id}
                         onClick={() => runSignalsTask(t.id)}
                         disabled={disabled}
-                        title={noSignals ? "Add signals first" : undefined}
+                        title={noSignals ? "Add signals first" : taskHint(t.label)}
                         className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {runningSignalsTask === t.id ? "Running…" : t.label}
@@ -1854,7 +1871,7 @@ export function AskAI({
                         key={t.id}
                         onClick={() => runSignalsTask(t.id)}
                         disabled={disabled}
-                        title={noSignals ? "Add signals first" : undefined}
+                        title={noSignals ? "Add signals first" : taskHint(t.label)}
                         className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {runningSignalsTask === t.id ? "Running…" : t.label}
@@ -2074,7 +2091,7 @@ export function AskAI({
                         key={t.id}
                         onClick={() => runMatrixTask(t.id)}
                         disabled={disabled}
-                        title={noDot ? "Select a signal on the Matrix first" : noAxisPair ? "Select 2 axis candidates first" : undefined}
+                        title={noDot ? "Select a signal on the Matrix first" : noAxisPair ? "Select 2 axis candidates first" : taskHint(t.label)}
                         className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {runningMatrixTask === t.id ? "Running…" : t.label}
@@ -2189,6 +2206,7 @@ export function AskAI({
                     return (
                       <button
                         key={t.id}
+                        title={taskHint(t.label)}
                         onClick={() => runKnowledgeTask(t.id)}
                         disabled={disabled}
                         className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
@@ -2240,6 +2258,7 @@ export function AskAI({
                     return (
                       <button
                         key={t.id}
+                        title={taskHint(t.label)}
                         onClick={() => runHomeTask(t.id)}
                         disabled={disabled}
                         className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
@@ -2339,6 +2358,7 @@ export function AskAI({
                     return (
                       <button
                         key={t.id}
+                        title={taskHint(t.label)}
                         onClick={() => runSettingsTask(t.id)}
                         disabled={disabled}
                         className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"

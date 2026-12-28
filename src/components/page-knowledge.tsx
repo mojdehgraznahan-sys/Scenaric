@@ -1,6 +1,7 @@
 "use client";
 
 // Knowledge Base — faithful Tailwind/shadcn port of the handoff page-knowledge.jsx.
+import { Term } from "@/components/term";
 import * as React from "react";
 import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
@@ -436,7 +437,7 @@ export function PageKnowledge() {
             <div>
               <div className="text-[13.5px] font-semibold text-brand-orange700">Nothing uploaded yet?</div>
               <div className="mt-0.5 text-xs text-brand-orange700">
-                Get a head start — pull recent STEEP news and scan for local actors relevant to this project, both via live web
+                Get a head start — pull recent <Term id="steep">STEEP</Term> news and scan for local actors relevant to this project, both via live web
                 research.
               </div>
             </div>
@@ -783,7 +784,9 @@ export function PageKnowledge() {
                 />
               </div>
               <div>
-                <Label className="mb-1.5 block text-xs">STEEP tag</Label>
+                <Label className="mb-1.5 block text-xs">
+                  <Term id="steep">STEEP</Term> tag
+                </Label>
                 <Select value={inviteForm.tag || "none"} onValueChange={(v) => setInviteForm((f) => ({ ...f, tag: v === "none" ? "" : (v as SteepTag) }))}>
                   <SelectTrigger>
                     <SelectValue />

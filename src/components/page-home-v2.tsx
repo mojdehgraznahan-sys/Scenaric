@@ -22,6 +22,7 @@
 // this build — see HANDOVER.md), every scenario computes to the same (0,0) quadrant. That's
 // the correct, expected behavior for a feature whose whole point is "relative evidence, not a
 // forecast" — not a bug to work around.
+import { Term } from "@/components/term";
 import { focusTarget } from "@/lib/target-focus";
 import * as React from "react";
 import { Icons } from "@/lib/icons";
@@ -77,7 +78,7 @@ function HomeCard({
   children,
   flex,
 }: {
-  title: string;
+  title: React.ReactNode;
   sub?: string;
   right?: React.ReactNode;
   children: React.ReactNode;
@@ -718,7 +719,7 @@ export function PageHomeV2({ top }: { top?: React.ReactNode }) {
             </HomeCard>
             <div className="flex min-w-0 flex-col gap-3.5">
               <HomeCard
-                title="Route health"
+                title={<Term id="route_health">Route health</Term>}
                 sub={`Toward ${target.name}`}
                 right={
                   <button onClick={() => navigate("/strategy?tab=plan")} className="text-[12.5px] font-medium text-muted-foreground hover:text-brand-dark">
@@ -771,7 +772,11 @@ export function PageHomeV2({ top }: { top?: React.ReactNode }) {
 
         {/* Scenario momentum */}
         <HomeCard
-          title="Scenario momentum"
+          title={
+            <>
+              Scenario <Term id="momentum">momentum</Term>
+            </>
+          }
           sub="Which futures are gaining ground, based on how their events have changed over the last 12 weeks. ◆ marks an event that occurred."
           right={
             <button onClick={() => navigate("/monitoring")} className="text-[12.5px] font-medium text-muted-foreground hover:text-brand-dark">
