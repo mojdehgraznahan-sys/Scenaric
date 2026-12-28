@@ -103,10 +103,12 @@ export async function getPostSignInPath(): Promise<"/onboarding" | "/projects"> 
   } = await supabase.auth.getUser();
   if (!user) return "/projects";
 
-  const [{ data: role }, { count, error }] = await Promise.all([
-    supabase.rpc("current_org_role"),
-    supabase.from("projects").select("id", { count: "exact", head: true }),
-  ]);
+  // Count only this workspace's projects: the shared read-only sample (0077) is readable by
+  // everyone, and must not stop a brand-new user from going to onboarding.
+  const { data: sampleId } = await supabase.rpc("sample_project_id");
+  let projects = supabase.from("projects").select("id", { count: "exact", head: true });
+  if (sampleId) projects = projects.neq("id", sampleId);
+  const [{ data: role }, { count, error }] = await Promise.all([supabase.rpc("current_org_role"), projects]);
   if (error) return "/projects";
   return role !== "viewer" && (count ?? 0) === 0 ? "/onboarding" : "/projects";
 }
