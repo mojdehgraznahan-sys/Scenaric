@@ -39,3 +39,57 @@ export type TermId = keyof typeof GLOSSARY;
 export function define(id: TermId): string {
   return GLOSSARY[id];
 }
+
+/* ─────────────────────────── The Glossary page (/glossary) ─────────────────────────── */
+
+// Groups in the order users meet the terms, matching the steps.
+export const GLOSSARY_GROUPS = ["Setup", "Signals", "Matrix", "Futures", "Monitoring", "Strategy"] as const;
+export type GlossaryGroup = (typeof GLOSSARY_GROUPS)[number];
+
+export interface GlossaryEntry {
+  id: TermId;
+  name: string;
+  group: GlossaryGroup;
+  // Where the term is used, for "Where you'll see it".
+  where: { label: string; route: string };
+}
+
+const at = (label: string, route: string) => ({ label, route });
+
+const META: Record<TermId, Omit<GlossaryEntry, "id">> = {
+  focal_question: { name: "Focal question", group: "Setup", where: at("Settings › Project", "/settings#focal-question") },
+  force: { name: "Force (driving force)", group: "Signals", where: at("Signals", "/signals") },
+  steep: { name: "STEEP", group: "Signals", where: at("Signals", "/signals") },
+  poles: { name: "The two ends of a force", group: "Signals", where: at("Signals", "/signals") },
+  event: { name: "Event", group: "Signals", where: at("Signals", "/signals") },
+  wildcard: { name: "Wildcard", group: "Signals", where: at("Signals", "/signals") },
+  critical_uncertainty: { name: "Critical uncertainty (Shapes your futures)", group: "Matrix", where: at("Matrix", "/matrix") },
+  predetermined: { name: "Predetermined (Plan around it)", group: "Matrix", where: at("Matrix", "/matrix") },
+  monitor_zone: { name: "Keep an eye on it", group: "Matrix", where: at("Matrix", "/matrix") },
+  background_zone: { name: "Set aside", group: "Matrix", where: at("Matrix", "/matrix") },
+  axis: { name: "Axis", group: "Matrix", where: at("Matrix", "/matrix") },
+  future: { name: "Future", group: "Futures", where: at("Futures", "/futures") },
+  desirability: { name: "Desirability", group: "Futures", where: at("Futures", "/futures") },
+  target: { name: "Target future", group: "Futures", where: at("Monitoring", "/monitoring") },
+  storyline: { name: "Storyline (walking back)", group: "Futures", where: at("Storyline", "/storyline") },
+  momentum: { name: "Momentum", group: "Monitoring", where: at("Monitoring", "/monitoring") },
+  route_health: { name: "Route health", group: "Monitoring", where: at("Strategy", "/strategy") },
+  lever: { name: "Lever", group: "Strategy", where: at("Strategy › Plan", "/strategy?tab=plan") },
+  blocker: { name: "Blocker", group: "Strategy", where: at("Strategy › Plan", "/strategy?tab=plan") },
+  no_regret: { name: "No-regret move", group: "Strategy", where: at("Strategy › Plan", "/strategy?tab=plan") },
+  shaping: { name: "Shaping move", group: "Strategy", where: at("Strategy › Plan", "/strategy?tab=plan") },
+  hedge: { name: "Hedge", group: "Strategy", where: at("Strategy › Plan", "/strategy?tab=plan") },
+  wind_tunnel: { name: "Wind tunnel", group: "Strategy", where: at("Strategy › Wind tunnel", "/strategy?tab=wind") },
+  robust: { name: "Robust", group: "Strategy", where: at("Strategy › Wind tunnel", "/strategy?tab=wind") },
+  partial: { name: "Partial", group: "Strategy", where: at("Strategy › Wind tunnel", "/strategy?tab=wind") },
+  depends_on_target: { name: "Depends on target", group: "Strategy", where: at("Strategy › Wind tunnel", "/strategy?tab=wind") },
+  hedge_option: { name: "Hedge (option)", group: "Strategy", where: at("Strategy › Wind tunnel", "/strategy?tab=wind") },
+};
+
+/** Every term for the Glossary page, grouped in step order. */
+export const GLOSSARY_ENTRIES: GlossaryEntry[] = GLOSSARY_GROUPS.flatMap((g) =>
+  (Object.keys(META) as TermId[]).filter((id) => META[id].group === g).map((id) => ({ id, ...META[id] }))
+);
+
+/** The term's anchor on the Glossary page: /glossary#wind-tunnel. */
+export const glossaryAnchor = (id: TermId) => id.replace(/_/g, "-");

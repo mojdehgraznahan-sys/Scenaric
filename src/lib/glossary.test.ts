@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { GLOSSARY } from "./glossary";
+import { GLOSSARY, GLOSSARY_ENTRIES, GLOSSARY_GROUPS, glossaryAnchor } from "./glossary";
 
 describe("glossary", () => {
   it("every definition is one short line in plain words", () => {
@@ -27,5 +27,21 @@ describe("glossary", () => {
       while ((m = re.exec(text))) used.add(m[1] ?? m[2]);
     }
     for (const id of Array.from(used)) expect(GLOSSARY, `missing glossary entry: ${id}`).toHaveProperty(id);
+  });
+});
+
+describe("glossary page entries", () => {
+  it("lists every term once, each with a name, a group and where it's used", () => {
+    expect(GLOSSARY_ENTRIES.map((e) => e.id).sort()).toEqual(Object.keys(GLOSSARY).sort());
+    for (const e of GLOSSARY_ENTRIES) {
+      expect(e.name, e.id).toBeTruthy();
+      expect(e.where.route.startsWith("/"), e.id).toBe(true);
+    }
+  });
+  it("keeps groups in step order and anchors unique", () => {
+    const order = GLOSSARY_ENTRIES.map((e) => GLOSSARY_GROUPS.indexOf(e.group));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    const anchors = GLOSSARY_ENTRIES.map((e) => glossaryAnchor(e.id));
+    expect(new Set(anchors).size).toBe(anchors.length);
   });
 });

@@ -7,6 +7,7 @@
 // are each a fixed task menu, several PLUS a real grounded "Ask anything…" freeform input
 // alongside it (ScenarioChatPanel). Every other page keeps the original canned-reply demo
 // behavior untouched.
+import Link from "next/link";
 import { define } from "@/lib/glossary";
 import * as React from "react";
 import { Icons } from "@/lib/icons";
@@ -1484,7 +1485,12 @@ export function AskAI({
                 <Icons.Sparkle size={14} stroke="#F97316" />
               </span>
               <div className="flex-1">
-                <div className="text-sm font-semibold tracking-[-0.01em]">Ask AI</div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-sm font-semibold tracking-[-0.01em]">Ask AI</span>
+                  <Link href="/glossary" onClick={() => setOpen(false)} className="text-[11px] font-medium text-brand-orange700 hover:underline">
+                    What these words mean
+                  </Link>
+                </div>
                 <div className="font-mono text-[11px] tracking-[0.04em] text-text-3">
                   {context === "matrix"
                     ? "MATRIX MODE · SCOPED TASKS ONLY"

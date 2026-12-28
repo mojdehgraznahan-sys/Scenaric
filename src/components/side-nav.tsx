@@ -139,12 +139,19 @@ export function SideNav({ navigate, page }: { navigate: Navigate; page: string }
         ))}
 
         {!collapsed && <div className={SEC_LABEL}>ACCOUNT</div>}
+        {/* What the method's words mean (glossary.ts); open on every page, projects list included. */}
+        <NavItem
+          item={{ id: "glossary", label: "Glossary", icon: <Icons.File size={14} /> }}
+          active={page === "glossary"}
+          collapsed={collapsed}
+          onClick={() => navigate("/glossary")}
+          groupStart={collapsed}
+        />
         <NavItem
           item={{ id: "settings", label: "Settings", icon: <Icons.Settings size={14} /> }}
           active={page === "settings"}
           collapsed={collapsed}
           onClick={() => navigate("/settings")}
-          groupStart={collapsed}
           disabled={page === "projects"}
         />
         {store.user.isSuperAdmin && (
