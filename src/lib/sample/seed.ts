@@ -21,13 +21,27 @@ async function insert<T extends keyof Database["public"]["Tables"]>(db: Admin, t
   if (error) throw new Error(`[sample] couldn't write ${String(table)}: ${error.message}`);
 }
 
-/** Creates the sample project in `orgId` and returns its id. */
+/**
+ * Creates the sample project in `orgId` and returns its id. If any step fails, the half-written
+ * project is deleted again (everything cascades from it), so a failure never leaves a broken
+ * sample that every user could open.
+ */
 export async function seedSampleProject(db: Admin, opts: { orgId: string; name: string; createdBy: string | null; now?: Date }): Promise<string> {
+  const projectId = crypto.randomUUID();
+  try {
+    await writeSample(db, projectId, opts);
+    return projectId;
+  } catch (err) {
+    await db.from("projects").delete().eq("id", projectId);
+    throw err;
+  }
+}
+
+async function writeSample(db: Admin, projectId: string, opts: { orgId: string; name: string; createdBy: string | null; now?: Date }): Promise<void> {
   const now = opts.now ?? new Date();
   const S = SAMPLE;
   const startYear = now.getFullYear();
   const targetYear = startYear + S.project.targetOffset;
-  const projectId = uuid();
   const pid = { project_id: projectId };
 
   // ── Project, settings (every scheduled job off), answers, story ──
@@ -107,10 +121,21 @@ export async function seedSampleProject(db: Admin, opts: { orgId: string; name: 
       };
     })
   );
+  // A dragged placement must agree with its answers (enforce_matrix_placement_mapping, 0068):
+  // the impact answer follows the height, and anything right of centre could go either way.
   await insert(
     db,
     "matrix_placements",
-    S.placements.map((p) => ({ ...pid, signal_id: forceId[p.force], x: p.x, y: p.y, confirmed: true, plausible: "plausible" in p ? p.plausible : null, placed_by: "drag" as const }))
+    S.placements.map((p) => ({
+      ...pid,
+      signal_id: forceId[p.force],
+      x: p.x,
+      y: p.y,
+      confirmed: true,
+      impact_answer: p.y < 30 ? ("completely" as const) : p.y < 50 ? ("somewhat" as const) : ("no" as const),
+      plausible: p.x > 50 ? ("both" as const) : "plausible" in p ? p.plausible : null,
+      placed_by: "drag" as const,
+    }))
   );
   const axesId = uuid();
   await insert(db, "axes", [
@@ -181,7 +206,8 @@ export async function seedSampleProject(db: Admin, opts: { orgId: string; name: 
         scenario_id: scenarioId[f.key],
         start_year: startYear,
         target_year: targetYear,
-        year: Math.min(targetYear, startYear + c.year),
+        // A chain step falls after this year and no later than the target (0052).
+        year: Math.min(targetYear, startYear + Math.max(1, c.year)),
         sort: i,
         title: c.title,
         why: c.why,
@@ -332,5 +358,4 @@ export async function seedSampleProject(db: Admin, opts: { orgId: string; name: 
     }))
   );
 
-  return projectId;
 }

@@ -174,15 +174,24 @@ function BackfillCard() {
 function SampleProjectCard() {
   const store = useStore();
   const [state, setState] = React.useState<"idle" | "working" | "done" | "error">("idle");
+  // Super admins only see this page, so the real reason is shown rather than "check the logs".
+  const [detail, setDetail] = React.useState<string | null>(null);
   const refresh = async () => {
     setState("working");
+    setDetail(null);
     try {
-      await refreshSampleProject();
+      const res = await refreshSampleProject();
+      if (!res.ok) {
+        setDetail(res.error);
+        setState("error");
+        return;
+      }
       setState("done");
       // Pick up the new sample's id (the old one was replaced).
       window.setTimeout(() => window.location.reload(), 600);
     } catch (err) {
       console.error("[admin] sample refresh failed", err);
+      setDetail(err instanceof Error ? err.message : String(err));
       setState("error");
     }
   };
@@ -194,7 +203,11 @@ function SampleProjectCard() {
           {store.sampleProject ? `${store.sampleProject.name} is live for every signed-in user, read-only.` : "Not created yet."} Refreshing replaces it
           with a fresh copy and brings its dates up to date.
         </div>
-        {state === "error" && <div className="mt-1 text-[12.5px] text-[#B91C1C]">Couldn&apos;t refresh the sample. Check the server logs.</div>}
+        {state === "error" && (
+          <div className="mt-1 text-[12.5px] text-[#B91C1C]">
+            Couldn&apos;t create the sample{detail ? `: ${detail}` : "."}
+          </div>
+        )}
         {state === "done" && <div className="mt-1 text-[12.5px] text-[#047857]">Done. Reloading…</div>}
       </div>
       <Button variant="dark" size="sm" disabled={state === "working"} onClick={() => void refresh()}>

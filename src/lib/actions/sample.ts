@@ -28,8 +28,22 @@ export async function getSampleProject(): Promise<SampleProject | null> {
   return data ?? null;
 }
 
-/** Admin: create the sample, or replace it with a fresh copy (which also brings its dates up to date). */
-export async function refreshSampleProject(): Promise<{ projectId: string }> {
+/**
+ * Admin: create the sample, or replace it with a fresh copy (which also brings its dates up to
+ * date). Returns the reason on failure rather than throwing, since production hides thrown
+ * messages from server actions and only super admins call this.
+ */
+export async function refreshSampleProject(): Promise<{ ok: true; projectId: string } | { ok: false; error: string }> {
+  try {
+    return { ok: true, projectId: await refreshSample() };
+  } catch (err) {
+    console.error("[sample] refresh failed", err);
+    const e = err as { message?: string; details?: string; hint?: string };
+    return { ok: false, error: [e.message, e.details, e.hint].filter(Boolean).join(" · ") || "Unknown error" };
+  }
+}
+
+async function refreshSample(): Promise<string> {
   const supabase = createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) throw new ForbiddenError("Super admin access required.");
@@ -48,11 +62,24 @@ export async function refreshSampleProject(): Promise<{ projectId: string }> {
   if (deleteError) throw deleteError;
   const projectId = await seedSampleProject(admin, { orgId: org.id, name: SAMPLE.project.name, createdBy: null });
   revalidatePath("/projects");
-  return { projectId };
+  return projectId;
 }
 
-/** "Make my own copy": the sample, editable, in the signed-in user's workspace. Returns its id. */
-export async function copySampleProject(): Promise<{ projectId: string }> {
+/**
+ * "Make my own copy": the sample, editable, in the signed-in user's workspace. Returns the new
+ * project's id, or the reason it couldn't (returned, not thrown, so the user sees it in production).
+ */
+export async function copySampleProject(): Promise<{ ok: true; projectId: string } | { ok: false; error: string }> {
+  try {
+    return { ok: true, projectId: await copySample() };
+  } catch (err) {
+    console.error("[sample] copy failed", err);
+    if (err instanceof ValidationError || err instanceof ForbiddenError) return { ok: false, error: err.message };
+    return { ok: false, error: "Couldn't make the copy. Try again in a moment." };
+  }
+}
+
+async function copySample(): Promise<string> {
   const supabase = createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) throw new ForbiddenError("Please sign in again.");
@@ -72,5 +99,5 @@ export async function copySampleProject(): Promise<{ projectId: string }> {
 
   const projectId = await seedSampleProject(admin, { orgId, name, createdBy: auth.user.id });
   revalidatePath("/projects");
-  return { projectId };
+  return projectId;
 }

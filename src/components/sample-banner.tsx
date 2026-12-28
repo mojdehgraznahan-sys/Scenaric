@@ -17,13 +17,16 @@ export function SampleBanner() {
     setCopying(true);
     setError(null);
     try {
-      const { projectId } = await copySampleProject();
+      const res = await copySampleProject();
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
       await store.refreshProjects();
-      store.setActiveProjectId(projectId);
+      store.setActiveProjectId(res.projectId);
       navigate("/home");
-    } catch (err) {
-      const msg = err instanceof Error && err.message.length < 200 ? err.message : "";
-      setError(msg || "Couldn't make the copy. Try again in a moment.");
+    } catch {
+      setError("Couldn't make the copy. Try again in a moment.");
     } finally {
       setCopying(false);
     }
