@@ -46,7 +46,20 @@ const config: Config = {
           ink2: "#29243D",
         },
         "border-strong": "#D1D5DB",
+        // Grey text, darkest to lightest: text-1, text-2, muted-foreground (#6B7280), text-3.
+        "text-1": "#374151",
+        "text-2": "#4B5563",
         "text-3": "#9CA3AF",
+        // Hairline dividers and quiet fills (tags, selected rows); subtle is the hover fill.
+        hairline: "#F3F4F6",
+        subtle: "#F9FAFB",
+
+        // Status colours. DEFAULT is the text colour on the light bg; strong is for solid fills
+        // and icons. Use these instead of typing hex values (e.g. text-danger bg-danger-bg).
+        danger: { DEFAULT: "#B91C1C", strong: "#EF4444", hover: "#DC2626", bg: "#FEF2F2", border: "#FECACA" },
+        warning: { DEFAULT: "#92400E", strong: "#B45309", bg: "#FFFBEB", border: "#FDE68A" },
+        success: { DEFAULT: "#065F46", strong: "#047857", bg: "#ECFDF5", border: "#A7F3D0" },
+        info: { DEFAULT: "#1D4ED8", bg: "#EFF6FF", border: "#BFDBFE" },
 
         // STEEP category colors
         steep: {
@@ -60,6 +73,16 @@ const config: Config = {
       fontFamily: {
         sans: ["var(--font-geist-sans)", "Geist", "ui-sans-serif", "system-ui", "sans-serif"],
         mono: ["var(--font-geist-mono)", "Geist Mono", "ui-monospace", "SF Mono", "Menlo", "monospace"],
+      },
+      // The app's type scale, on top of Tailwind's xs (12px), sm (14px) and lg (18px). These set
+      // the size only (no line height), so they are drop-in swaps for text-[12.5px] and the like.
+      fontSize: {
+        "2xs": "10.5px", // mono labels, badges
+        meta: "11.5px", // secondary lines, timestamps
+        ui: "12.5px", // dense UI text: lists, helper text
+        body: "13px", // default body and controls
+        "title-sm": "15px", // card titles
+        title: "22px", // page titles
       },
       width: {
         nav: "204px",
@@ -80,6 +103,10 @@ const config: Config = {
       boxShadow: {
         card: "0 1px 2px rgba(15,23,42,.04), 0 1px 3px rgba(15,23,42,.04)",
         elev: "0 8px 24px rgba(15,23,42,.08), 0 2px 6px rgba(15,23,42,.04)",
+        menu: "0 8px 24px rgba(15,23,42,.12)",
+        drawer: "0 20px 60px rgba(15,23,42,.25), 0 6px 16px rgba(15,23,42,.08)",
+        modal: "0 30px 80px rgba(15,23,42,.25), 0 8px 24px rgba(15,23,42,.12)",
+        focus: "0 0 0 3px rgba(249,115,22,.2)",
       },
     },
   },

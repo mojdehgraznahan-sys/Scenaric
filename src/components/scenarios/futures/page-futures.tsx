@@ -15,6 +15,7 @@ import * as React from "react";
 import { PastFuturesButton } from "./past-futures";
 import { keepNewestFutures } from "@/lib/actions/past-futures";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
 import { useFutures } from "@/lib/use-futures";
@@ -247,8 +248,13 @@ function NarrativeReader({
   const F = (t: string) => fmt(t, year, startYear);
 
   return (
-    <div onClick={onClose} className="fixed inset-0 z-[100] flex items-stretch justify-center bg-[rgba(30,27,46,0.4)] p-4 py-7">
-      <div onClick={(e) => e.stopPropagation()} className="flex w-full max-w-[940px] flex-col overflow-hidden rounded-xl bg-white">
+    <Modal
+      onClose={onClose}
+      label={s.name}
+      dismissable={!busy}
+      containerClassName="items-stretch p-4 py-7"
+      className="max-h-none max-w-[940px] overflow-hidden"
+    >
         <div className="flex flex-wrap items-center gap-1 border-b border-[#F3F4F6] px-3 py-2.5">
           {scenarios.map((x) => (
             <button
@@ -407,8 +413,7 @@ function NarrativeReader({
             </Button>
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 

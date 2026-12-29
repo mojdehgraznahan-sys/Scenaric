@@ -13,6 +13,8 @@ import type { Quadrant, SteepCategory } from "@/lib/types";
 import { checkAxisIndependence, type IndependenceResult } from "@/lib/actions/ai-matrix";
 import { axisMeta } from "./axis-data";
 import { mxQuadrantOf } from "@/lib/matrix-v3-mapping";
+import { Modal } from "@/components/ui/modal";
+import { toast } from "@/lib/toast";
 
 const QUAD_COLOR: Record<Quadrant, string> = { TL: "#3B82F6", TR: "#10B981", BL: "#EF4444", BR: "#F97316" };
 const QUAD_TINT: Record<Quadrant, string> = { TL: "#EFF6FF", TR: "#FFF7ED", BL: "#FEF2F2", BR: "rgba(245,243,255,0.6)" };
@@ -26,9 +28,6 @@ const CAT_COLOR: Record<SteepCategory, string> = {
   Political: "#EF4444",
 };
 
-interface FmWindow extends Window {
-  FM_toast?: (opts: { message: string; actionText?: string; action?: string; duration?: number }) => void;
-}
 
 export function BuildScenariosModal({
   open,
@@ -149,8 +148,7 @@ export function BuildScenariosModal({
         localStorage.removeItem("fm.reaxReview");
       } catch {}
       onClose();
-      const w = window as FmWindow;
-      if (w.FM_toast) w.FM_toast({ message: "Your four futures are ready", actionText: "Open Futures", action: "open-canvas", duration: 4000 });
+      toast({ message: "Your four futures are ready", actionText: "Open Futures", action: "open-canvas", duration: 4000 });
       if (openCanvas && navigate) navigate("/futures");
     } catch (err) {
       console.error("[matrix] buildScenarios failed", err);
@@ -160,26 +158,20 @@ export function BuildScenariosModal({
     }
   };
 
-  // Esc close, body lock, Enter = primary.
+  // Enter = primary. (Escape, the click outside and the scroll lock come from Modal.)
   React.useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
       if (e.key === "Enter") {
         const tag = (document.activeElement && document.activeElement.tagName) || "";
-        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON") return;
         if (step < 3) {
           if (axesValid) setStep((s) => s + 1);
         } else if (canBuild && !building) build();
       }
     };
     window.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
+    return () => window.removeEventListener("keydown", onKey);
   });
 
   if (!open) return null;
@@ -235,19 +227,7 @@ export function BuildScenariosModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Build your four futures"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      className="fade-in fixed inset-0 z-[1000] flex items-center justify-center bg-[rgba(30,27,46,0.40)] p-6 backdrop-blur-[4px]"
-    >
-      <div
-        onMouseDown={(e) => e.stopPropagation()}
-        className="slide-up relative flex max-h-[calc(100vh-48px)] w-full max-w-[640px] flex-col rounded-xl bg-white p-6 shadow-[0_30px_80px_rgba(15,23,42,0.25),0_8px_24px_rgba(15,23,42,0.12)]"
-      >
+    <Modal onClose={onClose} label="Build your four futures" className="max-w-[640px] p-6">
         <button
           onClick={onClose}
           aria-label="Close"
@@ -450,7 +430,6 @@ export function BuildScenariosModal({
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

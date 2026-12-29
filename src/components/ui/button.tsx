@@ -15,6 +15,10 @@ const buttonVariants = cva(
         soft: "bg-brand-orangeLight text-brand-orange700 border-brand-orange100 hover:bg-[#FEEBD2]",
         dark: "bg-brand-dark text-white border-brand-dark hover:bg-[#2c2742]",
         onInk: "bg-white/[0.08] text-white border-white/20 hover:bg-white/[0.15]",
+        // Destructive: solid for the final "Delete" in a confirmation, ghost for a delete action
+        // that sits among other buttons (it asks to confirm first).
+        danger: "bg-danger-strong text-white border-danger-strong hover:bg-danger-hover hover:border-danger-hover",
+        dangerGhost: "bg-transparent text-danger border-border hover:bg-danger-bg hover:border-danger-border",
       },
       size: {
         default: "px-4 py-2.5 text-sm",

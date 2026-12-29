@@ -1,33 +1,16 @@
 "use client";
 
-// App-wide toast (survives page navigation). Triggered via window.FM_toast(opts).
-// Domain-specific (undo re-axis / open-canvas); coexists with the shadcn Toaster.
+// The app's one toast (survives page navigation). Shows whatever toast() in lib/toast.ts sends.
 import * as React from "react";
 import type { Navigate } from "@/lib/use-navigate";
+import { onToast, type ToastOpts } from "@/lib/toast";
 
 const { useState, useEffect } = React;
-
-export interface ToastOpts {
-  message: string;
-  actionText?: string;
-  action?: "open-canvas";
-  duration?: number;
-}
-
-interface FmWindow extends Window {
-  FM_toast?: (opts: ToastOpts) => void;
-}
 
 export function GlobalToast({ navigate }: { navigate: Navigate }) {
   const [toast, setToast] = useState<(ToastOpts & { ts: number }) | null>(null);
 
-  useEffect(() => {
-    const w = window as FmWindow;
-    w.FM_toast = (opts: ToastOpts) => setToast({ ...opts, ts: Date.now() });
-    return () => {
-      if (w.FM_toast) delete w.FM_toast;
-    };
-  }, []);
+  useEffect(() => onToast((opts) => setToast({ ...opts, ts: Date.now() })), []);
 
   useEffect(() => {
     if (!toast) return;
@@ -43,7 +26,7 @@ export function GlobalToast({ navigate }: { navigate: Navigate }) {
   };
 
   return (
-    <div className="fm-toast-in fixed bottom-6 right-6 z-[2000] flex items-center gap-3.5 rounded-[9px] bg-brand-dark px-3.5 py-2.5 text-[13px] text-white shadow-[0_12px_30px_rgba(15,23,42,0.22)]">
+    <div role="status" className="fm-toast-in fixed bottom-6 right-6 z-[2000] flex max-w-[420px] items-center gap-3.5 rounded-[9px] bg-brand-dark px-3.5 py-2.5 text-[13px] text-white shadow-[0_12px_30px_rgba(15,23,42,0.22)]">
       <span>{toast.message}</span>
       {toast.actionText && (
         <button onClick={doAction} className="border-0 bg-transparent p-0 text-[13px] font-semibold text-[#FDBA74]">

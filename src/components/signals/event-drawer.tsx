@@ -2,11 +2,11 @@
 
 // Signals Library v2 (design/handoff/2026-09-28) — ported from the reference build's
 // SLEventDrawer, replacing the old flip-card back face entirely (no more Signal<->Event flip;
-// clicking any event dot/row opens this instead). Overlay + fixed right panel, same convention
-// as ask-ai.tsx's drawer (fixed bottom-4 right-4 top-4, rounded-[18px]).
+// clicking any event dot/row opens this instead). A right-side drawer (ui/modal.tsx).
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Chip } from "@/components/chip";
 import { Stars } from "@/lib/icons";
@@ -37,11 +37,7 @@ export function EventDrawer({ ev, signals, onClose, onLink, onUnlink, onMarkHapp
   const possible = ev.status === "possible";
 
   return (
-    <div onClick={onClose} className="fade-in fixed inset-0 z-[150] bg-[rgba(15,23,42,0.25)]">
-      <aside
-        onClick={(e) => e.stopPropagation()}
-        className="slide-up fixed bottom-4 right-4 top-4 z-[151] flex w-[min(420px,calc(100%-2rem))] flex-col gap-4 overflow-y-auto rounded-[18px] border border-border bg-white p-[22px] shadow-[0_20px_60px_rgba(15,23,42,0.25),0_6px_16px_rgba(15,23,42,0.08)]"
-      >
+    <Modal onClose={onClose} label={ev.title} variant="drawer" className="gap-4 p-[22px]">
         <div className="flex items-center justify-between">
           <Chip category={eventCategory(ev, signals)} />
           <button onClick={onClose} aria-label="Close" className="border-0 bg-transparent p-0 text-base text-muted-foreground">
@@ -152,7 +148,6 @@ export function EventDrawer({ ev, signals, onClose, onLink, onUnlink, onMarkHapp
             Mark as happened
           </Button>
         )}
-      </aside>
-    </div>
+    </Modal>
   );
 }

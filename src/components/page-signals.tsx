@@ -58,6 +58,7 @@ import { EventDrawer } from "@/components/signals/event-drawer";
 import { isForceCheckStale, type ForceCheck } from "@/lib/force-shape";
 import { arePolesWeak } from "@/lib/poles";
 import { StoryForcesPrompt, useStoryForcesStatus } from "@/components/project-setup/story-forces-prompt";
+import { toast } from "@/lib/toast";
 
 const CATEGORIES: Array<"All" | SteepCategory> = ["All", "Social", "Technology", "Economic", "Ecological", "Political"];
 
@@ -100,14 +101,7 @@ export function PageSignals() {
   const [newForceEvent, setNewForceEvent] = React.useState<EventItem | null>(null);
   const [pendingNewForceId, setPendingNewForceId] = React.useState<string | null>(null);
   const [addingToMatrixId, setAddingToMatrixId] = React.useState<string | null>(null);
-  const [toast, setToast] = React.useState<string | null>(null);
-
-  const showToast = React.useCallback((message: string) => setToast(message), []);
-  React.useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3800);
-    return () => clearTimeout(t);
-  }, [toast]);
+  const showToast = React.useCallback((message: string) => toast(message), []);
 
   const [checkTick, setCheckTick] = React.useState(0);
   const openEvent = events.find((e) => e.id === openEventId) ?? null;
@@ -951,11 +945,6 @@ export function PageSignals() {
         industry={store.project.industry}
       />
 
-      {toast && (
-        <div role="status" className="fixed bottom-5 left-5 z-[250] max-w-[420px] rounded-[10px] bg-brand-dark px-3.5 py-2.5 text-[13px] text-white shadow-[0_8px_24px_rgba(0,0,0,0.2)]">
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

@@ -13,7 +13,7 @@ import { useSearchParams } from "next/navigation";
 import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Pager, clampPage } from "@/components/ui/pager";
-import { toast } from "@/components/ui/use-toast";
+import { toast } from "@/lib/toast";
 import { StepNotReady } from "@/components/step-not-ready";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
@@ -639,7 +639,7 @@ export function PageMonitoring() {
                                   navigate(eventId ? `/signals?newForceFor=${eventId}` : "/signals");
                                 } catch (err) {
                                   console.error("[monitoring] send to signals failed", err);
-                                  toast({ title: "Couldn't send it to Signals. Try again." });
+                                  toast("Couldn't send it to Signals. Try again.");
                                 }
                               }}
                             >

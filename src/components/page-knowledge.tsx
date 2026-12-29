@@ -30,6 +30,7 @@ import { deriveForcesFromInsights } from "@/lib/actions/ai-signals-derive";
 import { listResearchSuggestions, confirmResearchSuggestion, dismissResearchSuggestion, type ResearchSuggestionRow } from "@/lib/actions/ai-research-suggestions";
 import { researchIndustry } from "@/lib/actions/ai-research-industry";
 import { hasDraftedForces, suggestForces } from "@/lib/actions/ai-suggest-forces";
+import { toast } from "@/lib/toast";
 
 const TYPE_OPTIONS = [
   { id: "Docs", icon: <Icons.File size={16} />, label: "Docs" },
@@ -76,12 +77,6 @@ interface InviteForm {
 }
 
 const EMPTY_INVITE_FORM: InviteForm = { participantName: "", participantEmail: "", role: "", tag: "", keyQuote: "", sourceId: "" };
-
-// Same window-global toast convention page-settings.tsx/page-monitoring.tsx already use
-// (GlobalToast in app-shell.tsx).
-interface FmWindow extends Window {
-  FM_toast?: (opts: { message: string; actionText?: string; action?: string; duration?: number }) => void;
-}
 
 export function PageKnowledge() {
   const store = useStore();
@@ -358,14 +353,11 @@ export function PageKnowledge() {
       setInviteOpen(false);
       setInviteForm(EMPTY_INVITE_FORM);
       await refresh();
-      const w = window as FmWindow;
-      if (w.FM_toast) {
-        w.FM_toast(
-          result.emailSent
-            ? { message: `Invite sent to ${result.interview.participant_email}` }
-            : { message: "Saved — but the invite email failed to send.", duration: 6000 }
-        );
-      }
+      toast(
+        result.emailSent
+          ? { message: `Invite sent to ${result.interview.participant_email}` }
+          : { message: "Saved, but the invite email failed to send.", duration: 6000 }
+      );
       if (!result.emailSent) console.error("[knowledge] invite email failed", result.emailError);
     } catch (err) {
       console.error("[knowledge] failed to invite participant", err);

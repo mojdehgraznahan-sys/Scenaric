@@ -419,14 +419,14 @@ function ProjectCard({
           onClick={(e) => e.stopPropagation()}
           className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-[11px] bg-white/[0.97] p-4 text-center backdrop-blur-[1px]"
         >
-          <div className="text-[12.5px] text-[#991B1B]">Delete &quot;{proj.name}&quot; permanently?</div>
+          <div className="text-ui text-danger">Delete &quot;{proj.name}&quot; permanently?</div>
           <div className="flex gap-2">
-            <button onClick={onConfirmDelete} className="rounded-md border-0 bg-[#EF4444] px-3 py-1.5 text-[12.5px] font-semibold text-white">
+            <Button variant="danger" size="sm" onClick={onConfirmDelete}>
               Delete
-            </button>
-            <button onClick={onCancelDelete} className="rounded-md border border-border bg-white px-3 py-1.5 text-[12.5px] text-brand-dark">
+            </Button>
+            <Button variant="ghost" size="sm" onClick={onCancelDelete}>
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}

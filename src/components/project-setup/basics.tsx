@@ -6,11 +6,12 @@
 // layout and copy; styling uses the app's Tailwind tokens.
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { inputClass } from "@/components/ui/input";
 import { HORIZONS, INDUSTRIES, horizonYears, type Horizon } from "@/lib/onboarding/config";
 
 export const FIELD_LABEL = "mb-1.5 block text-[13px] font-medium leading-[1.45] text-brand-dark";
-export const INPUT_CLASS =
-  "w-full rounded-md border border-border bg-white px-3 py-2.5 text-sm outline-none transition-[border,box-shadow] duration-150 placeholder:text-text-3 focus:border-brand-orange focus:shadow-[0_0_0_3px_rgba(249,115,22,0.2)] disabled:cursor-not-allowed disabled:opacity-60";
+/** Same as the app's inputClass (ui/input.tsx); kept under this name for the setup screens. */
+export const INPUT_CLASS = inputClass;
 
 export function HorizonCards({
   value,

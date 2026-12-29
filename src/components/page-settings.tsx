@@ -19,14 +19,9 @@ import type { UsageTotals, WorkspaceAiUsage } from "@/lib/ai/workspace-usage";
 import { AI_MODEL_LABEL } from "@/lib/ai/usage-cost";
 import { ScheduledJobsPanel } from "@/components/settings-scheduled-jobs";
 import { getScheduledJobsOverview, updateScheduledJobsLimit, type ScheduledJobsOverview } from "@/lib/actions/scheduled-jobs-settings";
+import { toast as showToast } from "@/lib/toast";
 
 const TABS = ["Project", "Team", "AI Analyst", "Integrations", "Billing"];
-
-// Same window-global toast convention page-monitoring.tsx already uses (GlobalToast in
-// app-shell.tsx).
-interface FmWindow extends Window {
-  FM_toast?: (opts: { message: string; actionText?: string; action?: string; duration?: number }) => void;
-}
 
 function Toggle({ on, onChange, disabled }: { on: boolean; onChange: (next: boolean) => void; disabled?: boolean }) {
   return (
@@ -73,10 +68,7 @@ export function PageSettings() {
     projectIdRef.current = projectId;
   }, [projectId]);
 
-  const toast = React.useCallback((message: string) => {
-    const w = window as FmWindow;
-    if (w.FM_toast) w.FM_toast({ message });
-  }, []);
+  const toast = React.useCallback((message: string) => showToast(message), []);
 
   // ---- AI Analyst tab ----
   const [aiSettings, setAiSettings] = React.useState<ProjectAiSettings | null>(null);

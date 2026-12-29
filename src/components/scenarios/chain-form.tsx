@@ -4,7 +4,12 @@
 // Futures card back (futures/chain-card-back.tsx) — add or edit one event in a scenario's chain.
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { inputClass } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import type { ChainEventResult } from "@/lib/actions/ai-futures";
+
+// The shared field look, in the compact size this inline form needs.
+const FIELD = cn(inputClass, "px-2 py-1.5");
 
 export const INFLUENCE_LABELS: Record<"high" | "some" | "none", string> = { high: "You can shape this", some: "You can nudge this", none: "Outside your control" };
 
@@ -62,28 +67,28 @@ export function StoryForm({
         </div>
       )}
       <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-2">
-        <select className="rounded-md border border-border px-2 text-sm" value={f.year} onChange={(e) => set({ year: +e.target.value })}>
+        <select className={FIELD} value={f.year} onChange={(e) => set({ year: +e.target.value })}>
           {years.map((y) => (
             <option key={y} value={y}>
               {y}
             </option>
           ))}
         </select>
-        <input className="rounded-md border border-border px-2 py-1.5 text-sm" value={f.title} placeholder="What happens? Short, concrete, observable" onChange={(e) => set({ title: e.target.value })} />
+        <input className={FIELD} value={f.title} placeholder="What happens? Short, concrete, observable" onChange={(e) => set({ title: e.target.value })} />
       </div>
       <span className="text-[11.5px] font-medium text-[#6B7280]">Leads to the next event because…</span>
-      <textarea className="rounded-md border border-border px-2 py-1.5 text-sm" rows={2} value={f.why} placeholder="Why this has to happen before the next step" onChange={(e) => set({ why: e.target.value })} />
+      <textarea className={cn(FIELD, "resize-y")} rows={2} value={f.why} placeholder="Why this has to happen before the next step" onChange={(e) => set({ why: e.target.value })} />
       <span className="text-[11.5px] font-medium text-[#6B7280]">Seen before in</span>
-      <input className="rounded-md border border-border px-2 py-1.5 text-sm" value={f.analog} placeholder="A precedent from another industry or region" onChange={(e) => set({ analog: e.target.value })} />
+      <input className={FIELD} value={f.analog} placeholder="A precedent from another industry or region" onChange={(e) => set({ analog: e.target.value })} />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2">
         <input
-          className="rounded-md border border-border px-2 py-1.5 text-sm"
+          className={FIELD}
           value={f.forces.join(", ")}
           placeholder="Forces, comma separated"
           onChange={(e) => set({ forces: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })}
         />
-        <input className="rounded-md border border-border px-2 py-1.5 text-sm" value={f.indicator} placeholder="Early indicator to watch" onChange={(e) => set({ indicator: e.target.value })} />
-        <input className="rounded-md border border-border px-2 py-1.5 text-sm" value={f.threshold} placeholder="Counts as happened when…" onChange={(e) => set({ threshold: e.target.value })} />
+        <input className={FIELD} value={f.indicator} placeholder="Early indicator to watch" onChange={(e) => set({ indicator: e.target.value })} />
+        <input className={FIELD} value={f.threshold} placeholder="Counts as happened when…" onChange={(e) => set({ threshold: e.target.value })} />
       </div>
       <div className="flex flex-wrap items-center gap-1">
         <span className="mr-1 text-[11.5px] font-medium text-[#6B7280]">Can you influence it?</span>

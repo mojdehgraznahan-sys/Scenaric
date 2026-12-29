@@ -231,7 +231,7 @@ export function ChainCardBack({
                       (confirmDel === e.id ? (
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-[12px] text-[#B91C1C]">Remove this event and its links?</span>
-                          <Button variant="ghost" size="sm" className="text-[#B91C1C]" onClick={() => remove(e.id)}>
+                          <Button variant="dangerGhost" size="sm" onClick={() => remove(e.id)}>
                             Remove
                           </Button>
                           <Button variant="ghost" size="sm" onClick={() => setConfirmDel(null)}>
@@ -252,7 +252,7 @@ export function ChainCardBack({
                           <Button variant="ghost" size="sm" disabled={i === evs.length - 1} title="Link to later events it also leads to" onClick={() => setLinking(e.id)}>
                             Link
                           </Button>
-                          <Button variant="ghost" size="sm" className="text-[#B91C1C]" onClick={() => setConfirmDel(e.id)}>
+                          <Button variant="dangerGhost" size="sm" onClick={() => setConfirmDel(e.id)}>
                             Remove
                           </Button>
                         </div>

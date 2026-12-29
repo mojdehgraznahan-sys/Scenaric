@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { listPastFutures, restorePastFutures, type PastFutureSet } from "@/lib/actions/past-futures";
+import { Modal } from "@/components/ui/modal";
 
 function errorText(err: unknown, fallback: string): string {
   const m = err instanceof Error ? err.message : "";
@@ -56,14 +57,6 @@ function PastFuturesPanel({ projectId, sets, onClose, onRestored }: { projectId:
   const [expanded, setExpanded] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !restoring) onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, restoring]);
-
   const restore = async (axesId: string) => {
     setRestoring(axesId);
     setError(null);
@@ -79,19 +72,7 @@ function PastFuturesPanel({ projectId, sets, onClose, onRestored }: { projectId:
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Past futures"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !restoring) onClose();
-      }}
-      className="fade-in fixed inset-0 z-[1000] flex items-center justify-center bg-[rgba(30,27,46,0.40)] p-6 backdrop-blur-[4px]"
-    >
-      <div
-        onMouseDown={(e) => e.stopPropagation()}
-        className="slide-up relative flex max-h-[calc(100vh-48px)] w-full max-w-[820px] flex-col gap-4 overflow-y-auto rounded-xl bg-white p-6 shadow-[0_30px_80px_rgba(15,23,42,0.25),0_8px_24px_rgba(15,23,42,0.12)]"
-      >
+    <Modal onClose={onClose} label="Past futures" dismissable={!restoring} className="max-w-[820px] gap-4 overflow-y-auto p-6">
         <button
           onClick={onClose}
           disabled={!!restoring}
@@ -186,7 +167,6 @@ function PastFuturesPanel({ projectId, sets, onClose, onRestored }: { projectId:
             </section>
           );
         })}
-      </div>
-    </div>
+    </Modal>
   );
 }

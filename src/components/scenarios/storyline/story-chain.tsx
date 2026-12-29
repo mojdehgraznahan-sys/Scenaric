@@ -658,7 +658,7 @@ export function StoryChain({
                   <Button variant="ghost" size="sm" disabled={idx.get(selEv.id) === evs.length - 1} onClick={() => setLinking(selEv.id)}>
                     Link
                   </Button>
-                  <Button variant="ghost" size="sm" className="text-[#B91C1C]" onClick={() => del(selEv.id)}>
+                  <Button variant="dangerGhost" size="sm" onClick={() => del(selEv.id)}>
                     Remove
                   </Button>
                 </div>

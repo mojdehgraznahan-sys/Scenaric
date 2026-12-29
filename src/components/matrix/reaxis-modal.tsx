@@ -25,6 +25,7 @@ import { checkAxisIndependence, type IndependenceResult } from "@/lib/actions/ai
 import { reaxisPreview, type ScenarioLogic } from "@/lib/actions/ai-scenarios";
 import { axisMeta } from "./axis-data";
 import { mxQuadrantOf } from "@/lib/matrix-v3-mapping";
+import { Modal } from "@/components/ui/modal";
 
 const ORDER: Quadrant[] = ["TL", "TR", "BL", "BR"];
 
@@ -70,15 +71,6 @@ export function ReAxisModal({
     setProgress(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-
-  React.useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && phase !== "applying") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose, phase]);
 
   // Every force in the top-right corner, confirmed or not, axes first.
   const placementBy = React.useMemo(() => new Map(store.matrixPlacements.map((p) => [p.signalId, p])), [store.matrixPlacements]);
@@ -200,19 +192,7 @@ export function ReAxisModal({
   const busy = phase === "applying";
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Change the two that shape your futures"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !busy) onClose();
-      }}
-      className="fade-in fixed inset-0 z-[1000] flex items-center justify-center bg-[rgba(30,27,46,0.40)] p-6 backdrop-blur-[4px]"
-    >
-      <div
-        onMouseDown={(e) => e.stopPropagation()}
-        className="slide-up relative flex max-h-[calc(100vh-48px)] w-full max-w-[760px] flex-col gap-4 overflow-y-auto rounded-xl bg-white p-6 shadow-[0_30px_80px_rgba(15,23,42,0.25),0_8px_24px_rgba(15,23,42,0.12)]"
-      >
+    <Modal open={open} onClose={onClose} label="Change the two that shape your futures" dismissable={!busy} className="max-w-[760px] gap-4 overflow-y-auto p-6">
         <button
           onClick={onClose}
           disabled={busy}
@@ -420,7 +400,6 @@ export function ReAxisModal({
             </button>
           </div>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

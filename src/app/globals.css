@@ -49,6 +49,13 @@
   }
 }
 
+@layer components {
+  /* Small uppercase section label ("IMPACT", "CURRENT PLAN"): one size, spacing and colour. */
+  .eyebrow {
+    @apply font-mono text-2xs uppercase tracking-[0.06em] text-text-3;
+  }
+}
+
 /* Custom scrollbar — used by scrollable panes (.scroll-y) */
 .scroll-y { overflow-y: auto; }
 .scroll-y::-webkit-scrollbar { width: 8px; height: 8px; }
