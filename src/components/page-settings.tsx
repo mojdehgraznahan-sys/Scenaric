@@ -255,16 +255,6 @@ export function PageSettings() {
           {tab === "Project" && (
             <div className="flex flex-col gap-[18px]">
               <SettingsProjectTab projectId={projectId} orgRole={store.user.orgRole} toast={toast} />
-
-              <div className="flex justify-between border-t border-[#F3F4F6] py-4">
-                <div>
-                  <div className="text-[13px] font-medium text-[#EF4444]">Reset prototype</div>
-                  <div className="text-xs text-muted-foreground">Clear all localStorage and return to landing.</div>
-                </div>
-                <button onClick={store.reset} className="rounded-md border border-[#FECACA] bg-transparent px-[11px] py-[7px] text-[13px] font-medium text-[#EF4444]">
-                  Reset
-                </button>
-              </div>
             </div>
           )}
 

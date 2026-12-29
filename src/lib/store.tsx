@@ -226,7 +226,9 @@ export interface Store {
   requestPasswordReset: (email: string) => Promise<{ error: string | null }>;
   /** Sets a new password for the signed-in user (reset page, Settings › Your profile). */
   updatePassword: (password: string, opts?: { signOutOtherDevices?: boolean }) => Promise<{ error: string | null }>;
-  signOut: () => Promise<void>;
+  /** Signs out and clears what this browser kept for the user. With redirectTo, also reloads there
+   * so nothing from the session stays in memory; without it (invite page) the page stays put. */
+  signOut: (opts?: { redirectTo?: string }) => Promise<void>;
   accountType: string;
   setAccountType: (v: string) => void;
   user: User;
@@ -429,7 +431,6 @@ export interface Store {
   setCriticalUncertainties: (v: string[]) => void;
   navCollapsed: boolean;
   setNavCollapsed: (v: boolean) => void;
-  reset: () => void;
 }
 
 const NO_PROJECT: Project = { name: "", role: "Owner", focal_question: "", horizon: "", industry: "", summary: "", created: "" };
@@ -582,9 +583,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [supabase]
   );
 
-  const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
-  }, [supabase]);
+  const signOut = useCallback(
+    async (opts?: { redirectTo?: string }) => {
+      await supabase.auth.signOut().catch((err) => console.error("[auth] sign out failed", err));
+      // The prototype-era fm.* keys (Ask AI history, drafts) belong to whoever was signed in; the
+      // nav's collapsed state is a browser preference and stays. scenaric.activeProject.<userId>
+      // is already per user, so it can stay too and reopens their project next time.
+      try {
+        Object.keys(window.localStorage)
+          .filter((k) => k.startsWith("fm.") && k !== "fm.navCollapsed")
+          .forEach((k) => window.localStorage.removeItem(k));
+        window.sessionStorage.clear();
+      } catch {
+        // Storage can be unavailable (private mode); signing out still worked.
+      }
+      if (opts?.redirectTo) window.location.href = opts.redirectTo;
+    },
+    [supabase]
+  );
 
   const [accountType, setAccountType] = usePersistentState("fm.accountType", "self");
 
@@ -1350,14 +1366,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setCriticalUncertainties,
     navCollapsed,
     setNavCollapsed,
-    reset: () => {
-      ["fm.accountType", "fm.onb.v2", "fm.scenarios", "fm.strategies", "fm.cu"].forEach((k) =>
-        window.localStorage.removeItem(k)
-      );
-      supabase.auth.signOut().finally(() => {
-        window.location.href = "/";
-      });
-    },
   };
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;

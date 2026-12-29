@@ -164,17 +164,83 @@ export function SideNav({ navigate, page }: { navigate: Navigate; page: string }
         )}
       </nav>
 
-      {/* User row */}
-      <div className={cn("flex min-h-[52px] items-center gap-2 border-t border-border px-[11px]", collapsed && "justify-center")}>
+      {/* User row: opens the account menu (sign out). */}
+      <UserMenu collapsed={collapsed} />
+    </aside>
+  );
+}
+
+function UserMenu({ collapsed }: { collapsed: boolean }) {
+  const store = useStore();
+  const [open, setOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const ref = React.useRef<HTMLDivElement>(null);
+
+  // Close on a click outside or Escape.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const signOut = async () => {
+    setSigningOut(true);
+    await store.signOut({ redirectTo: "/login" });
+  };
+
+  return (
+    <div ref={ref} className="relative border-t border-border">
+      {open && (
         <div
-          className="flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-semibold"
+          role="menu"
+          className={cn(
+            "absolute bottom-[calc(100%+6px)] z-50 w-[220px] rounded-lg border border-border bg-card p-1 shadow-[0_8px_24px_rgba(15,23,42,0.12)]",
+            collapsed ? "left-[7px]" : "left-[7px] right-[7px] w-auto"
+          )}
+        >
+          <div className="truncate px-2.5 pb-1.5 pt-1 text-xs text-muted-foreground" title={store.user.email}>
+            Signed in as <span className="font-medium text-brand-dark">{store.user.email}</span>
+          </div>
+          <button
+            role="menuitem"
+            onClick={signOut}
+            disabled={signingOut}
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] font-medium text-[#374151] hover:bg-[#F3F4F6] disabled:opacity-60"
+          >
+            <Icons.LogOut size={14} />
+            {signingOut ? "Signing out…" : "Sign out"}
+          </button>
+        </div>
+      )}
+      <button
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={collapsed ? "Account" : undefined}
+        className={cn(
+          "flex min-h-[52px] w-full items-center gap-2 px-[11px] text-left transition-colors hover:bg-[#F9FAFB]",
+          collapsed && "justify-center"
+        )}
+      >
+        <div
+          className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
           style={{ background: store.user.avatarColor || "#E5E7EB", color: store.user.avatarColor ? avatarFgFor(store.user.avatarColor) : "#6B7280" }}
         >
           {store.user.initials}
         </div>
         {!collapsed && (
           <div className="min-w-0 flex-1">
-            <div className="text-[12.5px] font-semibold text-brand-dark">{store.user.name || store.user.email}</div>
+            <div className="truncate text-[12.5px] font-semibold text-brand-dark">{store.user.name || store.user.email}</div>
             <div className="flex items-center gap-1.5 font-mono text-[10.5px] text-text-3">
               {store.user.orgRole ? ROLE_LABELS[store.user.orgRole].toUpperCase() : ""}
               {store.user.orgRole === "viewer" && (
@@ -186,8 +252,9 @@ export function SideNav({ navigate, page }: { navigate: Navigate; page: string }
             </div>
           </div>
         )}
-      </div>
-    </aside>
+        {!collapsed && <Icons.ChevronDown size={13} className="flex-shrink-0 rotate-180 text-text-3" />}
+      </button>
+    </div>
   );
 }
 
