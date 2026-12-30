@@ -74,13 +74,13 @@ export function TrackEventsPanel({
       <div className="mb-2.5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="text-sm font-semibold text-brand-dark">Track more events</div>
-          <div className="mt-0.5 max-w-[640px] text-[12.5px] text-muted-foreground">
+          <div className="mt-0.5 max-w-[640px] text-ui text-muted-foreground">
             Pick the futures an event would signal, then track it. Tracked events are re-scored against the news, and{" "}
             {MONITORING_STEP_TARGET} of them complete the Monitoring step.
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className={cn("font-mono text-[11.5px]", trackedCount >= MONITORING_STEP_TARGET ? "text-[#047857]" : "text-text-3")}>
+          <span className={cn("font-mono text-meta", trackedCount >= MONITORING_STEP_TARGET ? "text-success-strong" : "text-text-3")}>
             {Math.min(trackedCount, MONITORING_STEP_TARGET)} of {MONITORING_STEP_TARGET} tracked
             {trackedCount > MONITORING_STEP_TARGET ? ` (${trackedCount} in all)` : ""}
           </span>
@@ -90,20 +90,20 @@ export function TrackEventsPanel({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search events…"
               aria-label="Search events"
-              className="h-8 w-[180px] rounded-md border border-border bg-white px-2.5 text-[12.5px] outline-none focus:border-brand-orange"
+              className="h-8 w-[180px] rounded-md border border-border bg-white px-2.5 text-ui outline-none focus:border-brand-orange"
             />
           )}
         </div>
       </div>
 
-      {error && <div className="mb-2 text-[12px] text-[#B91C1C]">{error}</div>}
+      {error && <div className="mb-2 text-[12px] text-danger">{error}</div>}
 
       {untracked.length === 0 ? (
-        <div className="rounded-[10px] border border-dashed border-border p-4 text-[13px] text-muted-foreground">
+        <div className="rounded-[10px] border border-dashed border-border p-4 text-body text-muted-foreground">
           {events.length === 0 ? "This project has no events yet. Add events to your forces on the Signals page." : "Every event in this project is tracked."}
         </div>
       ) : scenarios.length === 0 ? (
-        <div className="rounded-[10px] border border-dashed border-border p-4 text-[13px] text-muted-foreground">
+        <div className="rounded-[10px] border border-dashed border-border p-4 text-body text-muted-foreground">
           Build your four scenarios on the Matrix first: an event is tracked by linking it to the futures it signals.
         </div>
       ) : (
@@ -111,20 +111,20 @@ export function TrackEventsPanel({
           {shown.map((e, i) => {
             const chosen = picked[e.id] ?? [];
             return (
-              <div key={e.id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5", i > 0 && "border-t border-[#F3F4F6]")}>
+              <div key={e.id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5", i > 0 && "border-t border-hairline")}>
                 <div className="min-w-[220px] flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[13px] font-medium text-brand-dark">{e.title}</span>
-                    {e.wildcard && <span className="rounded bg-[#F3F4F6] px-1.5 py-px text-[10.5px] text-[#6B7280]">Wildcard</span>}
+                    <span className="text-body font-medium text-brand-dark">{e.title}</span>
+                    {e.wildcard && <span className="rounded bg-hairline px-1.5 py-px text-2xs text-muted-foreground">Wildcard</span>}
                   </div>
-                  <div className="mt-0.5 text-[11.5px] text-text-3">
+                  <div className="mt-0.5 text-meta text-text-3">
                     {e.status === "observed" ? "Observed" : "Possible"}
                     {e.date ? ` · ${e.date}` : ""}
                   </div>
                 </div>
                 {!readOnly && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11.5px] text-text-3">Signals</span>
+                    <span className="text-meta text-text-3">Signals</span>
                     {scenarios.map((s) => {
                       const on = chosen.includes(s.id);
                       const color = s.color ?? "#9CA3AF";
@@ -134,7 +134,7 @@ export function TrackEventsPanel({
                           type="button"
                           aria-pressed={on}
                           onClick={() => toggle(e.id, s.id)}
-                          className="flex items-center gap-1 rounded-full border px-2 py-[3px] text-[11.5px]"
+                          className="flex items-center gap-1 rounded-full border px-2 py-[3px] text-meta"
                           style={{ borderColor: on ? color : "#E5E7EB", background: on ? `${color}14` : "#fff", color: on ? "#1E1B2E" : "#6B7280" }}
                         >
                           <span className="h-[7px] w-[7px] rounded-full" style={{ background: color }} />
@@ -151,11 +151,11 @@ export function TrackEventsPanel({
             );
           })}
           {!q && !showAll && matching.length > SHOWN_AT_FIRST && (
-            <button onClick={() => setShowAll(true)} className="mt-1 self-start text-[12.5px] font-medium text-brand-orange700">
+            <button onClick={() => setShowAll(true)} className="mt-1 self-start text-ui font-medium text-brand-orange700">
               Show all {matching.length} untracked events
             </button>
           )}
-          {q && matching.length === 0 && <div className="py-2 text-[12.5px] text-muted-foreground">No untracked events match “{query}”.</div>}
+          {q && matching.length === 0 && <div className="py-2 text-ui text-muted-foreground">No untracked events match “{query}”.</div>}
         </div>
       )}
     </div>

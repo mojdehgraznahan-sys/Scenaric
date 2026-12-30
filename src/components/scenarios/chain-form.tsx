@@ -52,13 +52,13 @@ export function StoryForm({
     <div className="flex flex-col gap-2">
       {isNew && suggestions.length > 0 && (
         <div className="flex flex-col gap-1.5 pb-1.5">
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-text-3">Suggested for this future</span>
+          <span className="eyebrow">Suggested for this future</span>
           <div className="flex flex-wrap gap-1.5">
             {suggestions.map((x) => (
               <button
                 key={x.id}
                 onClick={() => setF({ ...f, title: x.title, why: x.why, analog: x.analog, forces: x.forces, indicator: x.indicator, threshold: x.threshold, influence: x.influence })}
-                className={`rounded-lg border px-2.5 py-[5px] text-left text-xs ${f.title === x.title ? "border-brand-dark bg-[#F3F4F6]" : "border-border bg-white"}`}
+                className={`rounded-lg border px-2.5 py-[5px] text-left text-xs ${f.title === x.title ? "border-brand-dark bg-hairline" : "border-border bg-white"}`}
               >
                 {x.title}
               </button>
@@ -76,9 +76,9 @@ export function StoryForm({
         </select>
         <input className={FIELD} value={f.title} placeholder="What happens? Short, concrete, observable" onChange={(e) => set({ title: e.target.value })} />
       </div>
-      <span className="text-[11.5px] font-medium text-[#6B7280]">Leads to the next event because…</span>
+      <span className="text-meta font-medium text-muted-foreground">Leads to the next event because…</span>
       <textarea className={cn(FIELD, "resize-y")} rows={2} value={f.why} placeholder="Why this has to happen before the next step" onChange={(e) => set({ why: e.target.value })} />
-      <span className="text-[11.5px] font-medium text-[#6B7280]">Seen before in</span>
+      <span className="text-meta font-medium text-muted-foreground">Seen before in</span>
       <input className={FIELD} value={f.analog} placeholder="A precedent from another industry or region" onChange={(e) => set({ analog: e.target.value })} />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2">
         <input
@@ -91,12 +91,12 @@ export function StoryForm({
         <input className={FIELD} value={f.threshold} placeholder="Counts as happened when…" onChange={(e) => set({ threshold: e.target.value })} />
       </div>
       <div className="flex flex-wrap items-center gap-1">
-        <span className="mr-1 text-[11.5px] font-medium text-[#6B7280]">Can you influence it?</span>
+        <span className="mr-1 text-meta font-medium text-muted-foreground">Can you influence it?</span>
         {(["high", "some", "none"] as const).map((k) => (
           <button
             key={k}
             onClick={() => set({ influence: k })}
-            className={`rounded-[7px] border px-2.5 py-1 text-xs ${f.influence === k ? "border-brand-dark bg-brand-dark text-white" : "border-border bg-white text-[#374151]"}`}
+            className={`rounded-[7px] border px-2.5 py-1 text-xs ${f.influence === k ? "border-brand-dark bg-brand-dark text-white" : "border-border bg-white text-text-1"}`}
           >
             {INFLUENCE_LABELS[k]}
           </button>

@@ -23,12 +23,12 @@ export function Term({ id, children, className }: { id: TermId; children: React.
               e.stopPropagation();
               setOpen((o) => !o);
             }}
-            className={cn("cursor-help underline decoration-dotted decoration-1 underline-offset-[3px] decoration-[#9CA3AF]", className)}
+            className={cn("cursor-help underline decoration-dotted decoration-1 underline-offset-[3px] decoration-text-3", className)}
           >
             {children}
           </span>
         </TooltipTrigger>
-        <TooltipContent className="max-w-[280px] whitespace-normal text-[12px] font-normal leading-[1.45]">{define(id)}</TooltipContent>
+        <TooltipContent className="max-w-[280px] whitespace-normal text-xs font-normal leading-[1.45]">{define(id)}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );

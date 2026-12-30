@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { AuthShell, EmailHelp } from "@/components/auth-shell";
 import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
+import { Notice } from "@/components/ui/notice";
 
 const RESEND_COOLDOWN_S = 60;
 
@@ -56,14 +57,14 @@ export default function ForgotPasswordPage() {
     <AuthShell label="Forgot password">
       {sentTo ? (
         <div className="flex flex-col gap-2">
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Check your email</h1>
+          <h1 className="text-title font-semibold tracking-[-0.02em]">Check your email</h1>
           <p className="text-sm text-muted-foreground">
             If there&apos;s an account for <span className="font-medium text-brand-dark">{sentTo}</span>, we&apos;ve sent a link to reset its
             password. The email is titled &quot;Reset your Scenaric password&quot;.
           </p>
-          <div className="mt-2 text-[13px] font-medium text-brand-dark">Can&apos;t find it?</div>
+          <div className="mt-2 text-body font-medium text-brand-dark">Can&apos;t find it?</div>
           <EmailHelp />
-          {error && <div className="mt-2 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[13px] text-[#7F1D1D]">{error}</div>}
+          {error && <Notice tone="danger" className="mt-2">{error}</Notice>}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button variant="ghost" size="sm" disabled={sending || cooldown > 0} onClick={() => send()}>
               {sending ? "Sending…" : cooldown > 0 ? `Resend in ${cooldown}s` : "Resend email"}
@@ -72,7 +73,7 @@ export default function ForgotPasswordPage() {
               Use a different email
             </Button>
           </div>
-          <button onClick={() => navigate("/login")} className="mt-3 cursor-pointer self-start text-[13px] text-brand-orange underline">
+          <button onClick={() => navigate("/login")} className="mt-3 cursor-pointer self-start text-body text-brand-orange underline">
             Back to sign in
           </button>
         </div>
@@ -83,21 +84,21 @@ export default function ForgotPasswordPage() {
             <p className="text-sm text-muted-foreground">Enter your account&apos;s email and we&apos;ll send you a link to choose a new password.</p>
           </div>
           {expired && (
-            <div role="status" className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-[13px] leading-[1.5] text-[#92400E]">
+            <div role="status" className="rounded-md border border-warning-border bg-warning-bg px-3 py-2 text-body leading-[1.5] text-warning">
               That reset link has expired or was already used. Ask for a new one below.
             </div>
           )}
           <div>
-            <Label htmlFor="email" className="mb-1.5 block text-[13px]">
+            <Label htmlFor="email" className="mb-1.5 block text-body">
               Email
             </Label>
             <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@company.com" />
           </div>
-          {error && <div className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[13px] text-[#7F1D1D]">{error}</div>}
+          {error && <Notice tone="danger">{error}</Notice>}
           <Button type="submit" variant="primary" className="mt-1.5 w-full py-[11px]" disabled={sending || !email.trim()}>
             {sending ? "Sending…" : "Send reset link"}
           </Button>
-          <button type="button" onClick={() => navigate("/login")} className="cursor-pointer text-center text-[13px] text-brand-orange underline">
+          <button type="button" onClick={() => navigate("/login")} className="cursor-pointer text-center text-body text-brand-orange underline">
             Back to sign in
           </button>
         </form>

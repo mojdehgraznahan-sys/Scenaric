@@ -92,13 +92,13 @@ export function AiCreditsBanner() {
   const sinceLabel = since.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
   return (
-    <div role="alert" className="flex items-start gap-3 border-b border-[#FECACA] bg-[#FEF2F2] px-4 py-2 text-[12.5px] text-[#991B1B]">
+    <div role="alert" className="flex items-start gap-3 border-b border-danger-border bg-danger-bg px-4 py-2 text-ui text-danger">
       <span aria-hidden="true" className="mt-px font-semibold">
         ⚠
       </span>
       <span className="flex-1">
         <span className="font-semibold">{AI_CREDITS_EXHAUSTED_TITLE}</span> {AI_CREDITS_EXHAUSTED_DETAIL}{" "}
-        <span className="text-[#B91C1C]/80">Since {sinceLabel}.</span>
+        <span className="text-danger/80">Since {sinceLabel}.</span>
       </span>
       <button
         onClick={() => {
@@ -108,7 +108,7 @@ export function AiCreditsBanner() {
           } catch {}
         }}
         aria-label="Dismiss"
-        className="rounded px-1.5 text-[#991B1B]/70 hover:bg-[#FEE2E2] hover:text-[#991B1B]"
+        className="rounded px-1.5 text-danger/70 hover:bg-danger-bg hover:text-danger"
       >
         ×
       </button>

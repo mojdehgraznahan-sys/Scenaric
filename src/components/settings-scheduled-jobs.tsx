@@ -107,13 +107,13 @@ export function ScheduledJobsPanel({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="text-sm font-semibold text-brand-dark">Scheduled AI jobs</div>
         {overview && (
-          <span className={cn("text-[12px]", atLimit ? "font-semibold text-[#B91C1C]" : "text-muted-foreground")}>
+          <span className={cn("text-[12px]", atLimit ? "font-semibold text-danger" : "text-muted-foreground")}>
             Workspace this month: {usd(spent)} of {usd(limit)}
             {atLimit ? " · limit reached, scheduled runs paused" : ""}
           </span>
         )}
       </div>
-      <p className="m-0 mt-1 text-[12.5px] leading-[1.5] text-muted-foreground">
+      <p className="m-0 mt-1 text-ui leading-[1.5] text-muted-foreground">
         Jobs run on Sunday evening so everything is ready on Monday morning. Monthly, quarterly and yearly jobs run on the first Sunday of the
         period. Jobs due the same evening share one news search. {overview?.isOwner ? "Change the monthly limit in Billing." : "Owners set the monthly limit in Billing."}
       </p>
@@ -128,11 +128,11 @@ export function ScheduledJobsPanel({
           const perMonth = perRun * RUNS_PER_MONTH[frequency];
           const last = info?.lastRun;
           return (
-            <div key={job} className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5 py-3", i > 0 && "border-t border-[#F3F4F6]")}>
+            <div key={job} className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5 py-3", i > 0 && "border-t border-hairline")}>
               <div className="min-w-0">
-                <div className="text-[13.5px] font-medium text-brand-dark">{JOB_TEXT[job].title}</div>
-                <div className="text-[12px] leading-[1.45] text-muted-foreground">{JOB_TEXT[job].body}</div>
-                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11.5px] text-text-3">
+                <div className="text-body font-medium text-brand-dark">{JOB_TEXT[job].title}</div>
+                <div className="text-xs leading-[1.45] text-muted-foreground">{JOB_TEXT[job].body}</div>
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-meta text-text-3">
                   <span>{next ? `Next run: ${when(next)}` : "Not scheduled"}</span>
                   <span>
                     ≈ {usd(perRun)} a run{info?.averageCostUsd == null ? " (typical)" : ""}
@@ -149,7 +149,7 @@ export function ScheduledJobsPanel({
                     </span>
                   )}
                   {last && (
-                    <span className={last.status === "done" ? "" : "text-[#B45309]"}>
+                    <span className={last.status === "done" ? "" : "text-warning-strong"}>
                       Last run {new Date(last.ranAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
                       {last.trigger === "manual" ? " (run now)" : ""}:{" "}
                       {last.status === "done" ? usd(last.costUsd) : last.status === "skipped_limit" ? "skipped, monthly limit reached" : "didn't finish"}
@@ -168,7 +168,7 @@ export function ScheduledJobsPanel({
                     // Whoever turns the digest on gets it; everyone else opts in themselves.
                     if (job === "digest" && frequency === "off" && nextFrequency !== "off" && !imSubscribed) void setSubscribed(true);
                   }}
-                  className="h-8 rounded-md border border-border bg-white px-2 text-[13px] disabled:opacity-60"
+                  className="h-8 rounded-md border border-border bg-white px-2 text-body disabled:opacity-60"
                 >
                   {JOB_FREQUENCIES.map((f) => (
                     <option key={f} value={f}>
@@ -177,7 +177,7 @@ export function ScheduledJobsPanel({
                   ))}
                 </select>
                 {job === "digest" && recipients && (
-                  <label className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-[#374151]">
+                  <label className="flex cursor-pointer items-center gap-1.5 text-ui text-text-1">
                     <input type="checkbox" checked={imSubscribed} disabled={subscribing} onChange={(e) => void setSubscribed(e.target.checked)} />
                     Send it to me
                   </label>
@@ -192,7 +192,7 @@ export function ScheduledJobsPanel({
           );
         })}
       </div>
-      <p className="m-0 mt-1 text-[11.5px] leading-[1.5] text-muted-foreground">
+      <p className="m-0 mt-1 text-meta leading-[1.5] text-muted-foreground">
         Costs are estimates from token use plus about 5 cents for each run&apos;s web searches. &quot;Run now&quot; counts toward the monthly total but
         isn&apos;t stopped by the limit.
       </p>

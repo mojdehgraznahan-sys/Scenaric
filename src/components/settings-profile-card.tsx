@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { useStore } from "@/lib/store";
 import { updateMyName } from "@/lib/actions/me";
 import { MIN_PASSWORD_LENGTH, newPasswordProblem } from "@/lib/auth/password";
+import { FieldError } from "@/components/ui/notice";
 
 const MAX_NAME = 80; // same limit as updateMyName (me.ts)
 
@@ -55,7 +56,7 @@ export function SettingsProfileCard({ onSaved }: { onSaved?: () => void }) {
       <div className="mb-3 text-sm font-semibold text-brand-dark">Your profile</div>
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 max-[640px]:grid-cols-1">
         <div>
-          <Label htmlFor="profile-name" className="mb-1.5 block text-[12.5px]">
+          <Label htmlFor="profile-name" className="mb-1.5 block text-ui">
             Name
           </Label>
           <Input
@@ -71,18 +72,18 @@ export function SettingsProfileCard({ onSaved }: { onSaved?: () => void }) {
           />
         </div>
         <div>
-          <Label htmlFor="profile-email" className="mb-1.5 block text-[12.5px]">
+          <Label htmlFor="profile-email" className="mb-1.5 block text-ui">
             Email
           </Label>
-          <Input id="profile-email" value={store.user.email} readOnly className="bg-[#F9FAFB] text-muted-foreground" />
+          <Input id="profile-email" value={store.user.email} readOnly className="bg-subtle text-muted-foreground" />
         </div>
       </div>
       <div className="mt-3 flex items-center gap-3">
         <Button type="submit" variant="primary" size="sm" disabled={!changed || !!invalid || saving}>
           {saving ? "Saving…" : "Save"}
         </Button>
-        {changed && invalid && <span className="text-[12px] text-[#B91C1C]">{invalid}</span>}
-        {message && <span className={message.kind === "ok" ? "text-[12px] text-[#047857]" : "text-[12px] text-[#B91C1C]"}>{message.text}</span>}
+        {changed && invalid && <FieldError className="mt-0">{invalid}</FieldError>}
+        {message && <span className={message.kind === "ok" ? "text-[12px] text-success-strong" : "text-[12px] text-danger"}>{message.text}</span>}
         {!saved && !changed && <span className="text-[12px] text-muted-foreground">Add your name so your team sees it instead of your email.</span>}
       </div>
     </form>
@@ -143,20 +144,20 @@ function PasswordCard() {
         <form onSubmit={save} className="mt-3 flex flex-col gap-3">
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 max-[640px]:grid-cols-1">
             <div>
-              <Label htmlFor="profile-new-password" className="mb-1.5 block text-[12.5px]">
+              <Label htmlFor="profile-new-password" className="mb-1.5 block text-ui">
                 New password
               </Label>
               <Input id="profile-new-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             </div>
             <div>
-              <Label htmlFor="profile-confirm-password" className="mb-1.5 block text-[12.5px]">
+              <Label htmlFor="profile-confirm-password" className="mb-1.5 block text-ui">
                 Confirm new password
               </Label>
               <Input id="profile-confirm-password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
             </div>
           </div>
           <div className="text-[12px] text-muted-foreground">At least {MIN_PASSWORD_LENGTH} characters.</div>
-          {touched && problem && <div className="text-[12px] text-[#B91C1C]">{problem}</div>}
+          {touched && problem && <FieldError className="mt-0">{problem}</FieldError>}
           <div className="flex items-center gap-2">
             <Button type="submit" variant="primary" size="sm" disabled={saving}>
               {saving ? "Saving…" : "Save password"}
@@ -167,7 +168,7 @@ function PasswordCard() {
           </div>
         </form>
       )}
-      {message && <div className={message.kind === "ok" ? "mt-2 text-[12px] text-[#047857]" : "mt-2 text-[12px] text-[#B91C1C]"}>{message.text}</div>}
+      {message && <div className={message.kind === "ok" ? "mt-2 text-[12px] text-success-strong" : "mt-2 text-[12px] text-danger"}>{message.text}</div>}
     </div>
   );
 }

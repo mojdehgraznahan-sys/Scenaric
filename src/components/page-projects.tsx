@@ -14,6 +14,7 @@
 import * as React from "react";
 import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
@@ -22,6 +23,7 @@ import { listUnfinishedSetups } from "@/lib/actions/onboarding-v3";
 import type { ProjectSummary } from "@/lib/types";
 import { TOTAL_STEPS } from "@/lib/step-tracker";
 import { DUPLICATE_PROJECT_NAME_MESSAGE, isProjectNameTaken } from "@/lib/projects/name";
+import { FieldError } from "@/components/ui/notice";
 
 
 function fmtRelative(iso: string) {
@@ -116,23 +118,19 @@ export function PageProjects() {
   const startNewProject = () => navigate("/onboarding");
 
   return (
-    <div className="scroll-y flex-1 overflow-y-auto p-6">
+    <div className="scroll-y flex-1 overflow-y-auto p-5">
       <div className="mx-auto max-w-[1080px]">
-        {/* Header */}
-        <div className="mb-6 flex items-start justify-between gap-4">
-          <div>
-            <div className="mb-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-brand-orange">
-              WELCOME BACK, {userFirst.toUpperCase()}
-            </div>
-            <h1 className="mb-1 text-[28px] font-semibold tracking-[-0.02em]">Your projects</h1>
-            <div className="text-sm text-muted-foreground">
-              {[userName, companyLabel].filter(Boolean).join(" · ")}
-            </div>
-          </div>
-          <Button variant="primary" size="sm" className="flex-shrink-0" onClick={startNewProject}>
-            <Icons.Plus size={13} /> New Project
-          </Button>
-        </div>
+        <PageHeader
+          className="mb-5"
+          eyebrow={`Welcome back, ${userFirst}`}
+          title="Your projects"
+          subtitle={[userName, companyLabel].filter(Boolean).join(" · ")}
+          actions={
+            <Button variant="primary" size="sm" onClick={startNewProject}>
+              <Icons.Plus size={13} /> New project
+            </Button>
+          }
+        />
 
         {active.length === 0 ? (
           <ProjectsEmptyState onCreate={startNewProject} />
@@ -174,7 +172,7 @@ export function PageProjects() {
         {/* The read-only sample project (Kettlebrook Coffee). */}
         {store.sampleProject && (
           <div className="mt-6">
-            <div className="mb-2 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-text-3">See a finished example</div>
+            <div className="mb-2 font-mono text-meta font-medium uppercase tracking-[0.06em] text-text-3">See a finished example</div>
             <button
               onClick={() => {
                 store.setActiveProjectId(store.sampleProject!.id);
@@ -183,11 +181,11 @@ export function PageProjects() {
               className="flex w-full flex-col gap-1.5 rounded-xl border border-dashed border-brand-orange100 bg-brand-orangeLight/40 p-4 text-left hover:bg-brand-orangeLight sm:max-w-[620px]"
             >
               <span className="flex items-center gap-2">
-                <span className="rounded bg-brand-orange700 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.04em] text-white">Sample</span>
-                <span className="text-[15px] font-semibold text-brand-dark">{store.sampleProject.name}</span>
-                <span className="text-[12.5px] text-muted-foreground">· {store.sampleProject.company}</span>
+                <span className="rounded bg-brand-orange700 px-1.5 py-0.5 font-mono text-2xs font-semibold uppercase tracking-[0.06em] text-white">Sample</span>
+                <span className="text-title-sm font-semibold text-brand-dark">{store.sampleProject.name}</span>
+                <span className="text-ui text-muted-foreground">· {store.sampleProject.company}</span>
               </span>
-              <span className="text-[13px] leading-[1.5] text-[#374151]">{store.sampleProject.focal_question}</span>
+              <span className="text-body leading-[1.5] text-text-1">{store.sampleProject.focal_question}</span>
               <span className="text-[12px] text-muted-foreground">Every step filled in. Read-only: open it to look around, or make your own copy to edit.</span>
             </button>
           </div>
@@ -222,12 +220,12 @@ export function PageProjects() {
                     key={proj.id}
                     className={cn(
                       "flex items-center gap-2.5 px-2.5 py-2.5",
-                      i < archived.length - 1 && "border-b border-[#F3F4F6]"
+                      i < archived.length - 1 && "border-b border-hairline"
                     )}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[13px] font-semibold text-muted-foreground">{proj.name}</div>
-                      <div className="truncate text-[11px] text-text-3">{proj.focal_question}</div>
+                      <div className="truncate text-body font-semibold text-muted-foreground">{proj.name}</div>
+                      <div className="truncate text-meta text-text-3">{proj.focal_question}</div>
                     </div>
                     <button
                       onClick={() => restoreProject(proj.id)}
@@ -310,7 +308,7 @@ function ProjectCard({
         if (!renaming && !confirmingDelete) onOpen();
       }}
       className={cn(
-        "relative flex flex-col gap-2.5 rounded-xl border border-border bg-white p-4 shadow-card transition-[border-color,box-shadow] duration-[120ms] hover:border-border-strong hover:shadow-[0_4px_14px_rgba(15,23,42,0.06)]",
+        "relative flex flex-col gap-2.5 rounded-xl border border-border bg-white p-4 shadow-card transition-[border-color,box-shadow] duration-[120ms] hover:border-border-strong hover:shadow-menu",
         renaming || confirmingDelete ? "cursor-default" : "cursor-pointer"
       )}
     >
@@ -330,18 +328,18 @@ function ProjectCard({
               }}
               onBlur={onCommitRename}
               className={cn(
-                "h-auto w-full px-[7px] py-[3px] text-[15px] font-semibold text-brand-dark",
-                renameError ? "border-[#DC2626]" : "border-brand-orange"
+                "h-auto w-full px-[7px] py-[3px] text-title-sm font-semibold text-brand-dark",
+                renameError ? "border-danger-hover" : "border-brand-orange"
               )}
             />
             {renameError && (
-              <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
+              <FieldError>
                 {renameError}
-              </span>
+              </FieldError>
             )}
           </div>
         ) : (
-          <div className="min-w-0 flex-1 text-[15px] font-semibold leading-[1.3] tracking-[-0.008em] text-brand-dark">{proj.name}</div>
+          <div className="min-w-0 flex-1 text-title-sm font-semibold leading-[1.3] tracking-[-0.008em] text-brand-dark">{proj.name}</div>
         )}
 
         <div ref={menuRef} className="relative flex-shrink-0">
@@ -351,7 +349,7 @@ function ProjectCard({
               onToggleMenu();
             }}
             aria-label="Project options"
-            className="flex h-[26px] w-[26px] items-center justify-center rounded-md border-0 bg-transparent text-text-3 hover:bg-[#F5F5F5] hover:text-brand-dark"
+            className="flex h-[26px] w-[26px] items-center justify-center rounded-md border-0 bg-transparent text-text-3 hover:bg-background hover:text-brand-dark"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
               <circle cx="12" cy="5" r="1.4" />
@@ -363,7 +361,7 @@ function ProjectCard({
           {menuOpen && (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="slide-up absolute right-0 top-[calc(100%+4px)] z-30 w-40 rounded-[9px] border border-border bg-white p-[5px] shadow-[0_10px_28px_rgba(15,23,42,0.12)]"
+              className="slide-up absolute right-0 top-[calc(100%+4px)] z-30 w-40 rounded-[9px] border border-border bg-white p-[5px] shadow-menu"
             >
               {[
                 { label: "Rename", action: onRename },
@@ -373,15 +371,15 @@ function ProjectCard({
                 <button
                   key={item.label}
                   onClick={item.action}
-                  className="w-full rounded-md border-0 bg-transparent px-[9px] py-[7px] text-left text-[12.5px] text-brand-dark hover:bg-[#F5F5F5]"
+                  className="w-full rounded-md border-0 bg-transparent px-[9px] py-[7px] text-left text-ui text-brand-dark hover:bg-background"
                 >
                   {item.label}
                 </button>
               ))}
-              <div className="my-1 h-px bg-[#F3F4F6]" />
+              <div className="my-1 h-px bg-hairline" />
               <button
                 onClick={onDelete}
-                className="w-full rounded-md border-0 bg-transparent px-[9px] py-[7px] text-left text-[12.5px] text-[#EF4444] hover:bg-[#FEF2F2]"
+                className="w-full rounded-md border-0 bg-transparent px-[9px] py-[7px] text-left text-ui text-danger hover:bg-danger-bg"
               >
                 Delete
               </button>
@@ -391,17 +389,17 @@ function ProjectCard({
       </div>
 
       {/* Focal question */}
-      <div className="line-clamp-2 min-h-[36px] text-[12.5px] leading-[1.5] text-muted-foreground [text-wrap:pretty]">
+      <div className="line-clamp-2 min-h-[36px] text-ui leading-[1.5] text-muted-foreground [text-wrap:pretty]">
         {setupPending ? "Setup isn't finished yet. Pick up where you left off." : proj.focal_question || "No focal question set yet."}
       </div>
 
       {/* Progress */}
       <div>
         <div className="mb-[5px] flex items-center justify-between">
-          <span className={cn("text-[11.5px]", isNew || setupPending ? "font-semibold text-brand-orange" : "font-medium text-muted-foreground")}>
+          <span className={cn("text-meta", isNew || setupPending ? "font-semibold text-brand-orange" : "font-medium text-muted-foreground")}>
             {setupPending ? "Finish setup →" : isNew ? "Not started" : `${n} of ${TOTAL_STEPS} steps complete`}
           </span>
-          {!isNew && <span className="font-mono text-[11px] text-text-3">{pct}%</span>}
+          {!isNew && <span className="font-mono text-meta text-text-3">{pct}%</span>}
         </div>
         <div className="h-1 overflow-hidden rounded-full bg-border">
           <div className={cn("h-full rounded-full", isNew ? "bg-border" : "bg-brand-orange")} style={{ width: (isNew ? 4 : pct) + "%" }} />
@@ -409,7 +407,7 @@ function ProjectCard({
       </div>
 
       {/* Footer */}
-      <div className="mt-0.5 flex items-center justify-between text-[11px] text-text-3">
+      <div className="mt-0.5 flex items-center justify-between text-meta text-text-3">
         <span>{proj.industry || "—"}</span>
         <span>Edited {fmtRelative(proj.lastEdited)}</span>
       </div>

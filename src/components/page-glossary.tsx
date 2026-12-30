@@ -12,6 +12,7 @@ import { useNavigate } from "@/lib/use-navigate";
 import { INPUT_CLASS } from "@/components/project-setup/basics";
 import { GlossaryIcon } from "@/components/glossary-icons";
 import { GLOSSARY, GLOSSARY_ENTRIES, GLOSSARY_GROUPS, glossaryAnchor, type GlossaryGroup } from "@/lib/glossary";
+import { PAGE_TITLE } from "@/components/ui/page-header";
 
 const GROUP_SUB: Record<GlossaryGroup, string> = {
   Setup: "Where every project starts.",
@@ -49,24 +50,24 @@ export function PageGlossary() {
   return (
     <div className="scroll-y flex-1 overflow-y-auto p-5">
       <div className="mx-auto max-w-[860px] rounded-xl border border-border bg-card p-6 shadow-card">
-        <h2 className="mb-3.5 text-lg font-semibold">Glossary</h2>
+        <h1 className={cn(PAGE_TITLE, "mb-3.5")}>Glossary</h1>
 
         <div className="flex flex-col gap-[18px]">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="max-w-[520px] text-[12.5px] text-muted-foreground">
+            <span className="max-w-[520px] text-ui text-muted-foreground">
               The words this app uses, each in one line, in the order the steps meet them. The same explanations appear when you hover over a dotted word.{" "}
               <OpenSampleLink>See them all in the sample project →</OpenSampleLink>
             </span>
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search terms…" aria-label="Search terms" className={cn(INPUT_CLASS, "w-[240px]")} />
           </div>
 
-          {shown.length === 0 && <p className="text-[13px] text-muted-foreground">No term matches “{query.trim()}”.</p>}
+          {shown.length === 0 && <p className="text-body text-muted-foreground">No term matches “{query.trim()}”.</p>}
 
           {GLOSSARY_GROUPS.map((group) => {
             const entries = shown.filter((e) => e.group === group);
             if (entries.length === 0) return null;
             return (
-              <section key={group} aria-labelledby={`glossary-${group}`} className="flex flex-col gap-2.5 border-t border-[#F3F4F6] pt-[18px]">
+              <section key={group} aria-labelledby={`glossary-${group}`} className="flex flex-col gap-2.5 border-t border-hairline pt-[18px]">
                 <div>
                   <div id={`glossary-${group}`} className="text-sm font-semibold">
                     {group}
@@ -82,7 +83,7 @@ export function PageGlossary() {
                         id={anchor}
                         className={cn(
                           "flex scroll-mt-20 items-start gap-3 rounded-md px-2 py-2.5 transition-colors",
-                          i > 0 && "border-t border-[#F3F4F6]",
+                          i > 0 && "border-t border-hairline",
                           highlight === anchor && "bg-brand-orangeLight"
                         )}
                       >
@@ -90,8 +91,8 @@ export function PageGlossary() {
                           <GlossaryIcon id={e.id} />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div className="text-[13px] font-medium leading-[1.45] text-brand-dark">{e.name}</div>
-                          <div className="mt-0.5 text-[12.5px] leading-[1.5] text-muted-foreground">{GLOSSARY[e.id]}</div>
+                          <div className="text-body font-medium leading-[1.45] text-brand-dark">{e.name}</div>
+                          <div className="mt-0.5 text-ui leading-[1.5] text-muted-foreground">{GLOSSARY[e.id]}</div>
                           <button onClick={() => navigate(e.where.route)} className="mt-1 text-xs font-medium text-brand-orange700 hover:underline">
                             Where you&apos;ll see it: {e.where.label} →
                           </button>

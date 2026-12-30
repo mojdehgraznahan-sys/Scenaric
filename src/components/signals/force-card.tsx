@@ -33,8 +33,8 @@ function ForceCheckBanner({ check, onUseWording, onKeep }: { check: ForceCheck; 
     }
   };
   return (
-    <div className="flex flex-col gap-2 rounded-[10px] border border-[#FDE68A] bg-[#FFFBEB] p-2.5 text-[12px] leading-[1.5] text-[#92400E]">
-      <span className="text-[12.5px] font-semibold">{check.verdict === "event" ? "This reads like an event, not a force." : "This may not be a force."}</span>
+    <div className="flex flex-col gap-2 rounded-[10px] border border-warning-border bg-warning-bg p-2.5 text-xs leading-[1.5] text-warning">
+      <span className="text-ui font-semibold">{check.verdict === "event" ? "This reads like an event, not a force." : "This may not be a force."}</span>
       <span>{check.reason}</span>
       {check.evidenceFor && (
         <span>
@@ -42,8 +42,8 @@ function ForceCheckBanner({ check, onUseWording, onKeep }: { check: ForceCheck; 
         </span>
       )}
       {check.proposed && (
-        <div className="flex flex-col gap-0.5 rounded-md border border-[#FDE68A] bg-white px-2.5 py-2">
-          <span className="text-[12.5px] font-semibold text-brand-dark">{check.proposed.title}</span>
+        <div className="flex flex-col gap-0.5 rounded-md border border-warning-border bg-white px-2.5 py-2">
+          <span className="text-ui font-semibold text-brand-dark">{check.proposed.title}</span>
           <span className="text-muted-foreground">← {check.proposed.poleA}</span>
           <span className="text-muted-foreground">{check.proposed.poleB} →</span>
         </div>
@@ -89,19 +89,19 @@ function WeakPoleEditor({ sig, onSave }: { sig: Signal; onSave: (poles: [string,
     }
   };
   return (
-    <div className="flex flex-col gap-2 rounded-[10px] border border-[#FDE68A] bg-[#FFFBEB] p-2.5">
-      <span className="text-[12px] font-semibold text-[#92400E]">Which way could this go? Name both ends</span>
-      <span className="text-[11.5px] leading-[1.45] text-[#92400E]">
+    <div className="flex flex-col gap-2 rounded-[10px] border border-warning-border bg-warning-bg p-2.5">
+      <span className="text-[12px] font-semibold text-warning">Which way could this go? Name both ends</span>
+      <span className="text-meta leading-[1.45] text-warning">
         A force is a variable. Both ends are outcomes you could picture — never &ldquo;Doesn&apos;t happen&rdquo;.
       </span>
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1">
-          <span className="text-[10.5px] text-[#92400E]">← One end</span>
-          <Input value={a} onChange={(e) => setA(e.target.value)} placeholder="e.g. Dependence falls fast" className="h-8 text-[12.5px]" />
+          <span className="text-2xs text-warning">← One end</span>
+          <Input value={a} onChange={(e) => setA(e.target.value)} placeholder="e.g. Dependence falls fast" className="h-8 text-ui" />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-[10.5px] text-[#92400E]">Other end →</span>
-          <Input value={b} onChange={(e) => setB(e.target.value)} placeholder="e.g. Dependence deepens" className="h-8 text-[12.5px]" />
+          <span className="text-2xs text-warning">Other end →</span>
+          <Input value={b} onChange={(e) => setB(e.target.value)} placeholder="e.g. Dependence deepens" className="h-8 text-ui" />
         </label>
       </div>
       <Button variant="primary" size="sm" className="self-start px-2.5 py-1" disabled={!ok || saving} onClick={save}>
@@ -113,15 +113,15 @@ function WeakPoleEditor({ sig, onSave }: { sig: Signal; onSave: (poles: [string,
 
 const LIKELIHOOD_BADGE: Record<"Low" | "Medium" | "High", string> = {
   High: "bg-brand-orangeLight text-brand-orange700",
-  Medium: "bg-[#FFFBEB] text-[#B45309]",
-  Low: "bg-[#ECFDF5] text-[#065F46]",
+  Medium: "bg-warning-bg text-warning-strong",
+  Low: "bg-success-bg text-success",
 };
 
 // What each AI-drafted event rests on (event_proposals.basis, 0060) — always shown, so an
 // imagined event is never mistaken for evidence.
 const BASIS_BADGE: Record<EventBasis, string> = {
-  source: "bg-[#EFF6FF] text-[#1D4ED8]",
-  knowledge_base: "bg-[#ECFDF5] text-[#065F46]",
+  source: "bg-info-bg text-info",
+  knowledge_base: "bg-success-bg text-success",
   story: "bg-brand-orangeLight text-brand-orange700",
   imagined: "bg-[#F5F3FF] text-[#6D28D9]",
 };
@@ -138,12 +138,12 @@ function DraftRow({ d, onAccept, onDismiss }: { d: EventProposalRow; onAccept: (
           </span>
         )}
       </span>
-      <span className="text-[12.5px] font-medium leading-[1.35]">{d.title}</span>
-      {imagined && <span className="text-[11px] leading-[1.4] text-[#6D28D9]">No source: a prompt to think wider.</span>}
-      {d.rationale && <span className="text-[11px] leading-[1.4] text-muted-foreground">{d.rationale}</span>}
-      {imagined && d.precursor && <span className="text-[11px] leading-[1.4] text-muted-foreground">Watch for: {d.precursor}</span>}
+      <span className="text-ui font-medium leading-[1.35]">{d.title}</span>
+      {imagined && <span className="text-meta leading-[1.4] text-[#6D28D9]">No source: a prompt to think wider.</span>}
+      {d.rationale && <span className="text-meta leading-[1.4] text-muted-foreground">{d.rationale}</span>}
+      {imagined && d.precursor && <span className="text-meta leading-[1.4] text-muted-foreground">Watch for: {d.precursor}</span>}
       <span className="flex items-center gap-1.5">
-        {d.likelihood && <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium", LIKELIHOOD_BADGE[d.likelihood])}>{d.likelihood}</span>}
+        {d.likelihood && <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-medium", LIKELIHOOD_BADGE[d.likelihood])}>{d.likelihood}</span>}
         <Button variant="primary" size="sm" className="ml-auto px-2.5 py-1" onClick={onAccept}>
           Add
         </Button>
@@ -191,16 +191,16 @@ export function ForceCard({ sig, events, proposals, busySide, onOpen, onAdd, onG
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Chip category={sig.category} />
         <span className="flex items-center gap-2">
-          <span className="font-mono text-[10px] text-text-3">IMPACT</span>
+          <span className="font-mono text-2xs text-text-3">IMPACT</span>
           <Stars value={sig.impact ?? 0} size={11} />
           {sig.uncertainty && (
-            <span title="Uncertainty" className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium", LIKELIHOOD_BADGE[sig.uncertainty])}>
+            <span title="Uncertainty" className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-meta font-medium", LIKELIHOOD_BADGE[sig.uncertainty])}>
               {sig.uncertainty}
             </span>
           )}
         </span>
       </div>
-      <div className="text-[15px] font-semibold leading-[1.3] tracking-[-0.01em]" title={sig.body || ""}>
+      <div className="text-title-sm font-semibold leading-[1.3] tracking-[-0.01em]" title={sig.body || ""}>
         {sig.title}
       </div>
       {forceCheck && <ForceCheckBanner check={forceCheck} onUseWording={onUseReframe} onKeep={onKeepForce} />}
@@ -220,7 +220,7 @@ export function ForceCard({ sig, events, proposals, busySide, onOpen, onAdd, onG
               ))}
               {list.length === 0 && ds.length === 0 && (
                 <div className="flex flex-col gap-2 rounded-lg border border-dashed border-border p-2.5">
-                  <span className="text-[11.5px] leading-[1.45] text-muted-foreground">
+                  <span className="text-meta leading-[1.45] text-muted-foreground">
                     Nothing pulling toward <b className="font-semibold text-brand-dark">{slPole(sig, side)}</b> yet.
                   </span>
                   <span className="flex flex-wrap gap-1.5">
@@ -248,8 +248,8 @@ export function ForceCard({ sig, events, proposals, busySide, onOpen, onAdd, onG
           {more ? "Show fewer" : `Show ${hidden} more`}
         </button>
       )}
-      <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-[#F3F4F6] pt-2.5">
-        <span className="text-[11.5px] text-muted-foreground">
+      <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-hairline pt-2.5">
+        <span className="text-meta text-muted-foreground">
           {mine.length} {mine.length === 1 ? "event" : "events"}
           {observed ? ` · ${observed} happened` : ""}
         </span>

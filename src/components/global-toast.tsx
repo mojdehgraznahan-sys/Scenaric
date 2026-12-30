@@ -26,10 +26,10 @@ export function GlobalToast({ navigate }: { navigate: Navigate }) {
   };
 
   return (
-    <div role="status" className="fm-toast-in fixed bottom-6 right-6 z-[2000] flex max-w-[420px] items-center gap-3.5 rounded-[9px] bg-brand-dark px-3.5 py-2.5 text-[13px] text-white shadow-[0_12px_30px_rgba(15,23,42,0.22)]">
+    <div role="status" className="fm-toast-in fixed bottom-6 right-6 z-[2000] flex max-w-[420px] items-center gap-3.5 rounded-[9px] bg-brand-dark px-3.5 py-2.5 text-body text-white shadow-menu">
       <span>{toast.message}</span>
       {toast.actionText && (
-        <button onClick={doAction} className="border-0 bg-transparent p-0 text-[13px] font-semibold text-[#FDBA74]">
+        <button onClick={doAction} className="border-0 bg-transparent p-0 text-body font-semibold text-[#FDBA74]">
           {toast.actionText}
         </button>
       )}

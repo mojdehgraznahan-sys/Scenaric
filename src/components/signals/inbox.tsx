@@ -53,7 +53,7 @@ export function Inbox({
   const hasForces = signals.length > 0;
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-[#FED7AA] bg-[#FFFBF5] p-3.5">
+    <section className="flex flex-col gap-3 rounded-xl border border-brand-orange100 bg-[#FFFBF5] p-3.5">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-sm font-semibold">{total > 0 ? `Not tied to a force yet · ${total}` : "Suggested forces to review"}</span>
@@ -76,11 +76,11 @@ export function Inbox({
               <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
                 <button onClick={() => onOpen(e.id)} className="flex min-w-[200px] flex-1 flex-col gap-1 border-0 bg-transparent p-0 text-left">
                   <span className="flex items-center gap-2">
-                    <Chip category={e.category ?? "Political"} className="px-[7px] py-px text-[10.5px]" />
+                    <Chip category={e.category ?? "Political"} className="px-[7px] py-px text-2xs" />
                     <EventDot ev={e} />
                     {e.date && <span className="font-mono text-[9.5px] tracking-[0.06em] text-text-3">{e.date.toUpperCase()}</span>}
                   </span>
-                  <span className="text-[13px] font-semibold leading-[1.35]">{e.title}</span>
+                  <span className="text-body font-semibold leading-[1.35]">{e.title}</span>
                 </button>
                 <span className="flex flex-wrap gap-1.5">
                   {hasForces && (
@@ -190,7 +190,7 @@ function AttachPanel({
   const link = "border-0 bg-transparent p-0 text-xs font-medium text-brand-orange hover:underline";
 
   return (
-    <div className="flex flex-col gap-2 rounded-[8px] border border-dashed border-border bg-bg p-2.5 text-[12.5px] leading-[1.45]">
+    <div className="flex flex-col gap-2 rounded-[8px] border border-dashed border-border bg-bg p-2.5 text-ui leading-[1.45]">
       {!choosing && phase === "loading" && (
         <span className="text-text-3">
           Finding the closest force…{" "}
@@ -220,7 +220,7 @@ function AttachPanel({
       )}
       {!choosing && (phase === "none" || phase === "error") && (
         <>
-          <span className={phase === "error" ? "text-[#92400E]" : undefined}>
+          <span className={phase === "error" ? "text-warning" : undefined}>
             {phase === "none" ? "None of your forces fits this event closely." : "Couldn't get a suggestion right now."} You can make a new force from it, or pick a force yourself.
           </span>
           <span className="flex flex-wrap items-center gap-2">
@@ -248,7 +248,7 @@ function AttachPanel({
             </SelectContent>
           </Select>
           {chosen && (
-            <div className="flex gap-0.5 rounded-md bg-[#F3F4F6] p-0.5">
+            <div className="flex gap-0.5 rounded-md bg-hairline p-0.5">
               {(["a", "b"] as const).map((sd) => (
                 <button
                   key={sd}
@@ -256,7 +256,7 @@ function AttachPanel({
                   onClick={() => setSide(sd)}
                   className={cn(
                     "flex-1 truncate rounded-md border-0 px-2.5 py-1.5 text-xs font-medium",
-                    side === sd ? "bg-white font-semibold text-brand-dark shadow-[0_1px_2px_rgba(15,23,42,0.08)]" : "bg-transparent text-muted-foreground"
+                    side === sd ? "bg-white font-semibold text-brand-dark shadow-card" : "bg-transparent text-muted-foreground"
                   )}
                 >
                   {sd === "a" ? `← ${slPole(chosen, "a")}` : `${slPole(chosen, "b")} →`}
@@ -274,7 +274,7 @@ function AttachPanel({
           </span>
         </>
       )}
-      {attachError && <span className="text-[#B91C1C]">{attachError}</span>}
+      {attachError && <span className="text-danger">{attachError}</span>}
     </div>
   );
 }
@@ -299,33 +299,33 @@ export function GroupProposals({
   const evById = (id: string) => events.find((e) => e.id === id);
   const stateLabel = (p: ForceProposalRow, yes: string) =>
     p.status === "dismissed" ? (
-      <span className="font-mono text-[10px] text-text-3">DISMISSED</span>
+      <span className="font-mono text-2xs text-text-3">DISMISSED</span>
     ) : (
-      <span className="font-mono text-[10px] text-[#15803D]">✓ {yes}</span>
+      <span className="font-mono text-2xs text-success-strong">✓ {yes}</span>
     );
 
   const newForces = proposals.filter((p) => p.kind === "new_force");
   const attach = proposals.filter((p) => p.kind === "attach");
 
   if (newForces.length === 0 && attach.length === 0 && leftoverEventIds.length === 0) {
-    return <div className="border-t border-[#FED7AA] pt-3 text-xs text-[#7C2D12]">Nothing to group.</div>;
+    return <div className="border-t border-brand-orange100 pt-3 text-xs text-[#7C2D12]">Nothing to group.</div>;
   }
 
   return (
-    <div className="flex flex-col gap-2.5 border-t border-[#FED7AA] pt-3">
+    <div className="flex flex-col gap-2.5 border-t border-brand-orange100 pt-3">
       {newForces.map((p) => {
         const members = p.member_links;
         const one = members.every((m) => m.side === members[0]?.side);
         return (
-          <div key={p.id} className={cn("flex flex-col gap-2.5 rounded-[10px] border border-[#FED7AA] bg-white p-3", p.status === "dismissed" && "opacity-55")}>
+          <div key={p.id} className={cn("flex flex-col gap-2.5 rounded-[10px] border border-brand-orange100 bg-white p-3", p.status === "dismissed" && "opacity-55")}>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[10px] text-brand-orange700">PROPOSED FORCE</span>
-              {p.category && <Chip category={p.category} className="px-[7px] py-px text-[10.5px]" />}
+              <span className="font-mono text-2xs text-brand-orange700">PROPOSED FORCE</span>
+              {p.category && <Chip category={p.category} className="px-[7px] py-px text-2xs" />}
               {p.source && p.source !== "inbox" && (
                 <span
                   className={cn(
                     "rounded px-1.5 py-px text-[9.5px] font-semibold uppercase tracking-[0.04em]",
-                    p.source === "wider_view" ? "bg-[#F5F3FF] text-[#6D28D9]" : p.source === "story" ? "bg-brand-orangeLight text-brand-orange700" : "bg-[#ECFDF5] text-[#065F46]"
+                    p.source === "wider_view" ? "bg-[#F5F3FF] text-[#6D28D9]" : p.source === "story" ? "bg-brand-orangeLight text-brand-orange700" : "bg-success-bg text-success"
                   )}
                 >
                   {p.source === "wider_view" ? "Wider view" : p.source === "story" ? "From your story" : "From your Knowledge Base"}
@@ -333,9 +333,9 @@ export function GroupProposals({
               )}
             </div>
             {p.source === "wider_view" && (
-              <div className="text-[11.5px] leading-[1.45] text-[#6D28D9]">Not from your answers or sources: something you might be missing. Why it matters is below.</div>
+              <div className="text-meta leading-[1.45] text-[#6D28D9]">Not from your answers or sources: something you might be missing. Why it matters is below.</div>
             )}
-            <div className="text-[15px] font-semibold leading-[1.3]">{p.title}</div>
+            <div className="text-title-sm font-semibold leading-[1.3]">{p.title}</div>
             <div className="flex items-center justify-between gap-2.5 text-xs font-semibold">
               <span>← {p.pole_a}</span>
               <span>{p.pole_b} →</span>
@@ -360,7 +360,7 @@ export function GroupProposals({
               ))}
             </div>
             <div className="text-xs leading-[1.5] text-muted-foreground">{p.rationale}</div>
-            {one && <div className="text-[11.5px] text-[#92400E]">These only pull one way. Once it&apos;s created, use ✦ Suggest on the empty side.</div>}
+            {one && <div className="text-meta text-warning">These only pull one way. Once it&apos;s created, use ✦ Suggest on the empty side.</div>}
             {p.status !== "proposed" ? (
               stateLabel(p, "FORCE CREATED")
             ) : (
@@ -383,8 +383,8 @@ export function GroupProposals({
         const poleLabel = p.target_side === "a" ? s.poleA : s.poleB;
         return (
           <div key={p.id} className={cn("flex flex-col gap-1.5 rounded-[10px] border border-border bg-white p-3", p.status === "dismissed" && "opacity-55")}>
-            <span className="font-mono text-[10px] text-text-3">ATTACH TO EXISTING FORCE</span>
-            <span className="text-[13px] font-semibold leading-[1.35]">{e.title}</span>
+            <span className="font-mono text-2xs text-text-3">ATTACH TO EXISTING FORCE</span>
+            <span className="text-body font-semibold leading-[1.35]">{e.title}</span>
             <span className="text-xs text-muted-foreground">
               pulls <b className="font-semibold text-brand-dark">{s.title}</b> toward <b className="font-semibold text-brand-dark">{poleLabel}</b>
             </span>

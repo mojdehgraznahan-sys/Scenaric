@@ -20,6 +20,7 @@ import { AI_MODEL_LABEL } from "@/lib/ai/usage-cost";
 import { ScheduledJobsPanel } from "@/components/settings-scheduled-jobs";
 import { getScheduledJobsOverview, updateScheduledJobsLimit, type ScheduledJobsOverview } from "@/lib/actions/scheduled-jobs-settings";
 import { toast as showToast } from "@/lib/toast";
+import { PageHeader } from "@/components/ui/page-header";
 
 const TABS = ["Project", "Team", "AI Analyst", "Integrations", "Billing"];
 
@@ -29,12 +30,12 @@ function Toggle({ on, onChange, disabled }: { on: boolean; onChange: (next: bool
       onClick={() => onChange(!on)}
       disabled={disabled}
       className={cn(
-        "relative h-5 w-9 rounded-full border-0 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50",
+        "relative h-5 w-9 rounded-full border-0 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40",
         on ? "bg-brand-orange" : "bg-border"
       )}
     >
       <span
-        className="absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.1)] transition-[left] duration-150"
+        className="absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-card transition-[left] duration-150"
         style={{ left: on ? 18 : 2 }}
       />
     </button>
@@ -225,6 +226,7 @@ export function PageSettings() {
 
   return (
     <div className="scroll-y flex-1 overflow-y-auto p-5">
+      <PageHeader className="mb-4" title="Settings" />
       <div className="grid grid-cols-[200px_1fr] gap-4">
         <div className="self-start rounded-xl border border-border bg-card p-2 shadow-card">
           {TABS.map((t) => (
@@ -232,8 +234,8 @@ export function PageSettings() {
               key={t}
               onClick={() => setTab(t)}
               className={cn(
-                "mb-0.5 w-full rounded-[7px] border-0 px-3 py-[9px] text-left text-[13px] font-medium",
-                tab === t ? "bg-brand-orangeLight text-brand-orange700" : "bg-transparent text-[#374151]"
+                "mb-0.5 w-full rounded-[7px] border-0 px-3 py-[9px] text-left text-body font-medium",
+                tab === t ? "bg-brand-orangeLight text-brand-orange700" : "bg-transparent text-text-1"
               )}
             >
               {t}
@@ -254,12 +256,12 @@ export function PageSettings() {
 
           {tab === "AI Analyst" && (
             <div className="flex flex-col gap-4">
-              <div className="text-[13px] leading-[1.55] text-muted-foreground">
+              <div className="text-body leading-[1.55] text-muted-foreground">
                 Configure how the AI Analyst reads your knowledge base and proposes signals.
               </div>
               {AI_TOGGLES.map((t) => (
-                <div key={t.key} className="flex items-center justify-between border-b border-[#F3F4F6] py-2">
-                  <div className="text-[13.5px]">{t.label}</div>
+                <div key={t.key} className="flex items-center justify-between border-b border-hairline py-2">
+                  <div className="text-body">{t.label}</div>
                   <Toggle
                     on={aiSettings ? aiSettings[t.key] : false}
                     disabled={!aiSettings}
@@ -290,16 +292,16 @@ export function PageSettings() {
                       <div className="text-sm font-semibold">{intg.name}</div>
                       <span
                         className={cn(
-                          "inline-flex items-center rounded px-[7px] py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em]",
-                          intg.connected ? "bg-[#ECFDF5] text-[#065F46]" : "bg-[#FFFBEB] text-[#B45309]"
+                          "inline-flex items-center rounded px-[7px] py-0.5 text-2xs font-semibold uppercase tracking-[0.04em]",
+                          intg.connected ? "bg-success-bg text-success" : "bg-warning-bg text-warning-strong"
                         )}
                       >
                         {intg.connected ? "Connected" : connectable ? "Available" : "Coming soon"}
                       </span>
                     </div>
-                    <div className="mb-3 text-[12.5px] leading-[1.5] text-muted-foreground">{intg.desc}</div>
+                    <div className="mb-3 text-ui leading-[1.5] text-muted-foreground">{intg.desc}</div>
 
-                    {intg.connected && intg.detail && <div className="mb-2.5 truncate font-mono text-[11px] text-text-3">{intg.detail}</div>}
+                    {intg.connected && intg.detail && <div className="mb-2.5 truncate font-mono text-meta text-text-3">{intg.detail}</div>}
 
                     {isConnecting ? (
                       <div className="flex flex-col gap-1.5">
@@ -345,9 +347,9 @@ export function PageSettings() {
           {tab === "Billing" && (
             <div>
               <div className="mb-[18px] rounded-[10px] border border-brand-orange100 bg-brand-orangeLight p-4">
-                <div className="mb-1 font-mono text-[11px] tracking-[0.06em] text-brand-orange700">CURRENT PLAN</div>
+                <div className="mb-1 font-mono text-meta tracking-[0.06em] text-brand-orange700">CURRENT PLAN</div>
                 <div className="text-2xl font-semibold capitalize tracking-[-0.015em]">{billing ? billing.plan : "…"}</div>
-                <div className="mt-1 text-[13px] text-[#9A3412]">
+                <div className="mt-1 text-body text-[#9A3412]">
                   {billing ? `${billing.seats} seat${billing.seats === 1 ? "" : "s"} in use` : ""}
                   {billing?.renewalDate ? ` · Renews ${billing.renewalDate}` : ""}
                 </div>
@@ -385,12 +387,12 @@ const fmtMonth = (key: string, opts: Intl.DateTimeFormatOptions = { month: "long
 function UsageStat({ label, totals }: { label: string; totals: UsageTotals }) {
   return (
     <div className="rounded-lg border border-border bg-white p-3">
-      <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">{label}</div>
+      <div className="eyebrow">{label}</div>
       <div className="mt-1 text-xl font-semibold tracking-[-0.015em]">{fmtTokens(totals.totalTokens)}</div>
       <div className="text-[12px] text-muted-foreground">
         tokens · {totals.callCount.toLocaleString()} AI call{totals.callCount === 1 ? "" : "s"}
       </div>
-      <div className="mt-1 text-[12px] text-[#374151]">≈ {fmtUsd(totals.estimatedCostUsd)}</div>
+      <div className="mt-1 text-[12px] text-text-1">≈ {fmtUsd(totals.estimatedCostUsd)}</div>
     </div>
   );
 }
@@ -400,20 +402,20 @@ function WorkspaceAiUsagePanel({ usage, failed }: { usage: WorkspaceAiUsage | nu
   return (
     <div className="rounded-[10px] border border-border bg-bg p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-3">AI usage — this workspace</div>
-        <span className="rounded-full bg-[#ECFDF5] px-2 py-px text-[11px] font-medium text-[#047857]">Free during the beta</span>
+        <div className="font-mono text-meta uppercase tracking-[0.06em] text-text-3">AI usage — this workspace</div>
+        <span className="rounded-full bg-success-bg px-2 py-px text-meta font-medium text-success-strong">Free during the beta</span>
       </div>
-      <p className="m-0 mt-1 text-[12.5px] leading-[1.5] text-muted-foreground">
+      <p className="m-0 mt-1 text-ui leading-[1.5] text-muted-foreground">
         Every AI feature in every project of this workspace counts here. AI use isn&apos;t charged during the beta; this shows how much your
         workspace uses.
       </p>
 
       {failed ? (
-        <div className="mt-3 text-[13px] text-[#B91C1C]">Couldn&apos;t load AI usage. Try again in a moment.</div>
+        <div className="mt-3 text-body text-danger">Couldn&apos;t load AI usage. Try again in a moment.</div>
       ) : !usage ? (
-        <div className="mt-3 text-[13px] text-muted-foreground">Loading…</div>
+        <div className="mt-3 text-body text-muted-foreground">Loading…</div>
       ) : usage.allTime.callCount === 0 ? (
-        <div className="mt-3 text-[13px] text-muted-foreground">No AI usage yet.</div>
+        <div className="mt-3 text-body text-muted-foreground">No AI usage yet.</div>
       ) : (
         <>
           <div className="mt-3 grid grid-cols-3 gap-3 max-[700px]:grid-cols-1">
@@ -423,15 +425,15 @@ function WorkspaceAiUsagePanel({ usage, failed }: { usage: WorkspaceAiUsage | nu
           </div>
 
           <div className="mt-4">
-            <div className="mb-1.5 text-[12.5px] font-semibold">Last {usage.months.length} months</div>
+            <div className="mb-1.5 text-ui font-semibold">Last {usage.months.length} months</div>
             <div className="flex flex-col gap-1">
               {usage.months.map((m) => (
                 <div key={m.month} className="grid grid-cols-[110px_minmax(0,1fr)_120px] items-center gap-2 text-[12px]">
                   <span className="text-muted-foreground">{fmtMonth(m.month, { month: "short", year: "numeric" })}</span>
-                  <div className="h-2 overflow-hidden rounded-full bg-[#F3F4F6]">
+                  <div className="h-2 overflow-hidden rounded-full bg-hairline">
                     <div className="h-full rounded-full bg-brand-orange" style={{ width: `${(m.totals.totalTokens / maxMonth) * 100}%` }} />
                   </div>
-                  <span className="text-right text-[#374151]">
+                  <span className="text-right text-text-1">
                     {fmtTokens(m.totals.totalTokens)} · {fmtUsd(m.totals.estimatedCostUsd)}
                   </span>
                 </div>
@@ -440,10 +442,10 @@ function WorkspaceAiUsagePanel({ usage, failed }: { usage: WorkspaceAiUsage | nu
           </div>
 
           <div className="mt-4">
-            <div className="mb-1.5 text-[12.5px] font-semibold">By project</div>
-            <table className="w-full border-collapse text-[12.5px]">
+            <div className="mb-1.5 text-ui font-semibold">By project</div>
+            <table className="w-full border-collapse text-ui">
               <thead>
-                <tr className="text-left font-mono text-[10.5px] uppercase tracking-[0.05em] text-text-3">
+                <tr className="eyebrow text-left">
                   <th className="py-1 font-medium">Project</th>
                   <th className="py-1 text-right font-medium">This month</th>
                   <th className="py-1 text-right font-medium">All time</th>
@@ -465,7 +467,7 @@ function WorkspaceAiUsagePanel({ usage, failed }: { usage: WorkspaceAiUsage | nu
             </table>
           </div>
 
-          <p className="m-0 mt-3 text-[11.5px] leading-[1.5] text-muted-foreground">
+          <p className="m-0 mt-3 text-meta leading-[1.5] text-muted-foreground">
             Costs are estimates from token counts at {AI_MODEL_LABEL}&apos;s published rates, not an invoice. Months are calendar months in UTC.
             Usage from before this view existed only counts where it was linked to a project.
           </p>
@@ -523,27 +525,27 @@ function ScheduledLimitCard({ active, toast }: { active: boolean; toast: (messag
 
   return (
     <form onSubmit={save} className="rounded-[10px] border border-border bg-bg p-4">
-      <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-3">Scheduled AI jobs — monthly limit</div>
-      <p className="m-0 mt-1 text-[12.5px] leading-[1.5] text-muted-foreground">
+      <div className="font-mono text-meta uppercase tracking-[0.06em] text-text-3">Scheduled AI jobs — monthly limit</div>
+      <p className="m-0 mt-1 text-ui leading-[1.5] text-muted-foreground">
         The news feed, scans and digest you schedule in AI Analyst stop for the rest of the month once this workspace&apos;s scheduled runs
         reach this amount. Everything you do yourself keeps working.
       </p>
       {!overview ? (
-        <div className="mt-3 text-[13px] text-muted-foreground">Loading…</div>
+        <div className="mt-3 text-body text-muted-foreground">Loading…</div>
       ) : (
         <>
-          <div className="mt-3 flex items-baseline justify-between text-[13px]">
+          <div className="mt-3 flex items-baseline justify-between text-body">
             <span>
               <b>${spent.toFixed(2)}</b> used this month
             </span>
             <span className="text-muted-foreground">of ${overview.limitUsd.toFixed(2)}</span>
           </div>
-          <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#F3F4F6]">
-            <div className={cn("h-full rounded-full", pct >= 100 ? "bg-[#EF4444]" : "bg-brand-orange")} style={{ width: `${pct}%` }} />
+          <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-hairline">
+            <div className={cn("h-full rounded-full", pct >= 100 ? "bg-danger-strong" : "bg-brand-orange")} style={{ width: `${pct}%` }} />
           </div>
           {overview.isOwner ? (
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <label htmlFor="scheduled-limit" className="text-[12.5px] text-muted-foreground">
+              <label htmlFor="scheduled-limit" className="text-ui text-muted-foreground">
                 Limit per month ($)
               </label>
               <Input
@@ -559,7 +561,7 @@ function ScheduledLimitCard({ active, toast }: { active: boolean; toast: (messag
               <Button type="submit" variant="primary" size="sm" disabled={!changed || saving}>
                 {saving ? "Saving…" : "Save"}
               </Button>
-              {!valid && <span className="text-[12px] text-[#B91C1C]">Enter an amount between $0 and $1,000.</span>}
+              {!valid && <span className="text-[12px] text-danger">Enter an amount between $0 and $1,000.</span>}
             </div>
           ) : (
             <div className="mt-3 text-[12px] text-muted-foreground">Only workspace owners can change the limit.</div>

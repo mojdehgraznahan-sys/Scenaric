@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import type { SteepCategory } from "@/lib/types";
+import { Notice } from "@/components/ui/notice";
 
 
 export interface AddForceInput {
@@ -139,19 +140,19 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
         if (!o) reset();
       }}
     >
-      <DialogContent className="max-w-[500px] rounded-2xl p-6">
+      <DialogContent className="max-w-[500px] p-6">
         <div className="mb-1">
           <DialogTitle className="text-lg font-semibold tracking-[-0.01em]">{forEvent ? "New force from this event" : "Add a force"}</DialogTitle>
-          <div className="mt-1 text-[12.5px] text-muted-foreground">
+          <div className="mt-1 text-ui text-muted-foreground">
             A force can go two ways over your horizon. Name both, and events will pull toward one or the other.
           </div>
           {forEvent && (
-            <div className="mt-2.5 rounded-[8px] border border-border bg-bg px-3 py-2 text-[12.5px] leading-[1.45]">
+            <div className="mt-2.5 rounded-[8px] border border-border bg-bg px-3 py-2 text-ui leading-[1.45]">
               <span className="text-text-3">Event: </span>
               <span className="font-medium text-brand-dark">{forEvent.title}</span>
               {draftState === "drafting" && <div className="mt-1 text-text-3">Drafting a force from this event… You can start typing your own.</div>}
               {draftState === "drafted" && <div className="mt-1 text-text-3">The AI drafted this. Check the wording before you save.</div>}
-              {draftState === "failed" && <div className="mt-1 text-[#92400E]">Couldn&apos;t draft one. Fill it in yourself.</div>}
+              {draftState === "failed" && <div className="mt-1 text-warning">Couldn&apos;t draft one. Fill it in yourself.</div>}
             </div>
           )}
         </div>
@@ -217,7 +218,7 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
           {forEvent && (
             <div>
               <div className="mb-1.5 text-xs font-medium">This event pulls toward</div>
-              <div className="flex gap-0.5 rounded-md bg-[#F3F4F6] p-0.5">
+              <div className="flex gap-0.5 rounded-md bg-hairline p-0.5">
                 {(["a", "b"] as const).map((sd) => (
                   <button
                     key={sd}
@@ -229,7 +230,7 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
                     }}
                     className={cn(
                       "flex-1 truncate rounded-md border-0 px-2.5 py-1.5 text-xs font-medium",
-                      side === sd ? "bg-white font-semibold text-brand-dark shadow-[0_1px_2px_rgba(15,23,42,0.08)]" : "bg-transparent text-muted-foreground"
+                      side === sd ? "bg-white font-semibold text-brand-dark shadow-card" : "bg-transparent text-muted-foreground"
                     )}
                   >
                     {sd === "a" ? `← ${poleA.trim() || "One way"}` : `${poleB.trim() || "The other way"} →`}
@@ -238,9 +239,9 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
               </div>
             </div>
           )}
-          {error && <div className="rounded-[7px] border border-[#FECACA] bg-[#FEF2F2] px-[11px] py-2 text-[12.5px] text-[#EF4444]">{error}</div>}
+          {error && <Notice tone="danger">{error}</Notice>}
           <div className="flex items-center justify-end gap-2">
-            {blocker && <span className="mr-auto text-[12px] text-[#92400E]">{blocker}</span>}
+            {blocker && <span className="mr-auto text-[12px] text-warning">{blocker}</span>}
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>

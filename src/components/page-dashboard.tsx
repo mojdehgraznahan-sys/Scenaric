@@ -21,6 +21,7 @@ import { useNavigate } from "@/lib/use-navigate";
 import type { ProjectDashboard } from "@/lib/actions/dashboard";
 import type { NewsItemRow } from "@/lib/actions/news";
 import { STEPS, STEP_GROUP_LABELS, type StepGroup } from "@/lib/step-tracker";
+import { PageHeader } from "@/components/ui/page-header";
 
 const EMPTY_KPI = { value: 0, sub: "" };
 
@@ -114,7 +115,7 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
     {
       label: "Events tracked",
       ...(dashboard?.kpis.trackedEvents ?? EMPTY_KPI),
-      tone: "text-[#EF4444]",
+      tone: "text-danger",
       route: "/monitoring",
     },
     {
@@ -126,20 +127,16 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
   ];
 
   return (
-    <div className="scroll-y flex-1 overflow-y-auto p-6">
+    <div className="scroll-y flex-1 overflow-y-auto p-5">
       <div className="mx-auto max-w-[1080px]">
-        {/* Welcome header */}
-        <div className="mb-5">
-          <div className="mb-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-brand-orange">
-            WELCOME BACK, {((store.user && store.user.name) || "there").split(" ")[0].toUpperCase()}
-          </div>
-          <h1 className="mb-1 text-[28px] font-semibold tracking-[-0.02em]">{project.name}</h1>
-          <div className="text-sm text-muted-foreground">
-            {[project.horizon ? project.horizon + " horizon" : null, project.industry || null, "Last updated " + lastEditedLabel]
-              .filter(Boolean)
-              .join(" · ")}
-          </div>
-        </div>
+        <PageHeader
+          className="mb-5"
+          eyebrow={`Welcome back, ${((store.user && store.user.name) || "there").split(" ")[0]}`}
+          title={project.name}
+          subtitle={[project.horizon ? project.horizon + " horizon" : null, project.industry || null, "Last updated " + lastEditedLabel]
+            .filter(Boolean)
+            .join(" · ")}
+        />
 
         {top}
 
@@ -148,11 +145,11 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
           <div className="mb-3.5 flex items-center justify-between">
             <div>
               <div className="text-sm font-semibold">Methodology progress</div>
-              <div className="mt-0.5 text-[12.5px] text-muted-foreground">
+              <div className="mt-0.5 text-ui text-muted-foreground">
                 {tilesDone === 0 ? "Not started yet — let's begin" : `${tilesDone} of ${tiles.length} steps complete — keep going`}
               </div>
             </div>
-            <div className="font-mono text-[22px] font-semibold tracking-[-0.02em] text-brand-orange">
+            <div className="font-mono text-title font-semibold tracking-[-0.02em] text-brand-orange">
               {pct}
               <span className="text-text-3">%</span>
             </div>
@@ -164,7 +161,7 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
           <div className="flex flex-wrap gap-x-3 gap-y-2.5">
             {tileGroups.map(({ group, tiles: groupTiles }) => (
               <div key={group} className="flex min-w-0 flex-col gap-1" style={{ flex: `${groupTiles.length} 1 ${groupTiles.length * 96}px` }}>
-                <div className="h-3 font-mono text-[9.5px] font-medium uppercase tracking-[0.08em] text-text-3">{STEP_GROUP_LABELS[group] ?? ""}</div>
+                <div className="h-3 font-mono text-[9.5px] font-medium uppercase tracking-[0.06em] text-text-3">{STEP_GROUP_LABELS[group] ?? ""}</div>
                 <div className="flex gap-1.5">
                   {groupTiles.map((step) => (
                     <button
@@ -177,15 +174,15 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
                     >
                       <span
                         className={cn(
-                          "inline-flex h-5 w-5 items-center justify-center rounded-full font-mono text-[10px] font-semibold",
-                          step.done ? "bg-brand-orange text-white" : "bg-[#F3F4F6] text-text-3"
+                          "inline-flex h-5 w-5 items-center justify-center rounded-full font-mono text-2xs font-semibold",
+                          step.done ? "bg-brand-orange text-white" : "bg-hairline text-text-3"
                         )}
                       >
                         {step.done ? "✓" : step.number}
                       </span>
                       <span
                         className={cn(
-                          "text-center text-[10.5px] font-medium leading-[1.2]",
+                          "text-center text-2xs font-medium leading-[1.2]",
                           step.done ? "text-brand-orange700" : "text-muted-foreground"
                         )}
                       >
@@ -207,9 +204,9 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
               onClick={() => navigate(k.route)}
               className="rounded-xl border border-border bg-white p-4 text-left shadow-card"
             >
-              <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-3">{k.label}</div>
+              <div className="font-mono text-meta uppercase tracking-[0.06em] text-text-3">{k.label}</div>
               <div className={cn("mt-1 text-[30px] font-semibold tracking-[-0.02em]", k.tone)}>{k.value}</div>
-              <div className="mt-0.5 text-[11.5px] text-muted-foreground">{k.sub}</div>
+              <div className="mt-0.5 text-meta text-muted-foreground">{k.sub}</div>
             </button>
           ))}
         </div>
@@ -220,7 +217,7 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
             <div className="flex items-center gap-2">
               <Icons.Radio size={14} stroke="#1E1B2E" />
               <span className="text-sm font-semibold">News Feed</span>
-              <span className="font-mono text-[11px] text-text-3">· {unreadCount} unread</span>
+              <span className="font-mono text-meta text-text-3">· {unreadCount} unread</span>
             </div>
             <div className="flex gap-1.5">
               <Button variant="ghost" size="sm" onClick={() => navigate("/knowledge")}>
@@ -229,25 +226,25 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
             </div>
           </div>
           {news.length === 0 ? (
-            <div className="px-[18px] py-6 text-center text-[13px] text-muted-foreground">
+            <div className="px-[18px] py-6 text-center text-body text-muted-foreground">
               No news pulled yet. The news feed runs on the schedule set in Settings › AI Analyst, if it&apos;s turned on.
             </div>
           ) : (
             news.map((n, i) => (
               <div
                 key={n.id}
-                className={cn("flex items-center gap-3 px-[18px] py-3", i < news.length - 1 && "border-b border-[#F3F4F6]")}
+                className={cn("flex items-center gap-3 px-[18px] py-3", i < news.length - 1 && "border-b border-hairline")}
               >
                 <div className="min-w-0 flex-1">
-                  <div className="mb-0.5 text-[13.5px] font-medium leading-[1.4] text-brand-dark">{n.title}</div>
-                  <div className="font-mono text-[11px] text-text-3">
+                  <div className="mb-0.5 text-body font-medium leading-[1.4] text-brand-dark">{n.title}</div>
+                  <div className="font-mono text-meta text-text-3">
                     {n.source.toUpperCase()} · {timeAgoLabel(n.published_at)}
                   </div>
                 </div>
                 <span
                   className={cn(
-                    "inline-flex flex-shrink-0 items-center rounded px-[7px] py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em]",
-                    n.impact === "HIGH" ? "bg-brand-orangeLight text-brand-orange700" : "bg-[#FFFBEB] text-[#B45309]"
+                    "inline-flex flex-shrink-0 items-center rounded px-[7px] py-0.5 text-2xs font-semibold uppercase tracking-[0.04em]",
+                    n.impact === "HIGH" ? "bg-brand-orangeLight text-brand-orange700" : "bg-warning-bg text-warning-strong"
                   )}
                 >
                   {n.impact}

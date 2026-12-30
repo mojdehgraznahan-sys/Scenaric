@@ -36,7 +36,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {store.user.viewingOrg && (
           // Super admin view-as (0057): full access to someone else's workspace, so it must be
           // impossible to forget you're in it.
-          <div className="flex items-center gap-3 bg-brand-dark px-4 py-2 text-[12.5px] text-white">
+          <div className="flex items-center gap-3 bg-brand-dark px-4 py-2 text-ui text-white">
             <span className="h-2 w-2 rounded-full bg-brand-orange" />
             <span className="flex-1">
               Viewing <span className="font-semibold">{store.user.viewingOrg.name}</span> as super admin. Your changes are real and
@@ -59,7 +59,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   setExiting(false);
                 }
               }}
-              className="rounded-md bg-white px-2.5 py-1 text-[12px] font-semibold text-brand-dark hover:bg-white/90 disabled:opacity-60"
+              className="rounded-md bg-white px-2.5 py-1 text-[12px] font-semibold text-brand-dark hover:bg-white/90 disabled:opacity-40"
             >
               {exiting ? "Exiting…" : "Exit"}
             </button>
@@ -67,7 +67,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
         {store.isSampleProject && page !== "projects" && <SampleBanner />}
         {store.user.orgRole === "viewer" && !store.isSampleProject && (
-          <div className="border-b border-border bg-[#F9FAFB] px-4 py-1.5 text-[12px] text-muted-foreground">
+          <div className="border-b border-border bg-subtle px-4 py-1.5 text-[12px] text-muted-foreground">
             You have view-only access to this workspace. Ask an owner if you need to make changes.
           </div>
         )}

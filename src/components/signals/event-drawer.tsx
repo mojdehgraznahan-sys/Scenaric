@@ -15,8 +15,8 @@ import { slPole, eventCategory } from "./pole";
 
 const LIKELIHOOD_BADGE: Record<"Low" | "Medium" | "High", string> = {
   High: "bg-brand-orangeLight text-brand-orange700",
-  Medium: "bg-[#FFFBEB] text-[#B45309]",
-  Low: "bg-[#ECFDF5] text-[#065F46]",
+  Medium: "bg-warning-bg text-warning-strong",
+  Low: "bg-success-bg text-success",
 };
 
 export interface EventDrawerProps {
@@ -45,37 +45,37 @@ export function EventDrawer({ ev, signals, onClose, onLink, onUnlink, onMarkHapp
           </button>
         </div>
         <div className="flex flex-col gap-1.5">
-          <span className={cn("font-mono text-[10.5px] tracking-[0.06em]", ev.wildcard ? "text-[#7C3AED]" : "text-text-3")}>
+          <span className={cn("font-mono text-2xs tracking-[0.06em]", ev.wildcard ? "text-[#7C3AED]" : "text-text-3")}>
             {ev.wildcard ? "WILDCARD" : possible ? "COULD HAPPEN" : "HAPPENED"} · {(ev.date || "").toUpperCase()}
             {ev.source ? ` · ${ev.source.toUpperCase()}` : ""}
           </span>
           <h3 className="text-[19px] font-semibold leading-[1.3] tracking-[-0.01em]">{ev.title}</h3>
-          {ev.body && <p className="text-[13.5px] leading-[1.6] text-[#374151]">{ev.body}</p>}
+          {ev.body && <p className="text-body leading-[1.6] text-text-1">{ev.body}</p>}
           {ev.precursor && (
-            <p className="text-[12.5px] text-muted-foreground">
-              <span className="font-mono text-[10px] text-text-3">EARLY SIGN </span>
+            <p className="text-ui text-muted-foreground">
+              <span className="font-mono text-2xs text-text-3">EARLY SIGN </span>
               {ev.precursor}
             </p>
           )}
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           <div className="flex flex-col gap-1.5 rounded-[10px] border border-border p-[11px]">
-            <span className="font-mono text-[10px] text-text-3">IMPACT</span>
+            <span className="font-mono text-2xs text-text-3">IMPACT</span>
             <Stars value={ev.impact ?? 0} size={13} />
           </div>
           <div className="flex flex-col items-start gap-1.5 rounded-[10px] border border-border p-[11px]">
-            <span className="font-mono text-[10px] text-text-3">LIKELIHOOD</span>
+            <span className="font-mono text-2xs text-text-3">LIKELIHOOD</span>
             {possible ? (
-              <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium", LIKELIHOOD_BADGE[ev.likelihood ?? "Low"])}>
+              <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-meta font-medium", LIKELIHOOD_BADGE[ev.likelihood ?? "Low"])}>
                 {ev.likelihood ?? "Not set"}
               </span>
             ) : (
-              <span className="inline-flex items-center rounded-full bg-[#F3F4F6] px-2 py-0.5 text-[11px] font-medium text-[#374151]">Happened</span>
+              <span className="inline-flex items-center rounded-full bg-hairline px-2 py-0.5 text-meta font-medium text-text-1">Happened</span>
             )}
           </div>
         </div>
         <div className="flex flex-col gap-2">
-          <span className="font-mono text-[10px] text-text-3">PULLS ON</span>
+          <span className="font-mono text-2xs text-text-3">PULLS ON</span>
           {ev.links.map((l) => {
             const s = signals.find((x) => x.id === l.signalId);
             if (!s) return null;
@@ -84,9 +84,9 @@ export function EventDrawer({ ev, signals, onClose, onLink, onUnlink, onMarkHapp
               <div key={l.signalId} className="flex flex-col gap-2 rounded-[10px] border border-border p-[11px]">
                 <span className="flex flex-wrap items-center gap-2">
                   <Chip category={s.category} />
-                  <span className="text-[13px] font-semibold">{s.title}</span>
+                  <span className="text-body font-semibold">{s.title}</span>
                 </span>
-                <span className="text-[12.5px] text-muted-foreground">
+                <span className="text-ui text-muted-foreground">
                   toward <b className="font-semibold text-brand-dark">{slPole(s, l.side)}</b>
                 </span>
                 <span className="flex gap-3">
@@ -100,7 +100,7 @@ export function EventDrawer({ ev, signals, onClose, onLink, onUnlink, onMarkHapp
               </div>
             );
           })}
-          {ev.links.length === 0 && <span className="text-[12.5px] text-muted-foreground">In the inbox. Attach it to a force:</span>}
+          {ev.links.length === 0 && <span className="text-ui text-muted-foreground">In the inbox. Attach it to a force:</span>}
           {attachable.length > 0 && (
             <div className="flex flex-col gap-2 rounded-[10px] border border-dashed border-border p-[11px]">
               <Select value={attachTo} onValueChange={setAttachTo}>
@@ -116,14 +116,14 @@ export function EventDrawer({ ev, signals, onClose, onLink, onUnlink, onMarkHapp
                 </SelectContent>
               </Select>
               {attachSig && (
-                <div className="flex gap-0.5 rounded-md bg-[#F3F4F6] p-0.5">
+                <div className="flex gap-0.5 rounded-md bg-hairline p-0.5">
                   {(["a", "b"] as const).map((side) => (
                     <button
                       key={side}
                       onClick={() => setAttachSide(side)}
                       className={cn(
                         "flex-1 whitespace-nowrap rounded-md border-0 px-2.5 py-1.5 text-xs font-medium",
-                        attachSide === side ? "bg-white font-semibold text-brand-dark shadow-[0_1px_2px_rgba(15,23,42,0.08)]" : "bg-transparent text-muted-foreground"
+                        attachSide === side ? "bg-white font-semibold text-brand-dark shadow-card" : "bg-transparent text-muted-foreground"
                       )}
                     >
                       {side === "a" ? `← ${slPole(attachSig, "a")}` : `${slPole(attachSig, "b")} →`}

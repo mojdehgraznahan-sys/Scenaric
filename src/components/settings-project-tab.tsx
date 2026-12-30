@@ -29,6 +29,7 @@ import { applyFocalQuestion, getNarrative } from "@/lib/actions/narrative";
 import type { IndustryResearch } from "@/lib/actions/ai-industry-research";
 import type { StoredNarrative } from "@/lib/onboarding/narrative-store";
 import type { OrgRole } from "@/lib/supabase/types";
+import { FieldError } from "@/components/ui/notice";
 
 
 function errorText(err: unknown, fallback: string): string {
@@ -222,7 +223,7 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
   };
 
   if (!projectId) return <p className="text-sm text-muted-foreground">Select a project to see its settings.</p>;
-  if (loadError) return <p className="text-sm text-[#B91C1C]">{loadError}</p>;
+  if (loadError) return <p className="text-sm text-danger">{loadError}</p>;
   if (!state) return <p className="text-sm text-muted-foreground">Loading…</p>;
 
   const ctx = fillContext(horizon);
@@ -233,16 +234,16 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <span className="text-[12.5px] text-muted-foreground">
+        <span className="text-ui text-muted-foreground">
           {readOnly ? "Your project setup and onboarding answers. You have view-only access." : "Your project setup and onboarding answers. Changes save automatically."}
         </span>
         {savingAnswers ? (
-          <span role="status" className="text-xs text-[#92400E]">
+          <span role="status" className="text-xs text-warning">
             Saving…
           </span>
         ) : (
           savedAt && (
-            <span role="status" className="text-xs text-[#047857]">
+            <span role="status" className="text-xs text-success-strong">
               ✓ Saved · {time}
             </span>
           )
@@ -253,14 +254,14 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
         <span className={FIELD_LABEL}>Project name</span>
         <input className={INPUT_CLASS} value={name} disabled={readOnly} onChange={(e) => setName(e.target.value)} placeholder={eg(examplesFor(industry).projectName)} />
         {name.trim().length < 2 && (
-          <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
+          <FieldError>
             Give the project a name.
-          </span>
+          </FieldError>
         )}
         {nameTaken && (
-          <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
+          <FieldError>
             {DUPLICATE_PROJECT_NAME_MESSAGE}
-          </span>
+          </FieldError>
         )}
       </label>
 
@@ -281,15 +282,15 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
           placeholder="e.g. How should we position the business for the next decade?"
         />
         {!readOnly && focalProblem && (
-          <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
+          <FieldError>
             {focalProblem}
-          </span>
+          </FieldError>
         )}
-        {focalStatus === "saving" && <span className="mt-1 block text-xs text-[#92400E]">Saving…</span>}
+        {focalStatus === "saving" && <span className="mt-1 block text-xs text-warning">Saving…</span>}
         {focalStatus === "error" && (
-          <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
+          <FieldError>
             Couldn&apos;t save the focal question. Keep typing to try again.
-          </span>
+          </FieldError>
         )}
       </label>
 
@@ -318,18 +319,18 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
         />
       </div>
 
-      <section aria-label="Your answers" className="flex flex-col gap-2 border-t border-[#F3F4F6] pt-[18px]">
+      <section aria-label="Your answers" className="flex flex-col gap-2 border-t border-hairline pt-[18px]">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <div className="text-sm font-semibold">Your answers</div>
             <div className="mt-0.5 text-xs text-muted-foreground">What you told us during onboarding. Your story and scenarios are drawn from these.</div>
           </div>
-          <span className="font-mono text-[10.5px] tracking-[0.06em] text-muted-foreground">
+          <span className="font-mono text-2xs tracking-[0.06em] text-muted-foreground">
             {answered} OF {TOTAL_QUESTIONS} ANSWERED
           </span>
         </div>
         {answersError && (
-          <span role="alert" className="text-xs text-[#B91C1C]">
+          <span role="alert" className="text-xs text-danger">
             {answersError}
           </span>
         )}
@@ -343,16 +344,16 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
                 type="button"
                 aria-expanded={isOpen}
                 onClick={() => setOpen(isOpen ? null : set.id)}
-                className={cn("flex w-full items-center gap-2.5 border-0 px-3.5 py-[11px] text-left", isOpen ? "bg-[#FAFAFA]" : "bg-white")}
+                className={cn("flex w-full items-center gap-2.5 border-0 px-3.5 py-[11px] text-left", isOpen ? "bg-subtle" : "bg-white")}
               >
-                <span className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md bg-brand-orangeLight text-[11.5px] font-bold text-brand-orange700">
+                <span className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md bg-brand-orangeLight text-meta font-bold text-brand-orange700">
                   {i + 1}
                 </span>
-                <span className="flex-1 text-[13.5px] font-semibold text-brand-dark">{fill(set.title, ctx)}</span>
-                <span className={cn("text-[11.5px]", missing ? "text-[#B45309]" : "text-muted-foreground")}>
+                <span className="flex-1 text-body font-semibold text-brand-dark">{fill(set.title, ctx)}</span>
+                <span className={cn("text-meta", missing ? "text-warning-strong" : "text-muted-foreground")}>
                   {count ? `${count}/${set.questions.length}` : "Not answered"}
                 </span>
-                <span aria-hidden="true" className={cn("text-[11px] text-muted-foreground transition-transform", isOpen && "rotate-90")}>
+                <span aria-hidden="true" className={cn("text-meta text-muted-foreground transition-transform", isOpen && "rotate-90")}>
                   ▶
                 </span>
               </button>
@@ -367,7 +368,7 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
                           {q.opt && <span className="font-normal"> · optional</span>}
                         </span>
                         {readOnly ? (
-                          <span className={cn("whitespace-pre-wrap text-[13.5px] leading-[1.55]", a ? "text-brand-dark" : "italic text-muted-foreground")}>{a || "No answer"}</span>
+                          <span className={cn("whitespace-pre-wrap text-body leading-[1.55]", a ? "text-brand-dark" : "italic text-muted-foreground")}>{a || "No answer"}</span>
                         ) : (
                           <textarea
                             className={cn(INPUT_CLASS, q.big ? "min-h-[72px]" : "min-h-[48px]")}
@@ -381,7 +382,7 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
                     );
                   })}
                   {!readOnly && i === 0 && (
-                    <span className="text-[11.5px] text-muted-foreground">
+                    <span className="text-meta text-muted-foreground">
                       Saving answers doesn&apos;t rewrite your story. Use &quot;Regenerate narrative&quot; below to update it.
                     </span>
                   )}
@@ -392,7 +393,7 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
         })}
       </section>
 
-      <section aria-label="Your story" className="flex flex-col gap-2.5 border-t border-[#F3F4F6] pt-[18px]">
+      <section aria-label="Your story" className="flex flex-col gap-2.5 border-t border-hairline pt-[18px]">
         <div>
           <div className="text-sm font-semibold">Your story</div>
           <div className="mt-0.5 text-xs text-muted-foreground">
@@ -413,7 +414,7 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
           />
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border p-4">
-            <span className="text-[13px] text-[#4B5563]">No story yet. The AI can write one from your answers{noIndustry ? " once you've chosen an industry" : ""}.</span>
+            <span className="text-body text-text-2">No story yet. The AI can write one from your answers{noIndustry ? " once you've chosen an industry" : ""}.</span>
             {!readOnly && (
               <Button variant="primary" size="sm" disabled={noIndustry || !(answers.decision ?? "").trim()} onClick={() => setWriteNow(true)}>
                 <Icons.Sparkle size={12} stroke="#fff" /> Write my story with AI
@@ -424,7 +425,7 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
         {narrative && !readOnly && <StoryForcesPrompt status={storyStatus} variant="card" busy={findingForces} onFind={() => void findForces()} />}
       </section>
 
-      <section aria-label="Industry research" className="border-t border-[#F3F4F6] pt-[18px]">
+      <section aria-label="Industry research" className="border-t border-hairline pt-[18px]">
         <ResearchPanel projectId={projectId} industry={isIndustry(industry) ? industry : null} research={research} onResearch={setResearch} inline readOnly={readOnly} />
       </section>
     </div>

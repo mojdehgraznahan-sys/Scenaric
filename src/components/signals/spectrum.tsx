@@ -26,8 +26,8 @@ export function EventDot({ ev, size = 10 }: { ev: Pick<EventItem, "status" | "wi
 
 const LIKELIHOOD_BADGE: Record<"Low" | "Medium" | "High", string> = {
   High: "bg-brand-orangeLight text-brand-orange700",
-  Medium: "bg-[#FFFBEB] text-[#B45309]",
-  Low: "bg-[#ECFDF5] text-[#065F46]",
+  Medium: "bg-warning-bg text-warning-strong",
+  Low: "bg-success-bg text-success",
 };
 
 export function EventMeta({ ev }: { ev: Pick<EventItem, "status" | "wildcard" | "date" | "likelihood"> }) {
@@ -39,7 +39,7 @@ export function EventMeta({ ev }: { ev: Pick<EventItem, "status" | "wildcard" | 
         {(ev.date || "").toUpperCase()}
       </span>
       {possible && ev.likelihood && (
-        <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium", LIKELIHOOD_BADGE[ev.likelihood])}>
+        <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-medium", LIKELIHOOD_BADGE[ev.likelihood])}>
           {ev.likelihood}
         </span>
       )}
@@ -51,13 +51,13 @@ export function EventRow({ ev, onOpen }: { ev: EventItem; onOpen: (id: string) =
   return (
     <button
       onClick={() => onOpen(ev.id)}
-      className="flex w-full items-start gap-2 rounded-[7px] border-0 bg-transparent p-1.5 text-left hover:bg-[#F9FAFB]"
+      className="flex w-full items-start gap-2 rounded-[7px] border-0 bg-transparent p-1.5 text-left hover:bg-subtle"
     >
       <span className="flex pt-1">
         <EventDot ev={ev} />
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-[12.5px] font-medium leading-[1.35]">{ev.title}</span>
+        <span className="text-ui font-medium leading-[1.35]">{ev.title}</span>
         <EventMeta ev={ev} />
       </span>
     </button>
@@ -75,17 +75,17 @@ export function Spectrum({ sig, a, b, onOpen }: { sig: Signal; a: EventItem[]; b
     <div>
       <div className="flex items-center justify-between gap-2.5 text-xs font-semibold leading-tight">
         <span className="flex min-w-0 gap-1">
-          <span className="text-[#9CA3AF]">←</span>
+          <span className="text-text-3">←</span>
           {slPole(sig, "a")}
         </span>
         <span className="flex min-w-0 gap-1 text-right">
           {slPole(sig, "b")}
-          <span className="text-[#9CA3AF]">→</span>
+          <span className="text-text-3">→</span>
         </span>
       </div>
       <div className="relative h-[26px]">
         <div className="absolute left-0 right-0 top-3 h-0.5 rounded-full bg-border" />
-        <div className="absolute left-1/2 top-1.5 h-3.5 w-px bg-[#D1D5DB]" />
+        <div className="absolute left-1/2 top-1.5 h-3.5 w-px bg-border-strong" />
         {dots.map(([e, x]) => (
           <button
             key={e.id}

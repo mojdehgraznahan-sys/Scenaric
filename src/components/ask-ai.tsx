@@ -69,6 +69,7 @@ import type { IndependenceResult } from "@/lib/actions/ai-matrix";
 import { MX4_QUADRANT_LABELS, fallbackPosition, mxQuadrantOf, type DirectionAnswer, type PlansAnswer } from "@/lib/matrix-v4-mapping";
 import type { MatrixChatResult } from "@/lib/actions/ai-matrix-chat";
 import { arePolesWeak } from "@/lib/poles";
+import { FieldError } from "@/components/ui/notice";
 
 interface ChatMsg {
   role: "ai" | "user";
@@ -379,15 +380,15 @@ function ScenarioChatPanel({
   }, [messages, thinking]);
 
   return (
-    <div className="mt-1 flex flex-col gap-2 border-t border-[#F3F4F6] pt-3">
-      <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">ASK ANYTHING</div>
+    <div className="mt-1 flex flex-col gap-2 border-t border-hairline pt-3">
+      <div className="eyebrow">ASK ANYTHING</div>
       {messages.length > 0 && (
         <div ref={scrollRef} className="flex max-h-[240px] flex-col gap-2 overflow-y-auto">
           {messages.map((m, i) => (
             <div
               key={i}
               className={cn(
-                "max-w-[90%] whitespace-pre-wrap rounded-xl px-3 py-2 text-[12.5px] leading-[1.5]",
+                "max-w-[90%] whitespace-pre-wrap rounded-xl px-3 py-2 text-ui leading-[1.5]",
                 m.role === "ai" ? "self-start bg-bg text-brand-dark" : "self-end bg-brand-orange text-white"
               )}
             >
@@ -395,17 +396,17 @@ function ScenarioChatPanel({
               {m.suggestedOption && onAddOption && (
                 <div className="mt-2.5 rounded-[10px] border border-border bg-white p-3 text-brand-dark">
                   <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <span className="text-[12.5px] font-semibold">{m.suggestedOption.name}</span>
+                    <span className="text-ui font-semibold">{m.suggestedOption.name}</span>
                     <span
                       className={cn(
-                        "inline-flex items-center rounded px-[7px] py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em]",
-                        m.suggestedOption.origin === "grounded" ? "bg-[#ECFDF5] text-[#065F46]" : "bg-brand-orangeLight text-brand-orange700"
+                        "inline-flex items-center rounded px-[7px] py-0.5 text-2xs font-semibold uppercase tracking-[0.04em]",
+                        m.suggestedOption.origin === "grounded" ? "bg-success-bg text-success" : "bg-brand-orangeLight text-brand-orange700"
                       )}
                     >
                       {m.suggestedOption.origin === "grounded" ? "Grounded" : "External pattern — review before adding"}
                     </span>
                   </div>
-                  <div className="mb-2.5 text-[12.5px] leading-[1.5] text-muted-foreground">
+                  <div className="mb-2.5 text-ui leading-[1.5] text-muted-foreground">
                     {m.suggestedOption.notes}
                     <div className="mt-1 italic">{m.suggestedOption.rationale}</div>
                   </div>
@@ -423,14 +424,14 @@ function ScenarioChatPanel({
               {m.suggestedEvent && onAddEvent && (
                 <div className="mt-2.5 rounded-[10px] border border-border bg-white p-3 text-brand-dark">
                   <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <span className="text-[12.5px] font-semibold">{m.suggestedEvent.eventTitle}</span>
+                    <span className="text-ui font-semibold">{m.suggestedEvent.eventTitle}</span>
                     {m.suggestedEvent.scenarioName && (
-                      <span className="inline-flex items-center rounded bg-[#F3F4F6] px-[7px] py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-[#4B5563]">
+                      <span className="inline-flex items-center rounded bg-hairline px-[7px] py-0.5 text-2xs font-semibold uppercase tracking-[0.04em] text-text-2">
                         {m.suggestedEvent.scenarioName}
                       </span>
                     )}
                   </div>
-                  <div className="mb-2.5 text-[12.5px] leading-[1.5] text-muted-foreground">{m.suggestedEvent.rationale}</div>
+                  <div className="mb-2.5 text-ui leading-[1.5] text-muted-foreground">{m.suggestedEvent.rationale}</div>
                   <Button
                     variant={m.added ? "ghost" : "soft"}
                     size="sm"
@@ -448,8 +449,8 @@ function ScenarioChatPanel({
                     <Chip category={m.suggestedSignal.category} />
                     <span
                       className={cn(
-                        "inline-flex items-center rounded px-[7px] py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em]",
-                        m.suggestedSignal.groundedIn.length > 0 ? "bg-[#ECFDF5] text-[#065F46]" : "bg-brand-orangeLight text-brand-orange700"
+                        "inline-flex items-center rounded px-[7px] py-0.5 text-2xs font-semibold uppercase tracking-[0.04em]",
+                        m.suggestedSignal.groundedIn.length > 0 ? "bg-success-bg text-success" : "bg-brand-orangeLight text-brand-orange700"
                       )}
                     >
                       {m.suggestedSignal.groundedIn.length > 0
@@ -457,8 +458,8 @@ function ScenarioChatPanel({
                         : "External pattern — review before adding"}
                     </span>
                   </div>
-                  <div className="mb-1 text-[13px] font-semibold leading-[1.3]">{m.suggestedSignal.title}</div>
-                  <div className="mb-2.5 text-[12.5px] leading-[1.5] text-muted-foreground">{m.suggestedSignal.body}</div>
+                  <div className="mb-1 text-body font-semibold leading-[1.3]">{m.suggestedSignal.title}</div>
+                  <div className="mb-2.5 text-ui leading-[1.5] text-muted-foreground">{m.suggestedSignal.body}</div>
                   <Button
                     variant={m.added ? "ghost" : "soft"}
                     size="sm"
@@ -471,13 +472,13 @@ function ScenarioChatPanel({
                 </div>
               )}
               {m.inference && (
-                <div className="mt-2 rounded-[8px] border border-brand-orange100 bg-brand-orangeLight px-2.5 py-1.5 text-[11.5px] leading-[1.5] text-brand-orange700">
+                <div className="mt-2 rounded-[8px] border border-brand-orange100 bg-brand-orangeLight px-2.5 py-1.5 text-meta leading-[1.5] text-brand-orange700">
                   <span className="font-semibold uppercase tracking-[0.04em]">Inferred — </span>
                   {m.inference}
                 </div>
               )}
               {m.researched && (
-                <div className="mt-2 rounded-[8px] border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-1.5 text-[11.5px] leading-[1.5] text-[#1D4ED8]">
+                <div className="mt-2 rounded-[8px] border border-info-border bg-info-bg px-2.5 py-1.5 text-meta leading-[1.5] text-info">
                   <span className="font-semibold uppercase tracking-[0.04em]">🌐 Live research — verify independently</span>
                   {m.webCitations && m.webCitations.length > 0 && (
                     <ul className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0">
@@ -510,7 +511,7 @@ function ScenarioChatPanel({
             if (e.key === "Enter") onSend();
           }}
           placeholder="Ask anything…"
-          className="flex-1 border-0 bg-transparent px-2.5 py-[7px] text-[13px] outline-none"
+          className="flex-1 border-0 bg-transparent px-2.5 py-[7px] text-body outline-none"
         />
         {onResearch && (
           <Button
@@ -1147,14 +1148,14 @@ export function AskAI({
       const stale = m.suggestedForProjectId !== store.activeProjectId;
       return (
         <div className="mt-2.5 rounded-[10px] border border-border bg-white p-3 text-brand-dark">
-          <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-text-3">Suggested wording</div>
+          <div className="mb-1 text-2xs font-semibold uppercase tracking-[0.04em] text-text-3">Suggested wording</div>
           <div className="text-[12px] text-muted-foreground line-through">
             {r.currentTitle} ({r.currentPoles[0] || "?"} ↔ {r.currentPoles[1] || "?"})
           </div>
-          <div className="mb-1.5 text-[12.5px] font-semibold">
+          <div className="mb-1.5 text-ui font-semibold">
             {r.title} ({r.poleA} ↔ {r.poleB})
           </div>
-          <div className="mb-2.5 text-[12px] italic leading-[1.5] text-muted-foreground">{r.rationale}</div>
+          <div className="mb-2.5 text-xs italic leading-[1.5] text-muted-foreground">{r.rationale}</div>
           <Button variant={m.added ? "ghost" : "soft"} size="sm" className="w-full" disabled={m.added || stale} onClick={() => applyMatrixReframe(i)}>
             {m.added ? "Wording updated ✓" : stale ? "Switched projects — can't apply" : "Use this wording"}
           </Button>
@@ -1163,14 +1164,14 @@ export function AskAI({
     }
     if (!m.walkStep || !walk) return null;
     const live = i === lastWalkIndex && !walk.placed;
-    const choice = (on: boolean) => cn("rounded-lg border px-3 py-1.5 text-left text-[12.5px] leading-[1.35]", on ? "border-brand-dark bg-brand-dark text-white" : "border-border bg-white text-brand-dark hover:bg-bg");
+    const choice = (on: boolean) => cn("rounded-lg border px-3 py-1.5 text-left text-ui leading-[1.35]", on ? "border-brand-dark bg-brand-dark text-white" : "border-border bg-white text-brand-dark hover:bg-bg");
     const PLANS: [PlansAnswer, string][] = [
       ["a_lot", "A lot"],
       ["somewhat", "Somewhat"],
       ["hardly", "Hardly"],
     ];
     if (m.walkStep === "q1") {
-      if (!live) return <div className="mt-1.5 text-[11.5px] text-muted-foreground">{PLANS.find(([k]) => k === walk.plans)?.[1] ?? "—"}</div>;
+      if (!live) return <div className="mt-1.5 text-meta text-muted-foreground">{PLANS.find(([k]) => k === walk.plans)?.[1] ?? "—"}</div>;
       return (
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           {PLANS.map(([k, label]) => (
@@ -1194,7 +1195,7 @@ export function AskAI({
       ["b", walk.poles[1]],
     ];
     if (m.walkStep === "q2") {
-      if (!live) return <div className="mt-1.5 text-[11.5px] text-muted-foreground">{DIRS.find(([k]) => k === walk.direction)?.[1] ?? "—"}</div>;
+      if (!live) return <div className="mt-1.5 text-meta text-muted-foreground">{DIRS.find(([k]) => k === walk.direction)?.[1] ?? "—"}</div>;
       return (
         <div className="mt-2.5 flex flex-col gap-1.5">
           {DIRS.map(([k, label]) => (
@@ -1222,11 +1223,11 @@ export function AskAI({
     const dirText = walk.direction === "either" ? "it could go either way" : `you expect "${walk.poles[walk.direction === "a" ? 0 : 1]}"`;
     return (
       <div className="mt-2.5 flex flex-col gap-2 rounded-[10px] border border-border bg-white p-3 text-brand-dark">
-        <div className="font-mono text-[10.5px] uppercase tracking-[0.04em] text-brand-orange">{MX4_QUADRANT_LABELS[quadrant]}</div>
-        <div className="text-[12px] leading-[1.5] text-muted-foreground">
+        <div className="font-mono text-2xs uppercase tracking-[0.06em] text-brand-orange">{MX4_QUADRANT_LABELS[quadrant]}</div>
+        <div className="text-xs leading-[1.5] text-muted-foreground">
           {plansText}, and {dirText}. You can drag it on the grid afterwards.
         </div>
-        {walk.error && <div className="text-[12px] text-[#B91C1C]">{walk.error}</div>}
+        {walk.error && <FieldError className="mt-0">{walk.error}</FieldError>}
         <Button variant={walk.placed ? "ghost" : "primary"} size="sm" disabled={walk.placed || walk.placing || store.activeProjectId !== walk.projectId} onClick={placeWalk}>
           {walk.placed ? "Placed ✓" : walk.placing ? "Placing…" : already ? "Move it there" : "Place it on the grid"}
         </Button>
@@ -1468,33 +1469,33 @@ export function AskAI({
           onClick={() => setOpen(true)}
           aria-label="Ask AI"
           title="Ask AI · ⌘I"
-          className="fixed bottom-6 right-6 z-[90] flex items-center gap-2 rounded-full border border-white/[0.08] bg-brand-dark py-[11px] pl-[13px] pr-4 text-[13px] font-medium text-white shadow-[0_8px_24px_rgba(15,23,42,0.18),0_2px_6px_rgba(15,23,42,0.12)] transition-[transform,box-shadow] duration-150 hover:-translate-y-px"
+          className="fixed bottom-6 right-6 z-[90] flex items-center gap-2 rounded-full border border-white/[0.08] bg-brand-dark py-[11px] pl-[13px] pr-4 text-body font-medium text-white shadow-menu transition-[transform,box-shadow] duration-150 hover:-translate-y-px"
         >
           <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-brand-orange">
             <Icons.Sparkle size={12} stroke="#fff" />
           </span>
           Ask AI
-          <span className="ml-1 rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] tracking-[0.04em] text-white/60">⌘I</span>
+          <span className="ml-1 rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-2xs tracking-[0.06em] text-white/60">⌘I</span>
         </button>
       )}
 
       {open && (
         <>
           <div onClick={() => setOpen(false)} className="fade-in fixed inset-0 z-[95] bg-[rgba(15,23,42,0.18)]" />
-          <aside className="slide-up fixed bottom-4 right-4 top-4 z-[100] flex w-[380px] flex-col overflow-hidden rounded-[18px] border border-border bg-white shadow-[0_20px_60px_rgba(15,23,42,0.25),0_6px_16px_rgba(15,23,42,0.08)]">
+          <aside className="slide-up fixed bottom-4 right-4 top-4 z-[100] flex w-[380px] flex-col overflow-hidden rounded-[18px] border border-border bg-white shadow-drawer">
             {/* Header */}
-            <div className="flex items-center gap-2.5 border-b border-[#F3F4F6] px-4 py-3.5">
+            <div className="flex items-center gap-2.5 border-b border-hairline px-4 py-3.5">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-brand-orangeLight">
                 <Icons.Sparkle size={14} stroke="#F97316" />
               </span>
               <div className="flex-1">
                 <div className="flex items-baseline gap-2">
                   <span className="text-sm font-semibold tracking-[-0.01em]">Ask AI</span>
-                  <Link href="/glossary" onClick={() => setOpen(false)} className="text-[11px] font-medium text-brand-orange700 hover:underline">
+                  <Link href="/glossary" onClick={() => setOpen(false)} className="text-meta font-medium text-brand-orange700 hover:underline">
                     What these words mean
                   </Link>
                 </div>
-                <div className="font-mono text-[11px] tracking-[0.04em] text-text-3">
+                <div className="font-mono text-meta tracking-[0.06em] text-text-3">
                   {context === "matrix"
                     ? "MATRIX MODE · SCOPED TASKS ONLY"
                     : context === "knowledge"
@@ -1560,7 +1561,7 @@ export function AskAI({
               // below it (per this mode's own spec).
               <div className="scroll-y flex flex-1 flex-col gap-2.5 p-4">
                 <div className="flex flex-col gap-1.5">
-                  <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">TASKS</div>
+                  <div className="eyebrow mb-0.5">TASKS</div>
                   {STRATEGY_TASKS.map((t) => {
                     const ctx = store.strategyAskAiContext;
                     const needsOptionUnmet = t.needsOption && !ctx?.selectedOption;
@@ -1577,7 +1578,7 @@ export function AskAI({
                         onClick={() => runStrategyTask(t.id)}
                         disabled={disabled}
                         title={title ?? taskHint(t.label)}
-                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-ui text-text-1 transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {runningStrategyTask === t.id ? "Running…" : t.label}
                       </button>
@@ -1587,34 +1588,34 @@ export function AskAI({
 
                 {strategyResults.length > 0 && (
                   <div className="mt-1 flex flex-col gap-2.5">
-                    <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">RESULTS</div>
+                    <div className="eyebrow mb-0.5">RESULTS</div>
                     {strategyResults.map((r, i) => {
                       const label = STRATEGY_TASKS.find((t) => t.id === r.task)?.label ?? r.task;
                       return (
                         <div key={i} className="rounded-[10px] border border-border bg-bg p-3 text-brand-dark">
                           <div className="mb-1.5 flex items-center justify-between gap-2">
-                            <span className="text-[12.5px] font-semibold">{label}</span>
-                            <span className="font-mono text-[10px] text-text-3">{new Date(r.ts).toLocaleTimeString()}</span>
+                            <span className="text-ui font-semibold">{label}</span>
+                            <span className="font-mono text-2xs text-text-3">{new Date(r.ts).toLocaleTimeString()}</span>
                           </div>
-                          {!r.ok && <div className="text-[12.5px] text-[#EF4444]">{r.error}</div>}
+                          {!r.ok && <div className="text-ui text-danger">{r.error}</div>}
 
                           {r.ok && r.stressTest && (
-                            <div className="text-[12.5px] leading-[1.5]">
+                            <div className="text-ui leading-[1.5]">
                               {r.stressTest.findings.length === 0 ? (
                                 <p className="m-0 text-muted-foreground">This option isn&apos;t marked robust in any scenario yet — nothing to stress-test.</p>
                               ) : (
                                 <>
                                   <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                                     {r.stressTest.findings.map((f, j) => (
-                                      <li key={j} className={f.revised ? "text-[#92400E]" : "text-[#065F46]"}>
+                                      <li key={j} className={f.revised ? "text-warning" : "text-success"}>
                                         {f.revised ? "⚠ now flagged not robust —" : "✓ confirmed robust —"} {f.scenarioName}
-                                        <div className="text-[11.5px] text-muted-foreground">{f.rationale}</div>
+                                        <div className="text-meta text-muted-foreground">{f.rationale}</div>
                                       </li>
                                     ))}
                                   </ul>
                                   {r.stressTest.findings.some((f) => f.revised) &&
                                     (r.applied ? (
-                                      <div className="mt-2 text-[11.5px] font-medium text-[#065F46]">Applied — scores updated.</div>
+                                      <div className="mt-2 text-meta font-medium text-success">Applied — scores updated.</div>
                                     ) : (
                                       <Button variant="primary" size="sm" className="mt-2" onClick={() => onApplyStressTestFindings(i)}>
                                         Apply changes
@@ -1626,25 +1627,25 @@ export function AskAI({
                           )}
 
                           {r.ok && r.explanation !== undefined && (
-                            <p className="m-0 text-[12.5px] leading-[1.5] text-muted-foreground [text-wrap:pretty]">{r.explanation}</p>
+                            <p className="m-0 text-ui leading-[1.5] text-muted-foreground [text-wrap:pretty]">{r.explanation}</p>
                           )}
 
                           {r.ok && r.hedge && (
-                            <div className="text-[12.5px] leading-[1.5]">
+                            <div className="text-ui leading-[1.5]">
                               {!r.hedge.sufficientEvidence || !r.hedge.suggestion ? (
                                 <p className="m-0 text-muted-foreground">{r.hedge.gap || "No grounded hedge suggestion available."}</p>
                               ) : (
                                 <>
                                   {r.hedge.targetScenarioName && (
-                                    <div className="mb-1 font-mono text-[10.5px] uppercase tracking-[0.04em] text-brand-orange">
+                                    <div className="mb-1 font-mono text-2xs uppercase tracking-[0.06em] text-brand-orange">
                                       Weakest coverage: {r.hedge.targetScenarioName}
                                     </div>
                                   )}
-                                  <div className="mb-1 text-[13px] font-semibold">{r.hedge.suggestion.name}</div>
+                                  <div className="mb-1 text-body font-semibold">{r.hedge.suggestion.name}</div>
                                   <p className="m-0 mb-1 text-muted-foreground">{r.hedge.suggestion.notes}</p>
                                   <p className="m-0 mb-2 italic text-muted-foreground">{r.hedge.suggestion.rationale}</p>
                                   {r.added ? (
-                                    <div className="text-[11.5px] font-medium text-[#065F46]">Added ✓</div>
+                                    <div className="text-meta font-medium text-success">Added ✓</div>
                                   ) : (
                                     <Button variant="primary" size="sm" onClick={() => onAddHedgeOption(i)}>
                                       + Add as option
@@ -1675,7 +1676,7 @@ export function AskAI({
               // below it — same structure as the strategy branch above.
               <div className="scroll-y flex flex-1 flex-col gap-2.5 p-4">
                 <div className="flex flex-col gap-1.5">
-                  <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">TASKS</div>
+                  <div className="eyebrow mb-0.5">TASKS</div>
                   {MONITORING_TASKS.map((t) => {
                     const ctx = store.monitoringAskAiContext;
                     const needsEventUnmet = t.needsEvent && !ctx?.selectedEvent;
@@ -1687,7 +1688,7 @@ export function AskAI({
                         onClick={() => runMonitoringTask(t.id)}
                         disabled={disabled}
                         title={title ?? taskHint(t.label)}
-                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-ui text-text-1 transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {runningMonitoringTask === t.id ? "Running…" : t.label}
                       </button>
@@ -1697,24 +1698,24 @@ export function AskAI({
 
                 {monitoringResults.length > 0 && (
                   <div className="mt-1 flex flex-col gap-2.5">
-                    <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">RESULTS</div>
+                    <div className="eyebrow mb-0.5">RESULTS</div>
                     {monitoringResults.map((r, i) => {
                       const label = MONITORING_TASKS.find((t) => t.id === r.task)?.label ?? r.task;
                       return (
                         <div key={i} className="rounded-[10px] border border-border bg-bg p-3 text-brand-dark">
                           <div className="mb-1.5 flex items-center justify-between gap-2">
-                            <span className="text-[12.5px] font-semibold">{label}</span>
-                            <span className="font-mono text-[10px] text-text-3">{new Date(r.ts).toLocaleTimeString()}</span>
+                            <span className="text-ui font-semibold">{label}</span>
+                            <span className="font-mono text-2xs text-text-3">{new Date(r.ts).toLocaleTimeString()}</span>
                           </div>
-                          {!r.ok && <div className="text-[12.5px] text-[#EF4444]">{r.error}</div>}
+                          {!r.ok && <div className="text-ui text-danger">{r.error}</div>}
 
                           {r.ok && r.ranking && (
-                            <div className="text-[12.5px] leading-[1.5]">
+                            <div className="text-ui leading-[1.5]">
                               {!r.ranking.sufficientEvidence || !r.ranking.topScenarioName ? (
                                 <p className="m-0 text-muted-foreground">{r.ranking.gap || "Not enough data to rank scenarios yet."}</p>
                               ) : (
                                 <>
-                                  <div className="mb-1 font-mono text-[10.5px] uppercase tracking-[0.04em] text-brand-orange">
+                                  <div className="mb-1 font-mono text-2xs uppercase tracking-[0.06em] text-brand-orange">
                                     Most likely: {r.ranking.topScenarioName}
                                   </div>
                                   <p className="m-0 text-muted-foreground">{r.ranking.rationale}</p>
@@ -1724,16 +1725,16 @@ export function AskAI({
                           )}
 
                           {r.ok && r.explanation && (
-                            <p className="m-0 text-[12.5px] leading-[1.5] text-muted-foreground [text-wrap:pretty]">{r.explanation.explanation}</p>
+                            <p className="m-0 text-ui leading-[1.5] text-muted-foreground [text-wrap:pretty]">{r.explanation.explanation}</p>
                           )}
 
                           {r.ok && r.changes && (
-                            <div className="text-[12.5px] leading-[1.5]">
+                            <div className="text-ui leading-[1.5]">
                               <p className="m-0 text-muted-foreground">{r.changes.summary}</p>
                               {r.changes.changes.length > 0 && (
                                 <ul className="m-0 mt-1.5 flex list-none flex-col gap-1 p-0">
                                   {r.changes.changes.map((c, j) => (
-                                    <li key={j} className="text-[11.5px] text-text-3">
+                                    <li key={j} className="text-meta text-text-3">
                                       {c.eventTitle}: {c.fromLevel} → {c.toLevel} ({c.date})
                                     </li>
                                   ))}
@@ -1743,12 +1744,12 @@ export function AskAI({
                           )}
 
                           {r.ok && r.suggestion && (
-                            <div className="text-[12.5px] leading-[1.5]">
+                            <div className="text-ui leading-[1.5]">
                               {!r.suggestion.sufficientEvidence || !r.suggestion.suggestResult?.sufficientEvidence ? (
                                 <p className="m-0 text-muted-foreground">{r.suggestion.gap || r.suggestion.suggestResult?.gap || "Nothing to suggest right now."}</p>
                               ) : (
                                 <>
-                                  <div className="mb-1 font-mono text-[10.5px] uppercase tracking-[0.04em] text-brand-orange">
+                                  <div className="mb-1 font-mono text-2xs uppercase tracking-[0.06em] text-brand-orange">
                                     Target: {r.suggestion.targetScenarioName}
                                   </div>
                                   <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -1757,7 +1758,7 @@ export function AskAI({
                                       return (
                                         <li key={c.eventId} className="rounded-[8px] border border-border bg-white p-2">
                                           <div className="text-[12px] font-medium text-brand-dark">{c.title}</div>
-                                          <div className="mt-0.5 text-[11px] leading-[1.4] text-text-3">{c.rationale}</div>
+                                          <div className="mt-0.5 text-meta leading-[1.4] text-text-3">{c.rationale}</div>
                                           <Button
                                             variant={added ? "ghost" : "soft"}
                                             size="sm"
@@ -1797,7 +1798,7 @@ export function AskAI({
               // a one-line summary, so results render uniformly (no per-task branches).
               <div className="scroll-y flex flex-1 flex-col gap-2.5 p-4">
                 <div className="flex flex-col gap-1.5">
-                  <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">TASKS</div>
+                  <div className="eyebrow mb-0.5">TASKS</div>
                   {SIGNALS_TASKS.filter((t) => t.group === null).map((t) => {
                     const disabled = !!runningSignalsTask || !store.activeProjectId;
                     return (
@@ -1806,7 +1807,7 @@ export function AskAI({
                         title={taskHint(t.label)}
                         onClick={() => runSignalsTask(t.id)}
                         disabled={disabled}
-                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-ui text-text-1 transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {runningSignalsTask === t.id ? "Running…" : t.label}
                       </button>
@@ -1815,7 +1816,7 @@ export function AskAI({
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">FIND — signals I&apos;ve missed</div>
+                  <div className="eyebrow mb-0.5">FIND — signals I&apos;ve missed</div>
                   {SIGNALS_TASKS.filter((t) => t.group === "find").map((t) => {
                     const disabled = !!runningSignalsTask || !store.activeProjectId;
                     return (
@@ -1824,7 +1825,7 @@ export function AskAI({
                         title={taskHint(t.label)}
                         onClick={() => runSignalsTask(t.id)}
                         disabled={disabled}
-                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-ui text-text-1 transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {runningSignalsTask === t.id ? "Running…" : t.label}
                       </button>
@@ -1833,7 +1834,7 @@ export function AskAI({
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">RANK — score &amp; prioritize</div>
+                  <div className="eyebrow mb-0.5">RANK — score &amp; prioritize</div>
                   {SIGNALS_TASKS.filter((t) => t.group === "rank").map((t) => {
                     const noSignals = !!t.requiresSignals && store.signals.length === 0;
                     const disabled = !!runningSignalsTask || !store.activeProjectId || noSignals;
@@ -1843,7 +1844,7 @@ export function AskAI({
                         onClick={() => runSignalsTask(t.id)}
                         disabled={disabled}
                         title={noSignals ? "Add signals first" : taskHint(t.label)}
-                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-ui text-text-1 transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {runningSignalsTask === t.id ? "Running…" : t.label}
                       </button>
@@ -1852,7 +1853,7 @@ export function AskAI({
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">SHARPEN — clean up what&apos;s here</div>
+                  <div className="eyebrow mb-0.5">SHARPEN — clean up what&apos;s here</div>
                   {SIGNALS_TASKS.filter((t) => t.group === "sharpen").map((t) => {
                     const noSignals = !!t.requiresSignals && store.signals.length === 0;
                     const disabled = !!runningSignalsTask || !store.activeProjectId || noSignals;
@@ -1862,7 +1863,7 @@ export function AskAI({
                         onClick={() => runSignalsTask(t.id)}
                         disabled={disabled}
                         title={noSignals ? "Add signals first" : taskHint(t.label)}
-                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-ui text-text-1 transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {runningSignalsTask === t.id ? "Running…" : t.label}
                       </button>
@@ -1871,7 +1872,7 @@ export function AskAI({
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">TEST — pressure-test</div>
+                  <div className="eyebrow mb-0.5">TEST — pressure-test</div>
                   {SIGNALS_TASKS.filter((t) => t.group === "test").map((t) => {
                     const noSignals = !!t.requiresSignals && store.signals.length === 0;
                     const disabled = !!runningSignalsTask || !store.activeProjectId || noSignals;
@@ -1881,7 +1882,7 @@ export function AskAI({
                         onClick={() => runSignalsTask(t.id)}
                         disabled={disabled}
                         title={noSignals ? "Add signals first" : taskHint(t.label)}
-                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-ui text-text-1 transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {runningSignalsTask === t.id ? "Running…" : t.label}
                       </button>
@@ -1891,19 +1892,19 @@ export function AskAI({
 
                 {signalsResults.length > 0 && (
                   <div className="mt-1 flex flex-col gap-2.5">
-                    <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">RESULTS</div>
+                    <div className="eyebrow mb-0.5">RESULTS</div>
                     {signalsResults.map((r, i) => {
                       const label = SIGNALS_TASKS.find((t) => t.id === r.task)?.label ?? r.task;
                       return (
                         <div key={i} className="rounded-[10px] border border-border bg-bg p-3 text-brand-dark">
                           <div className="mb-1.5 flex items-center justify-between gap-2">
-                            <span className="text-[12.5px] font-semibold">{label}</span>
-                            <span className="font-mono text-[10px] text-text-3">{new Date(r.ts).toLocaleTimeString()}</span>
+                            <span className="text-ui font-semibold">{label}</span>
+                            <span className="font-mono text-2xs text-text-3">{new Date(r.ts).toLocaleTimeString()}</span>
                           </div>
-                          {!r.ok && <div className="text-[12.5px] text-[#EF4444]">{r.error}</div>}
-                          {r.ok && r.summary && <p className="m-0 text-[12.5px] leading-[1.5] text-muted-foreground [text-wrap:pretty]">{r.summary}</p>}
+                          {!r.ok && <div className="text-ui text-danger">{r.error}</div>}
+                          {r.ok && r.summary && <p className="m-0 text-ui leading-[1.5] text-muted-foreground [text-wrap:pretty]">{r.summary}</p>}
                           {r.ok && r.criticalUncertainties && (
-                            <div className="flex flex-col gap-2 text-[12.5px] leading-[1.5]">
+                            <div className="flex flex-col gap-2 text-ui leading-[1.5]">
                               {r.criticalUncertainties.gap && <p className="m-0 text-muted-foreground [text-wrap:pretty]">{r.criticalUncertainties.gap}</p>}
                               {r.criticalUncertainties.recommendedPair && (
                                 <div>
@@ -1927,7 +1928,7 @@ export function AskAI({
                             </div>
                           )}
                           {r.ok && r.predetermined && (
-                            <div className="flex flex-col gap-2 text-[12.5px] leading-[1.5]">
+                            <div className="flex flex-col gap-2 text-ui leading-[1.5]">
                               {r.predetermined.elements.length === 0 && (
                                 <p className="m-0 text-muted-foreground">No low-uncertainty/high-impact signals yet.</p>
                               )}
@@ -1935,18 +1936,18 @@ export function AskAI({
                                 <div key={e.signalId}>
                                   <div className="font-semibold">
                                     {e.title}
-                                    {e.failsAllQuadrantsTest && <span className="ml-1.5 text-[#EF4444]">— fails 4-quadrant test</span>}
+                                    {e.failsAllQuadrantsTest && <span className="ml-1.5 text-danger">— fails 4-quadrant test</span>}
                                   </div>
                                   <div className="text-muted-foreground">
                                     Evidence: {e.evidence} ({e.strength})
                                   </div>
-                                  {e.failReason && <p className="m-0 mt-0.5 text-[#EF4444] [text-wrap:pretty]">{e.failReason}</p>}
+                                  {e.failReason && <p className="m-0 mt-0.5 text-danger [text-wrap:pretty]">{e.failReason}</p>}
                                 </div>
                               ))}
                             </div>
                           )}
                           {r.ok && r.forceOrEvent && (
-                            <div className="flex flex-col gap-2 text-[12.5px] leading-[1.5]">
+                            <div className="flex flex-col gap-2 text-ui leading-[1.5]">
                               {r.forceOrEvent.flags.length === 0 && <p className="m-0 text-muted-foreground">No signals to review yet.</p>}
                               {r.forceOrEvent.flags.map((f) => (
                                 <div key={f.signalId}>
@@ -1964,7 +1965,7 @@ export function AskAI({
                             </div>
                           )}
                           {r.ok && r.splitCompound && (
-                            <div className="flex flex-col gap-2 text-[12.5px] leading-[1.5]">
+                            <div className="flex flex-col gap-2 text-ui leading-[1.5]">
                               {r.splitCompound.splits.length === 0 && <p className="m-0 text-muted-foreground">No compound signals found.</p>}
                               {r.splitCompound.splits.map((s) => (
                                 <div key={s.signalId}>
@@ -1978,7 +1979,7 @@ export function AskAI({
                             </div>
                           )}
                           {r.ok && r.dedupe && (
-                            <div className="flex flex-col gap-2 text-[12.5px] leading-[1.5]">
+                            <div className="flex flex-col gap-2 text-ui leading-[1.5]">
                               {r.dedupe.clusters.length === 0 && <p className="m-0 text-muted-foreground">No duplicates found.</p>}
                               {r.dedupe.clusters.map((c, ci) => (
                                 <div key={ci}>
@@ -1990,7 +1991,7 @@ export function AskAI({
                             </div>
                           )}
                           {r.ok && r.skepticReview && (
-                            <div className="flex flex-col gap-2 text-[12.5px] leading-[1.5]">
+                            <div className="flex flex-col gap-2 text-ui leading-[1.5]">
                               {r.skepticReview.conventionalWisdom.length > 0 && (
                                 <div>
                                   <div className="font-semibold">Conventional-wisdom filler</div>
@@ -2022,7 +2023,7 @@ export function AskAI({
                             </div>
                           )}
                           {r.ok && r.coverage && (
-                            <div className="flex flex-col gap-2 text-[12.5px] leading-[1.5]">
+                            <div className="flex flex-col gap-2 text-ui leading-[1.5]">
                               {!r.coverage.hasOnboardingData && (
                                 <p className="m-0 text-muted-foreground">
                                   This project has no awake-at-night/best-case/worst-case answers from onboarding to audit against.
@@ -2057,7 +2058,7 @@ export function AskAI({
                             </div>
                           )}
                           {r.ok && r.wildcards && (
-                            <div className="flex flex-col gap-2 text-[12.5px] leading-[1.5]">
+                            <div className="flex flex-col gap-2 text-ui leading-[1.5]">
                               {r.wildcards.items.length === 0 && <p className="m-0 text-muted-foreground">No wildcards identified.</p>}
                               {r.wildcards.items.map((w, wi) => (
                                 <div key={wi}>
@@ -2090,7 +2091,7 @@ export function AskAI({
               // as Strategy/Monitoring. Still closed-book; the chat never places or ranks.
               <div className="scroll-y flex flex-1 flex-col gap-2.5 p-4">
                 <div className="flex flex-col gap-1.5">
-                  <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">TASKS</div>
+                  <div className="eyebrow mb-0.5">TASKS</div>
                   {MATRIX_TASKS.map((t) => {
                     const noDot = t.needsDot && !store.matrixAskAiContext?.selectedDot;
                     const noAxisPair = t.needsAxisPair && (store.matrixAskAiContext?.topAxisPair.length ?? 0) !== 2;
@@ -2101,7 +2102,7 @@ export function AskAI({
                         onClick={() => runMatrixTask(t.id)}
                         disabled={disabled}
                         title={noDot ? "Select a signal on the Matrix first" : noAxisPair ? "Select 2 axis candidates first" : taskHint(t.label)}
-                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-ui text-text-1 transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {runningMatrixTask === t.id ? "Running…" : t.label}
                       </button>
@@ -2111,20 +2112,20 @@ export function AskAI({
 
                 {matrixResults.length > 0 && (
                   <div className="mt-1 flex flex-col gap-2.5">
-                    <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">RESULTS</div>
+                    <div className="eyebrow mb-0.5">RESULTS</div>
                     {matrixResults.map((r, i) => {
                       const label = MATRIX_TASKS.find((t) => t.id === r.task)?.label ?? r.task;
                       return (
                         <div key={i} className="rounded-[10px] border border-border bg-bg p-3 text-brand-dark">
                           <div className="mb-1.5 flex items-center justify-between gap-2">
-                            <span className="text-[12.5px] font-semibold">{label}</span>
-                            <span className="font-mono text-[10px] text-text-3">{new Date(r.ts).toLocaleTimeString()}</span>
+                            <span className="text-ui font-semibold">{label}</span>
+                            <span className="font-mono text-2xs text-text-3">{new Date(r.ts).toLocaleTimeString()}</span>
                           </div>
-                          {!r.ok && <div className="text-[12.5px] text-[#EF4444]">{r.error}</div>}
+                          {!r.ok && <div className="text-ui text-danger">{r.error}</div>}
 
                           {r.ok && r.dotExplanation && (
-                            <div className="text-[12.5px] leading-[1.5]">
-                              <div className="mb-1 font-mono text-[10.5px] uppercase tracking-[0.04em] text-brand-orange">
+                            <div className="text-ui leading-[1.5]">
+                              <div className="mb-1 font-mono text-2xs uppercase tracking-[0.06em] text-brand-orange">
                                 {MX4_QUADRANT_LABELS[r.dotExplanation.quadrant]}
                               </div>
                               <p className="m-0 text-muted-foreground">{r.dotExplanation.explanation}</p>
@@ -2132,8 +2133,8 @@ export function AskAI({
                           )}
 
                           {r.ok && r.independence && (
-                            <div className="text-[12.5px] leading-[1.5]">
-                              <div className="mb-1 font-mono text-[10.5px] uppercase tracking-[0.04em] text-brand-orange">{r.independence.state}</div>
+                            <div className="text-ui leading-[1.5]">
+                              <div className="mb-1 font-mono text-2xs uppercase tracking-[0.06em] text-brand-orange">{r.independence.state}</div>
                               <ul className="m-0 flex list-none flex-col gap-1 p-0 text-muted-foreground">
                                 {r.independence.rationale.map((line, j) => (
                                   <li key={j}>— {line}</li>
@@ -2143,7 +2144,7 @@ export function AskAI({
                           )}
 
                           {r.ok && r.coverageGaps && (
-                            <div className="text-[12.5px] leading-[1.5]">
+                            <div className="text-ui leading-[1.5]">
                               {!r.coverageGaps.sufficientEvidence || r.coverageGaps.gaps.length === 0 ? (
                                 <p className="m-0 text-muted-foreground">{r.coverageGaps.gap || "Coverage already looks reasonably balanced."}</p>
                               ) : (
@@ -2160,7 +2161,7 @@ export function AskAI({
                           )}
 
                           {r.ok && r.alternatePair && (
-                            <div className="text-[12.5px] leading-[1.5]">
+                            <div className="text-ui leading-[1.5]">
                               {!r.alternatePair.sufficientEvidence || !r.alternatePair.pair ? (
                                 <p className="m-0 text-muted-foreground">{r.alternatePair.gap || "No better alternative pairing found."}</p>
                               ) : (
@@ -2175,7 +2176,7 @@ export function AskAI({
                           )}
 
                           {r.ok && r.bucketSummary && (
-                            <p className="m-0 text-[12.5px] leading-[1.5] text-muted-foreground [text-wrap:pretty]">{r.bucketSummary.summary}</p>
+                            <p className="m-0 text-ui leading-[1.5] text-muted-foreground [text-wrap:pretty]">{r.bucketSummary.summary}</p>
                           )}
                         </div>
                       );
@@ -2187,7 +2188,7 @@ export function AskAI({
                   onClick={startWalk}
                   disabled={!walkForce || !!(walk && !walk.placed && walk.sigId === walkForce?.id)}
                   title={!walkForce ? "Tap a force on the Matrix (on the grid or in the tray) first. Both its ends need names." : undefined}
-                  className="mt-1 rounded-[10px] border border-brand-orange100 bg-brand-orangeLight px-3 py-2.5 text-left text-[12.5px] font-medium text-brand-orange700 transition-[border,background] duration-[120ms] hover:bg-[#FEEBD2] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="mt-1 rounded-[10px] border border-brand-orange100 bg-brand-orangeLight px-3 py-2.5 text-left text-ui font-medium text-brand-orange700 transition-[border,background] duration-[120ms] hover:bg-[#FEEBD2] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {walkForce ? `Help me place "${walkForce.title}"` : "Help me place a force"}
                 </button>
@@ -2209,7 +2210,7 @@ export function AskAI({
               // per-task branches like Home's).
               <div className="scroll-y flex flex-1 flex-col gap-2.5 p-4">
                 <div className="flex flex-col gap-1.5">
-                  <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">TASKS</div>
+                  <div className="eyebrow mb-0.5">TASKS</div>
                   {KNOWLEDGE_TASKS.map((t) => {
                     const disabled = !!runningKnowledgeTask || !store.activeProjectId;
                     return (
@@ -2218,7 +2219,7 @@ export function AskAI({
                         title={taskHint(t.label)}
                         onClick={() => runKnowledgeTask(t.id)}
                         disabled={disabled}
-                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-ui text-text-1 transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {runningKnowledgeTask === t.id ? "Running…" : t.label}
                       </button>
@@ -2228,17 +2229,17 @@ export function AskAI({
 
                 {knowledgeResults.length > 0 && (
                   <div className="mt-1 flex flex-col gap-2.5">
-                    <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">RESULTS</div>
+                    <div className="eyebrow mb-0.5">RESULTS</div>
                     {knowledgeResults.map((r, i) => {
                       const label = KNOWLEDGE_TASKS.find((t) => t.id === r.task)?.label ?? r.task;
                       return (
                         <div key={i} className="rounded-[10px] border border-border bg-bg p-3 text-brand-dark">
                           <div className="mb-1.5 flex items-center justify-between gap-2">
-                            <span className="text-[12.5px] font-semibold">{label}</span>
-                            <span className="font-mono text-[10px] text-text-3">{new Date(r.ts).toLocaleTimeString()}</span>
+                            <span className="text-ui font-semibold">{label}</span>
+                            <span className="font-mono text-2xs text-text-3">{new Date(r.ts).toLocaleTimeString()}</span>
                           </div>
-                          {!r.ok && <div className="text-[12.5px] text-[#EF4444]">{r.error}</div>}
-                          {r.ok && <p className="m-0 text-[12.5px] leading-[1.5] text-muted-foreground [text-wrap:pretty]">{r.summary}</p>}
+                          {!r.ok && <div className="text-ui text-danger">{r.error}</div>}
+                          {r.ok && <p className="m-0 text-ui leading-[1.5] text-muted-foreground [text-wrap:pretty]">{r.summary}</p>}
                         </div>
                       );
                     })}
@@ -2261,7 +2262,7 @@ export function AskAI({
               // an active project.
               <div className="scroll-y flex flex-1 flex-col gap-2.5 p-4">
                 <div className="flex flex-col gap-1.5">
-                  <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">TASKS</div>
+                  <div className="eyebrow mb-0.5">TASKS</div>
                   {HOME_TASKS.map((t) => {
                     const disabled = !!runningHomeTask || !store.activeProjectId;
                     return (
@@ -2270,7 +2271,7 @@ export function AskAI({
                         title={taskHint(t.label)}
                         onClick={() => runHomeTask(t.id)}
                         disabled={disabled}
-                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-ui text-text-1 transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {runningHomeTask === t.id ? "Running…" : t.label}
                       </button>
@@ -2280,30 +2281,30 @@ export function AskAI({
 
                 {homeResults.length > 0 && (
                   <div className="mt-1 flex flex-col gap-2.5">
-                    <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">RESULTS</div>
+                    <div className="eyebrow mb-0.5">RESULTS</div>
                     {homeResults.map((r, i) => {
                       const label = HOME_TASKS.find((t) => t.id === r.task)?.label ?? r.task;
                       return (
                         <div key={i} className="rounded-[10px] border border-border bg-bg p-3 text-brand-dark">
                           <div className="mb-1.5 flex items-center justify-between gap-2">
-                            <span className="text-[12.5px] font-semibold">{label}</span>
-                            <span className="font-mono text-[10px] text-text-3">{new Date(r.ts).toLocaleTimeString()}</span>
+                            <span className="text-ui font-semibold">{label}</span>
+                            <span className="font-mono text-2xs text-text-3">{new Date(r.ts).toLocaleTimeString()}</span>
                           </div>
-                          {!r.ok && <div className="text-[12.5px] text-[#EF4444]">{r.error}</div>}
+                          {!r.ok && <div className="text-ui text-danger">{r.error}</div>}
 
                           {r.ok && r.nextSteps && (
-                            <p className="m-0 text-[12.5px] leading-[1.5] text-muted-foreground [text-wrap:pretty]">{r.nextSteps.answer}</p>
+                            <p className="m-0 text-ui leading-[1.5] text-muted-foreground [text-wrap:pretty]">{r.nextSteps.answer}</p>
                           )}
 
                           {r.ok && r.weekSignals && (
-                            <div className="text-[12.5px] leading-[1.5]">
+                            <div className="text-ui leading-[1.5]">
                               {r.weekSignals.totalSignals === 0 ? (
                                 <p className="m-0 text-muted-foreground">No signals added this week.</p>
                               ) : (
                                 <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                                   {r.weekSignals.categories.map((c, j) => (
                                     <li key={j}>
-                                      <div className="font-mono text-[10.5px] uppercase tracking-[0.04em] text-brand-orange">
+                                      <div className="font-mono text-2xs uppercase tracking-[0.06em] text-brand-orange">
                                         {c.category} · {c.count}
                                       </div>
                                       <p className="m-0 text-muted-foreground">{c.summary}</p>
@@ -2315,20 +2316,20 @@ export function AskAI({
                           )}
 
                           {r.ok && r.whatsChanged && (
-                            <p className="m-0 text-[12.5px] leading-[1.5] text-muted-foreground [text-wrap:pretty]">
+                            <p className="m-0 text-ui leading-[1.5] text-muted-foreground [text-wrap:pretty]">
                               {r.whatsChanged.firstVisit ? "This is your first visit — nothing to compare yet." : r.whatsChanged.answer}
                             </p>
                           )}
 
                           {r.ok && r.progress && (
-                            <div className="text-[12.5px] leading-[1.5]">
+                            <div className="text-ui leading-[1.5]">
                               <div className="mb-1.5 flex flex-wrap gap-1">
                                 {r.progress.tiles.map((tile, j) => (
                                   <span
                                     key={j}
                                     className={cn(
-                                      "rounded px-[6px] py-0.5 text-[10.5px] font-medium",
-                                      tile.done ? "bg-[#ECFDF5] text-[#065F46]" : "bg-[#F3F4F6] text-text-3"
+                                      "rounded px-[6px] py-0.5 text-2xs font-medium",
+                                      tile.done ? "bg-success-bg text-success" : "bg-hairline text-text-3"
                                     )}
                                   >
                                     {tile.done ? "✓" : "○"} {tile.label}
@@ -2361,7 +2362,7 @@ export function AskAI({
               // suggestedIndicator cards) — critique_focal_question never writes anything.
               <div className="scroll-y flex flex-1 flex-col gap-2.5 p-4">
                 <div className="flex flex-col gap-1.5">
-                  <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">TASKS</div>
+                  <div className="eyebrow mb-0.5">TASKS</div>
                   {SETTINGS_TASKS.map((t) => {
                     const disabled = !!runningSettingsTask || !store.activeProjectId;
                     return (
@@ -2370,7 +2371,7 @@ export function AskAI({
                         title={taskHint(t.label)}
                         onClick={() => runSettingsTask(t.id)}
                         disabled={disabled}
-                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-[12.5px] text-[#374151] transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
+                        className="rounded-[10px] border border-border bg-white px-3 py-2.5 text-left text-ui text-text-1 transition-[border,background] duration-[120ms] hover:border-brand-orange100 hover:bg-brand-orangeLight disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         {runningSettingsTask === t.id ? "Running…" : t.label}
                       </button>
@@ -2380,19 +2381,19 @@ export function AskAI({
 
                 {settingsResults.length > 0 && (
                   <div className="mt-1 flex flex-col gap-2.5">
-                    <div className="mb-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">RESULTS</div>
+                    <div className="eyebrow mb-0.5">RESULTS</div>
                     {settingsResults.map((r, i) => {
                       const label = SETTINGS_TASKS.find((t) => t.id === r.task)?.label ?? r.task;
                       return (
                         <div key={i} className="rounded-[10px] border border-border bg-bg p-3 text-brand-dark">
                           <div className="mb-1.5 flex items-center justify-between gap-2">
-                            <span className="text-[12.5px] font-semibold">{label}</span>
-                            <span className="font-mono text-[10px] text-text-3">{new Date(r.ts).toLocaleTimeString()}</span>
+                            <span className="text-ui font-semibold">{label}</span>
+                            <span className="font-mono text-2xs text-text-3">{new Date(r.ts).toLocaleTimeString()}</span>
                           </div>
-                          {!r.ok && <div className="text-[12.5px] text-[#EF4444]">{r.error}</div>}
+                          {!r.ok && <div className="text-ui text-danger">{r.error}</div>}
 
                           {r.ok && r.sharpen && (
-                            <ul className="m-0 flex list-none flex-col gap-2 p-0 text-[12.5px] leading-[1.5]">
+                            <ul className="m-0 flex list-none flex-col gap-2 p-0 text-ui leading-[1.5]">
                               {r.sharpen.alternatives.map((alt, j) => (
                                 <li key={j} className="rounded-[8px] border border-border bg-white p-2.5">
                                   <div className="mb-1 font-medium">{alt.refinedQuestion}</div>
@@ -2412,8 +2413,8 @@ export function AskAI({
                           )}
 
                           {r.ok && r.critique && (
-                            <div className="text-[12.5px] leading-[1.5]">
-                              <div className="mb-1 font-mono text-[10.5px] uppercase tracking-[0.04em] text-brand-orange">
+                            <div className="text-ui leading-[1.5]">
+                              <div className="mb-1 font-mono text-2xs uppercase tracking-[0.06em] text-brand-orange">
                                 {r.critique.verdict.replace("_", " ")}
                               </div>
                               <p className="m-0 text-muted-foreground">{r.critique.rationale}</p>
@@ -2439,7 +2440,7 @@ export function AskAI({
             ) : (
               <>
             {/* No project-specific analyst on this page (e.g. All Projects). */}
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-[13px] leading-[1.55] text-muted-foreground">
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-body leading-[1.55] text-muted-foreground">
               <Icons.Sparkle size={16} stroke="#F97316" />
               {sample
                 ? "Ask AI is off in the sample project. Use Make my own copy at the top of the page to get your own version, then ask the AI Analyst anything about it."

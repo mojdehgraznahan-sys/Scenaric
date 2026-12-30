@@ -12,6 +12,7 @@ import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
 import { getPostSignInPath } from "@/lib/actions/me";
 import { MIN_PASSWORD_LENGTH, newPasswordProblem } from "@/lib/auth/password";
+import { Notice } from "@/components/ui/notice";
 
 export default function ResetPasswordPage() {
   const store = useStore();
@@ -50,7 +51,7 @@ export default function ResetPasswordPage() {
   } else if (!store.authed && !done) {
     body = (
       <div className="flex flex-col gap-2">
-        <h1 className="text-[22px] font-semibold tracking-[-0.02em]">This link has expired</h1>
+        <h1 className="text-title font-semibold tracking-[-0.02em]">This link has expired</h1>
         <p className="text-sm text-muted-foreground">Reset links work once and for a limited time. Ask for a new one and use it soon after it arrives.</p>
         <Button variant="primary" className="mt-2 self-start" onClick={() => navigate("/forgot-password")}>
           Send a new link
@@ -60,7 +61,7 @@ export default function ResetPasswordPage() {
   } else if (done) {
     body = (
       <div className="flex flex-col gap-2">
-        <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Password updated</h1>
+        <h1 className="text-title font-semibold tracking-[-0.02em]">Password updated</h1>
         <p className="text-sm text-muted-foreground">You&apos;re signed in with your new password. Any other devices using this account have been signed out.</p>
         <Button variant="primary" className="mt-2 self-start" onClick={carryOn}>
           Continue
@@ -77,7 +78,7 @@ export default function ResetPasswordPage() {
           </p>
         </div>
         <div>
-          <Label htmlFor="new-password" className="mb-1.5 block text-[13px]">
+          <Label htmlFor="new-password" className="mb-1.5 block text-body">
             New password
           </Label>
           <Input
@@ -91,7 +92,7 @@ export default function ResetPasswordPage() {
           />
         </div>
         <div>
-          <Label htmlFor="confirm-password" className="mb-1.5 block text-[13px]">
+          <Label htmlFor="confirm-password" className="mb-1.5 block text-body">
             Confirm new password
           </Label>
           <Input
@@ -103,11 +104,11 @@ export default function ResetPasswordPage() {
             required
           />
         </div>
-        <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
+        <label className="flex items-center gap-2 text-body text-muted-foreground">
           <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Show passwords
         </label>
-        {touched && problem && <div className="text-[13px] text-[#B91C1C]">{problem}</div>}
-        {error && <div className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[13px] text-[#7F1D1D]">{error}</div>}
+        {touched && problem && <div className="text-body text-danger">{problem}</div>}
+        {error && <Notice tone="danger">{error}</Notice>}
         <Button type="submit" variant="primary" className="mt-1.5 w-full py-[11px]" disabled={saving}>
           {saving ? "Saving…" : "Save new password"}
         </Button>

@@ -82,14 +82,14 @@ function PastFuturesPanel({ projectId, sets, onClose, onRestored }: { projectId:
           ×
         </button>
         <div>
-          <h2 className="text-xl font-semibold tracking-[-0.01em] text-brand-dark">Past futures</h2>
-          <p className="mt-1 text-[13.5px] leading-[1.5] text-muted-foreground">
+          <h2 className="text-lg font-semibold tracking-[-0.01em] text-brand-dark">Past futures</h2>
+          <p className="mt-1 text-body leading-[1.5] text-muted-foreground">
             Sets of futures you replaced by changing your axes. They&apos;re kept here with their stories, read-only. You can bring one back at any time.
           </p>
         </div>
 
         {error && (
-          <div role="alert" className="text-[12.5px] text-[#B91C1C]">
+          <div role="alert" className="text-ui text-danger">
             {error}
           </div>
         )}
@@ -101,7 +101,7 @@ function PastFuturesPanel({ projectId, sets, onClose, onRestored }: { projectId:
             <section key={set.axesId} className="flex flex-col gap-3 rounded-[12px] border border-border p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="flex flex-col gap-0.5">
-                  <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">
+                  <span className="eyebrow">
                     Built {new Date(set.builtAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
                   </span>
                   <span className="text-[14px] font-semibold text-brand-dark">
@@ -110,7 +110,7 @@ function PastFuturesPanel({ projectId, sets, onClose, onRestored }: { projectId:
                 </div>
                 {confirming === set.axesId ? (
                   <div className="flex flex-col items-end gap-1.5">
-                    <span className="max-w-[300px] text-right text-[12px] leading-[1.45] text-muted-foreground">
+                    <span className="max-w-[300px] text-right text-xs leading-[1.45] text-muted-foreground">
                       Your current four futures will move here, and this set comes back on the Futures page and the Matrix.
                     </span>
                     <span className="flex gap-1.5">
@@ -143,14 +143,14 @@ function PastFuturesPanel({ projectId, sets, onClose, onRestored }: { projectId:
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {set.futures.map((f) => (
-                  <div key={f.id} className="flex flex-col gap-1 rounded-lg border border-[#F3F4F6] bg-[#FAFAF9] px-3 py-2.5">
+                  <div key={f.id} className="flex flex-col gap-1 rounded-lg border border-hairline bg-subtle px-3 py-2.5">
                     <span className="flex items-center gap-2">
                       <span className="h-2 w-2 flex-shrink-0 rounded-full" style={{ background: f.color ?? "#9CA3AF" }} />
-                      <span className="text-[13px] font-semibold text-brand-dark">{f.name}</span>
+                      <span className="text-body font-semibold text-brand-dark">{f.name}</span>
                     </span>
                     {f.tagline && <span className="text-[12px] text-muted-foreground">{f.tagline}</span>}
                     {open && (f.summary || f.logic) && (
-                      <span className="mt-1 text-[12px] leading-[1.5] text-[#374151]">
+                      <span className="mt-1 text-xs leading-[1.5] text-text-1">
                         {f.summary}
                         {f.logic && <span className="mt-1 block text-muted-foreground">{f.logic}</span>}
                       </span>

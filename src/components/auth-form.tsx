@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
 import { useNavigate } from "@/lib/use-navigate";
 import { getPostSignInPath } from "@/lib/actions/me";
+import { Notice } from "@/components/ui/notice";
 
 // Set by /auth/callback when an email confirmation link couldn't sign the user in.
 const CONFIRM_MESSAGES: Record<string, string> = {
@@ -136,7 +137,7 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
             &quot;Scenarios are not predictions. They are stories about the future that help us make better decisions
             today.&quot;
           </blockquote>
-          <div className="mt-[22px] font-mono text-[13px] text-white/40">— PETER SCHWARTZ</div>
+          <div className="mt-[22px] font-mono text-body text-white/40">— PETER SCHWARTZ</div>
         </div>
         <div className="text-xs text-white/40">© 2026 Scenaric.ai</div>
       </div>
@@ -149,7 +150,7 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
               <div className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-orangeLight">
                 <Icons.Radio size={18} stroke="#F97316" />
               </div>
-              <h1 className="mt-2 text-[22px] font-semibold tracking-[-0.02em]">Check your email</h1>
+              <h1 className="mt-2 text-title font-semibold tracking-[-0.02em]">Check your email</h1>
               <p className="text-sm text-muted-foreground">
                 We sent a confirmation link to <span className="font-medium text-brand-dark">{email}</span>. Click it to
                 activate your account and{" "}
@@ -161,7 +162,7 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
                   setTab("login");
                   if (!invite) navigate("/login");
                 }}
-                className="mt-2 cursor-pointer self-start text-[13px] text-brand-orange underline"
+                className="mt-2 cursor-pointer self-start text-body text-brand-orange underline"
               >
                 Back to sign in
               </button>
@@ -176,7 +177,7 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
                 if (!invite) navigate("/login");
               }}
               className={cn(
-                "-mb-px border-b-2 px-0.5 py-2 text-[13px] font-medium",
+                "-mb-px border-b-2 px-0.5 py-2 text-body font-medium",
                 tab === "login" ? "border-brand-orange text-brand-orange" : "border-transparent text-muted-foreground"
               )}
             >
@@ -188,7 +189,7 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
                 if (!invite) navigate("/signup");
               }}
               className={cn(
-                "-mb-px border-b-2 px-0.5 py-2 text-[13px] font-medium",
+                "-mb-px border-b-2 px-0.5 py-2 text-body font-medium",
                 tab === "signup" ? "border-brand-orange text-brand-orange" : "border-transparent text-muted-foreground"
               )}
             >
@@ -197,7 +198,7 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
           </div>
 
           {invite && (
-            <div className="mb-5 rounded-lg border border-brand-orange100 bg-brand-orangeLight px-3.5 py-3 text-[13px] text-brand-orange700">
+            <div className="mb-5 rounded-lg border border-brand-orange100 bg-brand-orangeLight px-3.5 py-3 text-body text-brand-orange700">
               You&apos;ve been invited to join <span className="font-semibold">{invite.orgName}</span>.{" "}
               {tab === "signup" ? "Create your account to accept." : "Sign in to accept."}
             </div>
@@ -215,7 +216,7 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
           </p>
 
           {notice && tab === "login" && (
-            <div role="status" className="mb-4 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2 text-[13px] leading-[1.5] text-[#1E3A8A]">
+            <div role="status" className="mb-4 rounded-md border border-info-border bg-info-bg px-3 py-2 text-body leading-[1.5] text-[#1E3A8A]">
               {notice}
             </div>
           )}
@@ -223,7 +224,7 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
           <form onSubmit={submit} className="flex flex-col gap-3.5">
             {tab === "signup" && (
               <div>
-                <Label htmlFor="name" className="mb-1.5 block text-[13px]">
+                <Label htmlFor="name" className="mb-1.5 block text-body">
                   First name
                 </Label>
                 <Input id="name" autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_NAME} required />
@@ -231,14 +232,14 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
             )}
             {tab === "signup" && !invite && (
               <div>
-                <Label htmlFor="company" className="mb-1.5 block text-[13px]">
+                <Label htmlFor="company" className="mb-1.5 block text-body">
                   Company
                 </Label>
                 <Input id="company" autoComplete="organization" value={company} onChange={(e) => setCompany(e.target.value)} maxLength={MAX_NAME} required />
               </div>
             )}
             <div>
-              <Label htmlFor="email" className="mb-1.5 block text-[13px]">
+              <Label htmlFor="email" className="mb-1.5 block text-body">
                 Email
               </Label>
               <Input
@@ -247,20 +248,20 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 readOnly={!!invite}
-                className={cn(invite && "bg-[#F9FAFB] text-muted-foreground")}
+                className={cn(invite && "bg-subtle text-muted-foreground")}
                 required
                 placeholder="you@company.com"
               />
             </div>
             <div>
               <div className="mb-1.5 flex items-baseline justify-between">
-                <Label htmlFor="password" className="block text-[13px]">
+                <Label htmlFor="password" className="block text-body">
                   Password
                 </Label>
                 {tab === "login" && (
                   <a
                     onClick={() => navigate(`/forgot-password${email.trim() ? `?email=${encodeURIComponent(email.trim())}` : ""}`)}
-                    className="cursor-pointer text-[12.5px] text-brand-orange underline"
+                    className="cursor-pointer text-ui text-brand-orange underline"
                   >
                     Forgot password?
                   </a>
@@ -279,7 +280,7 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
 
             {tab === "signup" && !invite && (
               <div className="slide-up">
-                <div className="mb-2 mt-1 text-[13px] font-medium">I am planning scenarios…</div>
+                <div className="mb-2 mt-1 text-body font-medium">I am planning scenarios…</div>
                 <div className="grid grid-cols-2 gap-2.5">
                   {ACCOUNT_TYPES.map((opt) => {
                     const selected = accountType === opt.id;
@@ -295,8 +296,8 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
                             : "border border-border bg-white px-[14px] py-[12px]"
                         )}
                       >
-                        <div className="mb-0.5 text-[13px] font-semibold">{opt.title}</div>
-                        <div className="text-[11px] text-muted-foreground">{opt.body}</div>
+                        <div className="mb-0.5 text-body font-semibold">{opt.title}</div>
+                        <div className="text-meta text-muted-foreground">{opt.body}</div>
                       </button>
                     );
                   })}
@@ -305,14 +306,14 @@ export function AuthForm({ mode = "login", invite }: { mode?: "login" | "signup"
             )}
 
             {error && (
-              <div className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[13px] text-[#7F1D1D]">{error}</div>
+              <Notice tone="danger">{error}</Notice>
             )}
 
             <Button type="submit" variant="primary" className="mt-1.5 w-full py-[11px]" disabled={submitting}>
               {submitting ? "Please wait…" : tab === "login" ? "Sign in" : "Create account"}
             </Button>
 
-            <div className="text-center text-[13px] text-muted-foreground">
+            <div className="text-center text-body text-muted-foreground">
               {tab === "login" ? (
                 <>
                   Don&apos;t have an account?{" "}

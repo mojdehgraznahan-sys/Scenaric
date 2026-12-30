@@ -64,19 +64,19 @@ export function ResearchPanel({
   return (
     <aside
       aria-label="Industry research"
-      className={cn("flex flex-col gap-2.5 rounded-[14px] border border-border bg-[#FAFAF9] p-3.5", !inline && "lg:sticky lg:top-5")}
+      className={cn("flex flex-col gap-2.5 rounded-[14px] border border-border bg-subtle p-3.5", !inline && "lg:sticky lg:top-5")}
     >
       <div className="flex items-center gap-1.5">
         <Icons.Sparkle size={12} stroke="#C2410C" />
-        <span className="font-mono text-[11px] tracking-[0.06em] text-[#4B5563]">INDUSTRY RESEARCH</span>
+        <span className="font-mono text-meta tracking-[0.06em] text-text-2">INDUSTRY RESEARCH</span>
       </div>
       {!industry ? (
-        <span className="text-[12.5px] leading-[1.5] text-muted-foreground">
+        <span className="text-ui leading-[1.5] text-muted-foreground">
           Choose your industry and the AI can research competitors, regulation, markets and news for you.
         </span>
       ) : (
         <>
-          <span className="text-[12.5px] leading-[1.5] text-[#4B5563]">
+          <span className="text-ui leading-[1.5] text-text-2">
             {research
               ? "Findings go into your Knowledge Base and feed the narrative."
               : `Get a quick read on what's changing in ${industry.toLowerCase()}: competitor moves, new regulation, market shifts and recent news.`}
@@ -92,21 +92,21 @@ export function ResearchPanel({
             </span>
           )}
           {error && (
-            <span role="alert" className="text-xs leading-[1.45] text-[#B91C1C]">
+            <span role="alert" className="text-xs leading-[1.45] text-danger">
               {error}
             </span>
           )}
           {research && !busy && (
             <>
-              <span className="text-[11.5px] text-muted-foreground">
+              <span className="text-meta text-muted-foreground">
                 {research.findings.length} finding{research.findings.length === 1 ? "" : "s"} · {research.industry}
                 {research.runsLeftThisHour === 0 ? " · you can research again later this hour" : ""}
               </span>
               {byCategory.map(([cat, items]) => (
-                <div key={cat} className="flex flex-col gap-1.5 border-t border-[#EEE] pt-2">
-                  <div className="text-[11px] font-semibold">{cat}</div>
+                <div key={cat} className="flex flex-col gap-1.5 border-t border-border pt-2">
+                  <div className="text-meta font-semibold">{cat}</div>
                   {items.map((f) => (
-                    <div key={f.id} className="text-xs leading-[1.45] text-[#4B5563]">
+                    <div key={f.id} className="text-xs leading-[1.45] text-text-2">
                       {f.text}{" "}
                       <a href={f.sourceUrl} target="_blank" rel="noreferrer noopener" className="whitespace-nowrap text-brand-orange700 underline">
                         {f.sourceTitle ? (f.sourceTitle.length > 40 ? f.sourceTitle.slice(0, 38) + "…" : f.sourceTitle) : "Source"}

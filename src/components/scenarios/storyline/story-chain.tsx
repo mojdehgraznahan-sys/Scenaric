@@ -23,14 +23,14 @@ const SC_END = 220;
 function RatingButtons({ label, value, onChange, names }: { label: string; value: number | null; onChange: (v: number) => void; names: string[] }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="w-[66px] text-[11.5px] text-[#6B7280]">{label}</span>
+      <span className="w-[66px] text-meta text-muted-foreground">{label}</span>
       <div className="flex gap-[3px]">
         {[1, 2, 3, 4, 5].map((v) => (
           <button
             key={v}
             title={names[v - 1]}
             onClick={() => onChange(v)}
-            className="h-6 w-[26px] rounded-md border text-[11.5px] font-semibold"
+            className="h-6 w-[26px] rounded-md border text-meta font-semibold"
             style={{
               borderColor: value === v ? "#1E1B2E" : "#E5E7EB",
               background: value === v ? "#1E1B2E" : value && v < value ? "#E5E7EB" : "#fff",
@@ -41,7 +41,7 @@ function RatingButtons({ label, value, onChange, names }: { label: string; value
           </button>
         ))}
       </div>
-      <span className={`text-[11.5px] ${value ? "text-[#374151]" : "text-[#C4C4C4]"}`}>{value ? names[value - 1] : "—"}</span>
+      <span className={`text-meta ${value ? "text-text-1" : "text-[#C4C4C4]"}`}>{value ? names[value - 1] : "—"}</span>
     </div>
   );
 }
@@ -56,7 +56,7 @@ function LikelihoodImpactPlot({ events, color }: { events: ChainEventResult[]; c
   });
   return (
     <div className="mx-auto grid w-full max-w-[300px] grid-cols-[16px_minmax(0,1fr)] gap-1.5">
-      <div className="flex items-center justify-center text-center text-[10.5px] text-text-3 [writing-mode:vertical-rl]">Impact →</div>
+      <div className="flex items-center justify-center text-center text-2xs text-text-3 [writing-mode:vertical-rl]">Impact →</div>
       <div className="flex flex-col gap-1">
         <div className="grid aspect-square grid-cols-5 gap-0.5">
           {[5, 4, 3, 2, 1].flatMap((impact) =>
@@ -70,7 +70,7 @@ function LikelihoodImpactPlot({ events, color }: { events: ChainEventResult[]; c
                   style={{ background: v >= 15 ? "#FEF2F2" : v >= 8 ? "#FFFBEB" : "#F7F7F5" }}
                 >
                   {n.map((k) => (
-                    <span key={k} className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ background: color }}>
+                    <span key={k} className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-full text-2xs font-bold text-white" style={{ background: color }}>
                       {k}
                     </span>
                   ))}
@@ -79,7 +79,7 @@ function LikelihoodImpactPlot({ events, color }: { events: ChainEventResult[]; c
             })
           )}
         </div>
-        <div className="text-center text-[10.5px] text-text-3">Likelihood →</div>
+        <div className="text-center text-2xs text-text-3">Likelihood →</div>
       </div>
     </div>
   );
@@ -353,23 +353,23 @@ export function StoryChain({
         }}
       >
         <div className="flex items-center gap-1.5">
-          <span className="inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-[10.5px] font-bold text-white" style={{ background: color }}>
+          <span className="inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-2xs font-bold text-white" style={{ background: color }}>
             {i + 1}
           </span>
-          {e.forces[0] && <span className="min-w-0 overflow-hidden truncate whitespace-nowrap rounded-full bg-[#F3F4F6] px-[7px] py-px text-[10.5px] text-[#374151]">{e.forces[0]}</span>}
+          {e.forces[0] && <span className="min-w-0 overflow-hidden truncate whitespace-nowrap rounded-full bg-hairline px-[7px] py-px text-2xs text-text-1">{e.forces[0]}</span>}
           <span className="ml-auto flex-shrink-0">
             {tier ? (
-              <span className="rounded-full px-[7px] py-px text-[10.5px] font-semibold" style={{ background: tier[2], color: tier[1] }}>
+              <span className="rounded-full px-[7px] py-px text-2xs font-semibold" style={{ background: tier[2], color: tier[1] }}>
                 {tier[0]} · {chainEventScore(e)}
               </span>
             ) : (
-              <span className="text-[10.5px] text-[#B45309]">Rate</span>
+              <span className="text-2xs text-warning-strong">Rate</span>
             )}
           </span>
         </div>
-        <div className="line-clamp-3 text-[13px] font-semibold leading-[1.35] text-brand-dark">{e.title}</div>
+        <div className="line-clamp-3 text-body font-semibold leading-[1.35] text-brand-dark">{e.title}</div>
         {linked && (
-          <span className="text-[11px] font-semibold" style={{ color }}>
+          <span className="text-meta font-semibold" style={{ color }}>
             ✓ Linked
           </span>
         )}
@@ -379,7 +379,7 @@ export function StoryChain({
 
   return (
     <div className="flex flex-col gap-3.5">
-      <div className="text-[12.5px] leading-[1.5] text-muted-foreground">
+      <div className="text-ui leading-[1.5] text-muted-foreground">
         One future at a time, from today to {targetYear}. Each arrow means &ldquo;made the next one possible&rdquo;. Drag events to re-sequence
         them (up to {MAX_PER_YEAR} a year), hover an arrow to insert a step, and rate each event on likelihood and impact.
       </div>
@@ -389,11 +389,11 @@ export function StoryChain({
           <button
             key={s.id}
             onClick={() => onSwitchScenario(s.id)}
-            className={`flex items-center gap-2 rounded-[10px] border px-3 py-2 text-left ${s.id === scenario.id ? "bg-white" : "bg-[#FAFAFA]"}`}
+            className={`flex items-center gap-2 rounded-[10px] border px-3 py-2 text-left ${s.id === scenario.id ? "bg-white" : "bg-subtle"}`}
             style={{ borderColor: s.id === scenario.id ? s.color ?? "#9CA3AF" : "#E5E7EB" }}
           >
             <span className="h-2 w-2 rounded-full" style={{ background: s.color ?? "#9CA3AF" }} />
-            <span className="text-[13px] font-semibold text-brand-dark">
+            <span className="text-body font-semibold text-brand-dark">
               {k + 1}. {s.name}
             </span>
           </button>
@@ -401,10 +401,10 @@ export function StoryChain({
       </div>
 
       <div className="overflow-hidden rounded-xl border border-border bg-white">
-        <div className="flex flex-wrap items-center gap-2.5 border-b border-[#F3F4F6] px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 border-b border-hairline px-3.5 py-2.5">
           {linking ? (
             <>
-              <span className="text-[12.5px] text-brand-dark">
+              <span className="text-ui text-brand-dark">
                 <b>Linking from event {(idx.get(linking) ?? 0) + 1}.</b> Click any later event it also leads to. Click again to unlink.
               </span>
               <Button variant="dark" size="sm" className="ml-auto" onClick={() => setLinking(null)}>
@@ -413,10 +413,10 @@ export function StoryChain({
             </>
           ) : (
             <>
-              <span className="text-[12.5px] text-[#374151]">
+              <span className="text-ui text-text-1">
                 <b>{evs.length}</b> events · {rankedN} rated
               </span>
-              <span className="flex items-center gap-3 text-[11.5px] text-[#6B7280]">
+              <span className="flex items-center gap-3 text-meta text-muted-foreground">
                 <span className="flex items-center gap-[5px]">
                   <svg width="22" height="8">
                     <line x1="0" y1="4" x2="22" y2="4" stroke={color} strokeWidth="2" />
@@ -430,7 +430,7 @@ export function StoryChain({
                   Also leads to
                 </span>
               </span>
-              {note && <span className="text-xs text-[#B45309]">{note}</span>}
+              {note && <span className="text-xs text-warning-strong">{note}</span>}
               <span className="ml-auto flex gap-1.5">
                 <Button variant="ghost" size="sm" onClick={() => addIn(years.find((y) => count(y) < MAX_PER_YEAR) ?? targetYear)} disabled={evs.length >= MAX_PER_YEAR * yrs}>
                   + Add event
@@ -442,16 +442,16 @@ export function StoryChain({
             </>
           )}
         </div>
-        <div className="scroll-y overflow-x-auto bg-[#FAFAF9]">
+        <div className="scroll-y overflow-x-auto bg-subtle">
           <div
             ref={wrapRef}
             className="relative grid"
             style={{ gridTemplateColumns: `${SC_NOW}px repeat(${yrs}, ${SC_COL}px) ${SC_END}px`, columnGap: SC_GAP, rowGap: 12, padding: "16px 22px 26px", width: "max-content", opacity: generating ? 0.45 : 1 }}
           >
-            <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.07em] text-brand-dark">Today · {startYear}</div>
+            <div className="font-mono text-2xs font-semibold uppercase tracking-[0.06em] text-brand-dark">Today · {startYear}</div>
             {years.map((y) => (
               <div key={y} className="flex items-center gap-2">
-                <span className="text-[13px] font-bold text-brand-dark">{y}</span>
+                <span className="text-body font-bold text-brand-dark">{y}</span>
                 <span className="flex gap-[3px]">
                   {Array.from({ length: MAX_PER_YEAR }).map((_, k) => (
                     <span key={k} className="h-1.5 w-1.5 rounded-full" style={{ background: k < (byYear.get(y)?.length ?? 0) ? color : "#E5E7EB" }} />
@@ -459,7 +459,7 @@ export function StoryChain({
                 </span>
               </div>
             ))}
-            <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.07em]" style={{ color }}>
+            <div className="font-mono text-2xs font-semibold uppercase tracking-[0.06em]" style={{ color }}>
               End state · {targetYear}
             </div>
 
@@ -492,7 +492,7 @@ export function StoryChain({
               }}
               className="relative z-[1] flex flex-col gap-1.5 self-start rounded-[10px] bg-brand-dark p-3 text-white"
             >
-              <span className="text-[13px] font-semibold">Where you are</span>
+              <span className="text-body font-semibold">Where you are</span>
             </div>
             {years.map((y) => {
               const list = byYear.get(y) ?? [];
@@ -526,11 +526,11 @@ export function StoryChain({
                 >
                   {list.map(card)}
                   {!drag && !linking && list.length < MAX_PER_YEAR && (
-                    <button onClick={() => addIn(y)} className="rounded-[10px] border border-dashed border-[#D1D5DB] text-[12.5px] text-text-3" style={{ minHeight: list.length ? 44 : 96 }}>
+                    <button onClick={() => addIn(y)} className="rounded-[10px] border border-dashed border-border-strong text-ui text-text-3" style={{ minHeight: list.length ? 44 : 96 }}>
                       + Add event
                     </button>
                   )}
-                  {drag && hot && !room && <span className="text-center text-[11.5px] text-[#B91C1C]">{y} is full</span>}
+                  {drag && hot && !room && <span className="text-center text-meta text-danger">{y} is full</span>}
                 </div>
               );
             })}
@@ -597,7 +597,7 @@ export function StoryChain({
                       setHoverEdge(null);
                       insertBetween(ed.a, ed.b);
                     }}
-                    className="absolute z-[3] flex h-[22px] w-[22px] items-center justify-center rounded-full border-[1.5px] border-brand-orange bg-white text-[15px] font-semibold leading-none text-brand-orange"
+                    className="absolute z-[3] flex h-[22px] w-[22px] items-center justify-center rounded-full border-[1.5px] border-brand-orange bg-white text-title-sm font-semibold leading-none text-brand-orange"
                     style={{ left: p.mx - 11, top: p.my - 11, boxShadow: "0 2px 8px rgba(249,115,22,.28)" }}
                   >
                     +
@@ -640,7 +640,7 @@ export function StoryChain({
             <div className="flex flex-col gap-3">
               <div className="flex flex-wrap items-start justify-between gap-2.5">
                 <div className="flex min-w-[300px] flex-1 flex-col gap-[3px]">
-                  <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.07em]" style={{ color }}>
+                  <span className="font-mono text-2xs font-semibold uppercase tracking-[0.06em]" style={{ color }}>
                     Event {(idx.get(selEv.id) ?? 0) + 1} of {evs.length} · {selEv.year}
                   </span>
                   <span className="text-[17px] font-semibold leading-[1.3]">{selEv.title}</span>
@@ -667,23 +667,23 @@ export function StoryChain({
                 <div className="flex flex-col gap-2.5">
                   {selEv.why && (
                     <div className="flex flex-col gap-[3px]">
-                      <span className="text-[11.5px] font-medium text-[#6B7280]">
+                      <span className="text-meta font-medium text-muted-foreground">
                         Leads to {idx.get(selEv.id) != null && idx.get(selEv.id)! + 1 < evs.length ? `event ${idx.get(selEv.id)! + 2}` : "the end state"} because
                       </span>
-                      <span className="text-[13px] leading-[1.55] text-[#1F2937]">{selEv.why}</span>
+                      <span className="text-body leading-[1.55] text-brand-dark">{selEv.why}</span>
                     </div>
                   )}
                   {selEv.analog && (
-                    <div className="flex flex-col gap-[3px] rounded-lg bg-[#FAFAF9] p-[9px_11px]">
-                      <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-text-3">Seen before in</span>
-                      <span className="text-[12.5px] leading-[1.5] text-[#374151]">{selEv.analog}</span>
+                    <div className="flex flex-col gap-[3px] rounded-lg bg-subtle p-[9px_11px]">
+                      <span className="eyebrow">Seen before in</span>
+                      <span className="text-ui leading-[1.5] text-text-1">{selEv.analog}</span>
                     </div>
                   )}
                   {selEv.links.length > 0 && (
                     <div className="flex flex-col gap-1">
-                      <span className="text-[11.5px] font-medium text-[#6B7280]">Also leads to</span>
+                      <span className="text-meta font-medium text-muted-foreground">Also leads to</span>
                       {selEv.links.filter((l) => idx.has(l)).map((l) => (
-                        <div key={l} className="flex items-center gap-1.5 text-[12.5px]">
+                        <div key={l} className="flex items-center gap-1.5 text-ui">
                           <span className="font-bold" style={{ color }}>
                             {(idx.get(l) ?? 0) + 1}
                           </span>
@@ -699,22 +699,22 @@ export function StoryChain({
                 <div className="flex flex-col gap-2.5">
                   <div className="flex flex-wrap gap-[5px]">
                     {selEv.forces.map((f) => (
-                      <span key={f} className="rounded-full bg-[#F3F4F6] px-2 py-[2px] text-[11px] text-[#374151]">
+                      <span key={f} className="rounded-full bg-hairline px-2 py-[2px] text-meta text-text-1">
                         {f}
                       </span>
                     ))}
-                    <span className="rounded-full px-2 py-[2px] text-[11px]" style={{ background: selEv.influence === "none" ? "#F3F4F6" : "#ECFDF5", color: selEv.influence === "none" ? "#6B7280" : "#047857" }}>
+                    <span className="rounded-full px-2 py-[2px] text-meta" style={{ background: selEv.influence === "none" ? "#F3F4F6" : "#ECFDF5", color: selEv.influence === "none" ? "#6B7280" : "#047857" }}>
                       {INFLUENCE_LABELS[selEv.influence]}
                     </span>
                   </div>
                   {selEv.indicator && (
-                    <div className="text-[12.5px] leading-[1.5] text-[#374151]">
+                    <div className="text-ui leading-[1.5] text-text-1">
                       <span className="text-text-3">Watch: </span>
                       {selEv.indicator}
                       {selEv.threshold ? ` — counts when ${selEv.threshold.charAt(0).toLowerCase()}${selEv.threshold.slice(1)}` : ""}
                     </div>
                   )}
-                  <div className="flex flex-col gap-1 rounded-lg bg-[#FAFAFA] p-[8px_10px]">
+                  <div className="flex flex-col gap-1 rounded-lg bg-subtle p-[8px_10px]">
                     <RatingButtons label="Likelihood" value={selEv.likelihood} names={LIKELIHOOD_LABELS} onChange={(v) => onRate(selEv.id, { likelihood: v })} />
                     <RatingButtons label="Impact" value={selEv.impact} names={IMPACT_LABELS} onChange={(v) => onRate(selEv.id, { impact: v })} />
                   </div>
@@ -724,7 +724,7 @@ export function StoryChain({
           ) : (
             <div className="flex flex-col gap-1.5 py-1.5">
               <span className="text-sm font-semibold">Select an event</span>
-              <span className="text-[12.5px] leading-[1.5] text-muted-foreground">
+              <span className="text-ui leading-[1.5] text-muted-foreground">
                 Click any card to see why it leads on, the precedent behind it, and to rate, edit, link or remove it. Drag cards between years to
                 change the order; each year holds up to {MAX_PER_YEAR}.
               </span>
@@ -733,15 +733,15 @@ export function StoryChain({
         </div>
         <div className="sticky top-16 flex flex-col gap-2.5 rounded-xl border border-border bg-white p-3.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-semibold">Likelihood × impact</span>
-            <span className="text-xs text-[#6B7280]">
+            <span className="text-body font-semibold">Likelihood × impact</span>
+            <span className="text-xs text-muted-foreground">
               {rankedN} of {evs.length}
             </span>
           </div>
           <LikelihoodImpactPlot events={evs} color={color} />
           {top.length > 0 && (
-            <div className="flex flex-col gap-1.5 border-t border-[#F3F4F6] pt-1">
-              <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-text-3">Top priorities</span>
+            <div className="flex flex-col gap-1.5 border-t border-hairline pt-1">
+              <span className="eyebrow">Top priorities</span>
               {top.map(({ e, i }) => (
                 <button
                   key={e.id}
@@ -749,7 +749,7 @@ export function StoryChain({
                     setSel(e.id);
                     setForm(null);
                   }}
-                  className="flex gap-2 text-left text-[12.5px] leading-[1.4] text-brand-dark"
+                  className="flex gap-2 text-left text-ui leading-[1.4] text-brand-dark"
                 >
                   <span className="font-bold" style={{ color }}>
                     {i + 1}

@@ -33,16 +33,16 @@ export function SampleBanner() {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-brand-orange100 bg-brand-orangeLight px-4 py-2 text-[12.5px] text-brand-orange700">
-      <span className="rounded bg-brand-orange700 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.04em] text-white">Sample</span>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-brand-orange100 bg-brand-orangeLight px-4 py-2 text-ui text-brand-orange700">
+      <span className="rounded bg-brand-orange700 px-1.5 py-0.5 font-mono text-2xs font-semibold uppercase tracking-[0.06em] text-white">Sample</span>
       <span className="min-w-0 flex-1">
         You&apos;re viewing a finished sample project, <b className="font-semibold">Kettlebrook Coffee</b>. It&apos;s read-only, and the evidence in it is illustrative.
       </span>
-      {error && <span className="text-[#B91C1C]">{error}</span>}
+      {error && <span className="text-danger">{error}</span>}
       <button
         onClick={() => void copy()}
         disabled={copying}
-        className="rounded-md bg-brand-orange700 px-2.5 py-1 text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-60"
+        className="rounded-md bg-brand-orange700 px-2.5 py-1 text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-40"
       >
         {copying ? "Copying…" : "Make my own copy"}
       </button>

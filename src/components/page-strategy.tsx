@@ -40,14 +40,15 @@ import {
   type RouteMoveRow,
   type ScenarioLite,
 } from "@/components/decision-ui";
+import { PAGE_SUBTITLE, PAGE_TITLE } from "@/components/ui/page-header";
 
-const BADGE_BASE = "inline-flex items-center rounded px-[7px] py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em]";
+const BADGE_BASE = "inline-flex items-center rounded px-[7px] py-0.5 text-2xs font-semibold uppercase tracking-[0.04em]";
 
 function riskBadge(risk: string | null) {
-  if (risk === "Low") return "bg-[#ECFDF5] text-[#065F46]";
-  if (risk === "Medium") return "bg-[#FFFBEB] text-[#B45309]";
+  if (risk === "Low") return "bg-success-bg text-success";
+  if (risk === "Medium") return "bg-warning-bg text-warning-strong";
   if (risk === "High") return "bg-brand-orangeLight text-brand-orange700";
-  return "bg-[#F3F4F6] text-muted-foreground";
+  return "bg-hairline text-muted-foreground";
 }
 
 // Fit badges and route lanes, each with its one-line explanation (glossary.ts).
@@ -354,12 +355,12 @@ export function PageStrategy() {
   // collapse to a simpler Robust/Not-yet-robust reading.
   const verdictFor = (option: StrategicOptionWithScores): { label: string; tone: string } => {
     const robustCount = option.scores.filter((s) => s.robust).length;
-    if (robustCount >= 3) return { label: "Robust", tone: "bg-[#ECFDF5] text-[#065F46]" };
+    if (robustCount >= 3) return { label: "Robust", tone: "bg-success-bg text-success" };
     if (target) {
       const inTarget = option.scores.find((s) => s.scenario_id === target.id)?.robust ?? false;
-      return inTarget ? { label: "Depends on target", tone: "bg-[#FFFBEB] text-[#B45309]" } : { label: "Hedge", tone: "bg-[#FFFBEB] text-[#B45309]" };
+      return inTarget ? { label: "Depends on target", tone: "bg-warning-bg text-warning-strong" } : { label: "Hedge", tone: "bg-warning-bg text-warning-strong" };
     }
-    return robustCount > 0 ? { label: "Partial", tone: "bg-[#FFFBEB] text-[#B45309]" } : { label: "Hedge", tone: "bg-[#FFFBEB] text-[#B45309]" };
+    return robustCount > 0 ? { label: "Partial", tone: "bg-warning-bg text-warning-strong" } : { label: "Hedge", tone: "bg-warning-bg text-warning-strong" };
   };
 
   // Warn when a shaping move's linked option is "Depends on target" with no hedge in the same
@@ -375,7 +376,7 @@ export function PageStrategy() {
     <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
       <div>
         <div className="text-sm font-semibold text-brand-dark">{title}</div>
-        {sub && <div className="mt-0.5 max-w-[640px] text-[12.5px] text-muted-foreground">{sub}</div>}
+        {sub && <div className="mt-0.5 max-w-[640px] text-ui text-muted-foreground">{sub}</div>}
       </div>
       {right}
     </div>
@@ -388,15 +389,15 @@ export function PageStrategy() {
         <div className="rounded-xl border border-border bg-card p-5 shadow-card">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="m-0 text-lg font-semibold">Strategy</h2>
-              <div className="mt-0.5 text-[13px] text-muted-foreground">Steer toward the future you want, and be ready for the other three.</div>
+              <h1 className={PAGE_TITLE}>Strategy</h1>
+              <div className={PAGE_SUBTITLE}>Steer toward the future you want, and be ready for the other three.</div>
             </div>
             <Button variant="ghost" size="sm" onClick={() => setBriefingOpen(true)}>
               <Icons.File size={12} /> Executive briefing
             </Button>
           </div>
 
-          <div className="mt-4 font-mono text-[11px] text-text-3"><Term id="target">{tiedTargets ? `Target futures · ${data.targetScenarioIds.length} tied` : "Target future"}</Term>
+          <div className="mt-4 font-mono text-meta text-text-3"><Term id="target">{tiedTargets ? `Target futures · ${data.targetScenarioIds.length} tied` : "Target future"}</Term>
           </div>
           <div className="mt-2 grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))" }}>
             {scenarios.map((s) => {
@@ -419,14 +420,14 @@ export function PageStrategy() {
                     border: on ? `1.5px solid ${s.color}` : isTarget ? `1.5px dashed ${s.color}` : "1px solid #E5E7EB",
                   }}
                 >
-                  <div className="flex items-center gap-1.5 text-[13.5px] font-semibold text-brand-dark">
+                  <div className="flex items-center gap-1.5 text-body font-semibold text-brand-dark">
                     <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />
                     {s.name}
                   </div>
-                  <div className="mt-[3px] text-[11.5px] text-muted-foreground">
+                  <div className="mt-[3px] text-meta text-muted-foreground">
                     {s.tagline} · {momentumDisplay(m, data.evidenceByScenario[s.id]).label}
                   </div>
-                  <div className="mt-1 text-[11.5px] font-medium" style={{ color: rating == null ? "#9CA3AF" : "#374151" }}>
+                  <div className="mt-1 text-meta font-medium" style={{ color: rating == null ? "#9CA3AF" : "#374151" }}>
                     {rating == null ? "Not rated" : `Rated “${desirabilityLabel(rating)}”`}
                     {isTarget && <span style={{ color: s.color }}> · Target{tiedTargets && !on ? " (click to view)" : ""}</span>}
                   </div>
@@ -457,29 +458,29 @@ export function PageStrategy() {
           {target && health && (
             <div className="mt-4 grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))" }}>
               <div className="pl-3" style={{ borderLeft: `3px solid ${toneColor}` }}>
-                <div className="font-mono text-[11px] text-text-3">
+                <div className="font-mono text-meta text-text-3">
                   <Term id="route_health">Route health</Term>
                 </div>
                 {healthLabel ? (
                   <div className="mt-0.5 text-[20px] font-semibold">{healthLabel}</div>
                 ) : (
                   <>
-                    <div className="mt-0.5 text-[15px] font-semibold text-[#4B5563]">Not enough information yet</div>
-                    <div className="mt-0.5 text-[11.5px] leading-[1.4] text-muted-foreground">
+                    <div className="mt-0.5 text-title-sm font-semibold text-text-2">Not enough information yet</div>
+                    <div className="mt-0.5 text-meta leading-[1.4] text-muted-foreground">
                       {momentumDisplay(data.momentumByScenario[target.id], data.evidenceByScenario[target.id]).note}
                     </div>
                   </>
                 )}
               </div>
               <div>
-                <div className="font-mono text-[11px] text-text-3">Gaining</div>
-                <div className="mt-1 text-[12.5px] leading-[1.45] text-[#374151]">
+                <div className="font-mono text-meta text-text-3">Gaining</div>
+                <div className="mt-1 text-ui leading-[1.45] text-text-1">
                   {health.gaining.map((t) => trackedTitleById.get(t.eventId)).filter(Boolean).join(" · ") || "None"}
                 </div>
               </div>
               <div>
-                <div className="font-mono text-[11px] text-text-3">Pulling you off course</div>
-                <div className="mt-1 text-[12.5px] leading-[1.45] text-[#374151]">
+                <div className="font-mono text-meta text-text-3">Pulling you off course</div>
+                <div className="mt-1 text-ui leading-[1.45] text-text-1">
                   {[...health.weakening, ...health.blockersRising].map((t) => trackedTitleById.get(t.eventId)).filter(Boolean).join(" · ") || "None"}
                 </div>
               </div>
@@ -504,13 +505,13 @@ export function PageStrategy() {
                 aria-selected={on}
                 title={title}
                 onClick={() => setTab(id)}
-                className="flex items-center gap-1.5 border-0 bg-transparent px-3.5 py-2.5 text-[13.5px]"
+                className="flex items-center gap-1.5 border-0 bg-transparent px-3.5 py-2.5 text-body"
                 style={{ marginBottom: -1, borderBottom: `2px solid ${on ? "#F97316" : "transparent"}`, color: on ? "#1E1B2E" : "#6B7280", fontWeight: on ? 600 : 500 }}
               >
                 {label}
                 {count > 0 && (
                   <span
-                    className="rounded-full px-1.5 py-[1px] font-mono text-[10.5px]"
+                    className="rounded-full px-1.5 py-[1px] font-mono text-2xs"
                     style={{ background: on ? "#FFF7ED" : "#EEEEEE", color: on ? "#C2410C" : "#6B7280" }}
                   >
                     {count}
@@ -538,21 +539,21 @@ export function PageStrategy() {
             </Button>
           )}
           {store.matrixPlacementsLoading ? (
-            <div className="text-[13px] text-muted-foreground">Loading…</div>
+            <div className="text-body text-muted-foreground">Loading…</div>
           ) : choicesAtStake.length === 0 ? (
-            <div className="text-[13px] text-muted-foreground">
+            <div className="text-body text-muted-foreground">
               No strategic choices yet. They&apos;re drafted from your onboarding interview the first time you open the Matrix.
             </div>
           ) : (
             <div className="flex flex-col">
               {choicesAtStake.map(({ choice, forces }) => (
-                <div key={choice.id} className="flex flex-col gap-1.5 border-t border-[#F3F4F6] py-2.5 first:border-t-0 first:pt-0">
+                <div key={choice.id} className="flex flex-col gap-1.5 border-t border-hairline py-2.5 first:border-t-0 first:pt-0">
                   <div className="flex items-baseline justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="text-[13.5px] font-semibold text-brand-dark">{choice.title}</div>
+                      <div className="text-body font-semibold text-brand-dark">{choice.title}</div>
                       {choice.detail && <div className="text-[12px] text-muted-foreground">{choice.detail}</div>}
                     </div>
-                    <span className={cn("whitespace-nowrap font-mono text-[10.5px]", forces.length >= 3 ? "text-brand-orange700" : "text-text-3")}>
+                    <span className={cn("whitespace-nowrap font-mono text-2xs", forces.length >= 3 ? "text-brand-orange700" : "text-text-3")}>
                       {forces.length ? `${forces.length} ${forces.length === 1 ? "FORCE" : "FORCES"}` : "NONE YET"}
                     </span>
                   </div>
@@ -566,7 +567,7 @@ export function PageStrategy() {
                             onClick={() => navigate(`/matrix?focus=${encodeURIComponent(f.id)}`)}
                             title={critical ? `${f.title}. A critical uncertainty, so it can be a scenario axis.` : f.title}
                             className={cn(
-                              "inline-flex max-w-full items-center gap-1.5 rounded-full border bg-white px-2 py-0.5 text-[11.5px] text-[#374151] hover:border-border-strong",
+                              "inline-flex max-w-full items-center gap-1.5 rounded-full border bg-white px-2 py-0.5 text-meta text-text-1 hover:border-border-strong",
                               critical ? "border-brand-orange100 bg-brand-orangeLight text-brand-orange700" : "border-border"
                             )}
                           >
@@ -580,7 +581,7 @@ export function PageStrategy() {
                 </div>
               ))}
               {exposedChoiceCount === 0 && (
-                <button onClick={() => navigate("/matrix")} className="mt-2 self-start text-[12.5px] text-brand-orange underline">
+                <button onClick={() => navigate("/matrix")} className="mt-2 self-start text-ui text-brand-orange underline">
                   Place forces in the Matrix to see which choices are exposed →
                 </button>
               )}
@@ -633,7 +634,7 @@ export function PageStrategy() {
                 />
               ))}
           </div>
-          {!pending.length && !showDone && <div className="text-[13px] text-muted-foreground">Nothing waiting. New recommendations arrive after each decision scan.</div>}
+          {!pending.length && !showDone && <div className="text-body text-muted-foreground">Nothing waiting. New recommendations arrive after each decision scan.</div>}
         </div>
         </>
         )}
@@ -682,22 +683,22 @@ export function PageStrategy() {
             {route.length ? (
               <div className="overflow-x-auto">
                 <div className="grid overflow-hidden rounded-xl border border-border" style={{ gridTemplateColumns: "170px repeat(4,minmax(170px,1fr))", minWidth: 860 }}>
-                  <div className="border-b border-border bg-[#F9FAFB]" />
+                  <div className="border-b border-border bg-subtle" />
                   {HORIZONS.map((h) => (
-                    <div key={h} className="border-b border-l border-border bg-[#F9FAFB] px-3 py-2.5 font-mono text-[11px] text-muted-foreground">
+                    <div key={h} className="border-b border-l border-border bg-subtle px-3 py-2.5 font-mono text-meta text-muted-foreground">
                       {HORIZON_LABEL[h]}
                     </div>
                   ))}
                   {LANES.map((lane, li) => (
                     <React.Fragment key={lane.id}>
-                      <div className={cn("p-3", li > 0 && "border-t border-[#F3F4F6]")}>
-                        <div className="text-[13px] font-semibold">
+                      <div className={cn("p-3", li > 0 && "border-t border-hairline")}>
+                        <div className="text-body font-semibold">
                           <Term id={LANE_TERM[lane.id]}>{lane.name}</Term>
                         </div>
-                        <div className="mt-0.5 text-[11.5px] leading-[1.4] text-muted-foreground">{lane.sub}</div>
+                        <div className="mt-0.5 text-meta leading-[1.4] text-muted-foreground">{lane.sub}</div>
                       </div>
                       {HORIZONS.map((h) => (
-                        <div key={h} className={cn("flex flex-col gap-1.5 border-l border-[#F3F4F6] p-2", li > 0 && "border-t")}>
+                        <div key={h} className={cn("flex flex-col gap-1.5 border-l border-hairline p-2", li > 0 && "border-t")}>
                           {route
                             .filter((m) => m.lane === lane.id && m.horizon === h)
                             .map((m) => {
@@ -716,8 +717,8 @@ export function PageStrategy() {
                                   style={{ border: `1px solid ${m.status === "armed" ? "#FDE68A" : m.status === "paused" ? "#BFDBFE" : "#E5E7EB"}`, borderStyle: m.status === "held" ? "dashed" : "solid" }}
                                 >
                                   {m.initiative_id && <span className="mb-[3px] block font-mono text-[9.5px] text-brand-orange700">Initiative</span>}
-                                  <div className="text-[12.5px] font-semibold leading-[1.35]">{m.title}</div>
-                                  <div className="mt-1 text-[11px] leading-[1.4] text-muted-foreground">
+                                  <div className="text-ui font-semibold leading-[1.35]">{m.title}</div>
+                                  <div className="mt-1 text-meta leading-[1.4] text-muted-foreground">
                                     <span className="text-text-3">{m.pushes ? "Pushes" : l.kind}:</span> {l.value}
                                     {linkedPhase && <span className="text-text-3"> · {PHASE_LABEL[linkedPhase]}</span>}
                                   </div>
@@ -725,7 +726,7 @@ export function PageStrategy() {
                                     {m.status}
                                   </span>
                                   {warn && (
-                                    <div className="mt-1.5 flex items-center gap-1 text-[10.5px] text-[#B45309]">
+                                    <div className="mt-1.5 flex items-center gap-1 text-2xs text-warning-strong">
                                       <Icons.Bell size={10} /> No hedge this horizon
                                     </div>
                                   )}
@@ -741,7 +742,7 @@ export function PageStrategy() {
             ) : (
               <div className="rounded-xl border border-dashed border-border p-6 text-center">
                 <div className="text-[14px] font-semibold">No route to {target.name} yet</div>
-                <div className="mx-auto mt-1 mb-3 max-w-[420px] text-[12.5px] text-muted-foreground">
+                <div className="mx-auto mt-1 mb-3 max-w-[420px] text-ui text-muted-foreground">
                   AI drafts no-regret, shaping and hedge moves from this future&apos;s levers and events. You review the draft before anything is added.
                 </div>
                 <Button variant="primary" size="sm" onClick={onOpenDraft}>
@@ -758,7 +759,7 @@ export function PageStrategy() {
         <>
         {/* Proposed revision */}
         {data.revision && data.revision.status === "proposed" && (
-          <div className="rounded-xl border border-[#FED7AA] bg-[#FFFBF5] p-5">
+          <div className="rounded-xl border border-brand-orange100 bg-[#FFFBF5] p-5">
             {sectionHeader(
               "Proposed strategy revision",
               `The evidence has moved since this strategy was set on ${new Date(data.revision.since).toLocaleDateString()}.`,
@@ -776,8 +777,8 @@ export function PageStrategy() {
             )}
             <div className="flex flex-col gap-1.5">
               {(data.revision.items as { kind: string; text: string }[]).map((r, i) => (
-                <div key={i} className="grid gap-2.5 text-[13px] leading-[1.5]" style={{ gridTemplateColumns: "96px 1fr" }}>
-                  <span className="pt-0.5 font-mono text-[11px] text-brand-orange700">{r.kind}</span>
+                <div key={i} className="grid gap-2.5 text-body leading-[1.5]" style={{ gridTemplateColumns: "96px 1fr" }}>
+                  <span className="pt-0.5 font-mono text-meta text-brand-orange700">{r.kind}</span>
                   <span>{r.text}</span>
                 </div>
               ))}
@@ -799,11 +800,11 @@ export function PageStrategy() {
               <Icons.Sparkle size={12} /> {generating ? "Generating…" : "Generate options"}
             </Button>
           )}
-          {generateNotice && <div className="mb-3 rounded-[10px] border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2.5 text-[12.5px] text-[#92400E]">{generateNotice}</div>}
+          {generateNotice && <div className="mb-3 rounded-[10px] border border-warning-border bg-warning-bg px-3.5 py-2.5 text-ui text-warning">{generateNotice}</div>}
           <div className="overflow-x-auto">
             <div className="min-w-[920px] overflow-hidden rounded-xl border border-border">
               <div
-                className="grid border-b border-border bg-[#F9FAFB] px-3.5 py-2.5 font-mono text-[11px] text-muted-foreground"
+                className="grid border-b border-border bg-subtle px-3.5 py-2.5 font-mono text-meta text-muted-foreground"
                 style={{ gridTemplateColumns: "minmax(240px,2fr) repeat(4,1fr) 90px 80px 110px" }}
               >
                 <div>Option</div>
@@ -817,9 +818,9 @@ export function PageStrategy() {
                 <div className="text-center">Verdict</div>
               </div>
               {optionsLoading ? (
-                <div className="px-3.5 py-6 text-center text-[13px] text-muted-foreground">Loading…</div>
+                <div className="px-3.5 py-6 text-center text-body text-muted-foreground">Loading…</div>
               ) : options.length === 0 ? (
-                <div className="px-3.5 py-6 text-center text-[13px] text-muted-foreground">No strategic options yet — click &quot;Generate options&quot; above.</div>
+                <div className="px-3.5 py-6 text-center text-body text-muted-foreground">No strategic options yet — click &quot;Generate options&quot; above.</div>
               ) : (
                 options.map((option, i) => {
                   const verdict = verdictFor(option);
@@ -827,17 +828,17 @@ export function PageStrategy() {
                     <div
                       key={option.id}
                       onClick={() => setSelectedOptionId(option.id)}
-                      className={cn("grid cursor-pointer items-center px-3.5 py-3 hover:bg-[#FAFAFA]", i > 0 && "border-t border-[#F3F4F6]")}
+                      className={cn("grid cursor-pointer items-center px-3.5 py-3 hover:bg-subtle", i > 0 && "border-t border-hairline")}
                       style={{ gridTemplateColumns: "minmax(240px,2fr) repeat(4,1fr) 90px 80px 110px" }}
                     >
                       <div>
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[13.5px] font-semibold">{option.name}</span>
+                          <span className="text-body font-semibold">{option.name}</span>
                           {option.is_primary && <span className={cn(BADGE_BASE, "bg-brand-orange text-white")}>Primary</span>}
-                          {recommendation?.primaryOptionId === option.id && <span className={cn(BADGE_BASE, "bg-[#ECFDF5] text-[#065F46]")}>AI pick</span>}
-                          {recommendation?.pairingOptionId === option.id && <span className={cn(BADGE_BASE, "bg-[#EFF6FF] text-[#1D4ED8]")}>Hedge pick</span>}
+                          {recommendation?.primaryOptionId === option.id && <span className={cn(BADGE_BASE, "bg-success-bg text-success")}>AI pick</span>}
+                          {recommendation?.pairingOptionId === option.id && <span className={cn(BADGE_BASE, "bg-info-bg text-info")}>Hedge pick</span>}
                         </div>
-                        <div className="mt-0.5 text-[12px] leading-[1.45] text-muted-foreground">{option.notes}</div>
+                        <div className="mt-0.5 text-xs leading-[1.45] text-muted-foreground">{option.notes}</div>
                       </div>
                       {scenarios.map((s) => {
                         const score = option.scores.find((sc) => sc.scenario_id === s.id);
@@ -849,8 +850,8 @@ export function PageStrategy() {
                               onClick={(e) => onCellClick(option, s.id, s.name, e)}
                               title={score?.rationale}
                               className={cn(
-                                "inline-flex h-[22px] w-[22px] items-center justify-center rounded-full text-[13px] font-semibold",
-                                !score ? "bg-[#F3F4F6] text-muted-foreground" : score.robust ? "bg-[#ECFDF5] text-[#10B981]" : cn("cursor-pointer bg-[#FEF2F2] text-[#EF4444]", isSelectedCell && "ring-2 ring-[#EF4444]")
+                                "inline-flex h-[22px] w-[22px] items-center justify-center rounded-full text-body font-semibold",
+                                !score ? "bg-hairline text-muted-foreground" : score.robust ? "bg-success-bg text-[#10B981]" : cn("cursor-pointer bg-danger-bg text-danger", isSelectedCell && "ring-2 ring-danger-strong")
                               )}
                             >
                               {!score ? "–" : score.robust ? "✓" : "·"}
@@ -878,7 +879,7 @@ export function PageStrategy() {
             <div className="mt-4 rounded-xl border border-brand-orange100 bg-brand-orangeLight p-4">
               <div className="mb-1.5 flex items-center gap-2">
                 <Icons.Sparkle size={14} stroke="#F97316" />
-                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-brand-orange700">AI Recommendation</span>
+                <span className="text-meta font-semibold uppercase tracking-[0.06em] text-brand-orange700">AI Recommendation</span>
               </div>
               <div className="text-sm leading-[1.6] text-brand-dark">{recommendationLoading ? "Loading recommendation…" : recommendation!.rationale}</div>
             </div>
@@ -892,17 +893,17 @@ export function PageStrategy() {
       <Dialog open={!!selectedOption} onOpenChange={(o) => !o && setSelectedOptionId(null)}>
         {selectedOption && (
           <DialogContent className="max-w-[540px] p-6">
-            <div className="mb-3 font-mono text-[11px] tracking-[0.06em] text-text-3">STRATEGIC OPTION · {selectedOption.created_via === "ai" ? "AI-GENERATED" : "MANUAL"}</div>
-            <DialogTitle className="mb-1.5 text-[22px] font-semibold tracking-[-0.015em]">{selectedOption.name}</DialogTitle>
+            <div className="mb-3 font-mono text-meta tracking-[0.06em] text-text-3">STRATEGIC OPTION · {selectedOption.created_via === "ai" ? "AI-GENERATED" : "MANUAL"}</div>
+            <DialogTitle className="mb-1.5 text-lg font-semibold tracking-[-0.01em]">{selectedOption.name}</DialogTitle>
             <p className="mb-[18px] text-sm leading-[1.55] text-muted-foreground">{selectedOption.notes}</p>
             <div className="mb-3.5">
-              <div className="mb-2 font-mono text-[11px] tracking-[0.06em] text-text-3">SCENARIO SCORES</div>
+              <div className="mb-2 font-mono text-meta tracking-[0.06em] text-text-3">SCENARIO SCORES</div>
               <div className="flex flex-col gap-1.5">
                 {scenarios.map((s) => {
                   const score = selectedOption.scores.find((sc) => sc.scenario_id === s.id);
                   return (
-                    <div key={s.id} className="flex items-start gap-2 text-[12.5px] leading-[1.5]">
-                      <span className={score?.robust ? "text-[#10B981]" : score ? "text-[#EF4444]" : "text-muted-foreground"}>{score?.robust ? "✓" : score ? "✕" : "–"}</span>
+                    <div key={s.id} className="flex items-start gap-2 text-ui leading-[1.5]">
+                      <span className={score?.robust ? "text-[#10B981]" : score ? "text-danger" : "text-muted-foreground"}>{score?.robust ? "✓" : score ? "✕" : "–"}</span>
                       <span>
                         <strong className="font-medium">{s.name}</strong>
                         {score ? `: ${score.rationale}` : ": not yet scored"}
@@ -914,14 +915,14 @@ export function PageStrategy() {
             </div>
             <div className="mb-[18px] grid grid-cols-2 gap-2.5">
               <div className="rounded-[10px] border border-border p-3">
-                <div className="font-mono text-[10.5px] tracking-[0.06em] text-text-3">RISK</div>
+                <div className="eyebrow">RISK</div>
                 <div className="mt-1.5">
                   <span className={cn(BADGE_BASE, riskBadge(selectedOption.risk))}>{selectedOption.risk ?? "Unscored"}</span>
                 </div>
               </div>
               <div className="rounded-[10px] border border-border p-3">
-                <div className="font-mono text-[10.5px] tracking-[0.06em] text-text-3">COST</div>
-                <div className="mt-1.5 text-[13px] font-semibold">{selectedOption.cost ?? "Unscored"}</div>
+                <div className="eyebrow">COST</div>
+                <div className="mt-1.5 text-body font-semibold">{selectedOption.cost ?? "Unscored"}</div>
               </div>
             </div>
             <div className="flex gap-2">
@@ -938,20 +939,20 @@ export function PageStrategy() {
 
       <Dialog open={draftOpen} onOpenChange={(o) => !o && setDraftOpen(false)}>
         <DialogContent className="max-w-[560px] p-6">
-          <DialogTitle className="mb-1 text-[18px] font-semibold">Draft route{target ? ` to ${target.name}` : ""}</DialogTitle>
-          <p className="mb-4 text-[13px] text-muted-foreground">Review before anything is added — nothing is saved until you confirm.</p>
+          <DialogTitle className="mb-1 text-lg font-semibold tracking-[-0.01em]">Draft route{target ? ` to ${target.name}` : ""}</DialogTitle>
+          <p className="mb-4 text-body text-muted-foreground">Review before anything is added — nothing is saved until you confirm.</p>
           {draftLoading ? (
             <div className="py-6 text-center text-sm text-muted-foreground">Drafting…</div>
           ) : draftError ? (
-            <div className="rounded-[10px] border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2.5 text-[12.5px] text-[#92400E]">{draftError}</div>
+            <div className="rounded-[10px] border border-warning-border bg-warning-bg px-3.5 py-2.5 text-ui text-warning">{draftError}</div>
           ) : (
             <div className="flex max-h-[360px] flex-col gap-2 overflow-y-auto">
               {draftMoves?.map((m, i) => (
                 <div key={i} className="rounded-[10px] border border-border p-3">
-                  <div className="flex items-center gap-2 text-[11px] font-mono text-text-3">
+                  <div className="flex items-center gap-2 text-meta font-mono text-text-3">
                     <span className="capitalize">{m.lane}</span> · {HORIZON_LABEL[m.horizon]}
                   </div>
-                  <div className="mt-1 text-[13.5px] font-medium">{m.title}</div>
+                  <div className="mt-1 text-body font-medium">{m.title}</div>
                 </div>
               ))}
             </div>
@@ -988,7 +989,7 @@ function LeverColumn({
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-border p-3.5">
       <div>
-        <div className="text-[13px] font-semibold">
+        <div className="text-body font-semibold">
           {title} <span className="font-normal text-text-3">{items.length}</span>
         </div>
         <div className="mt-0.5 text-[12px] text-muted-foreground">{sub}</div>
@@ -998,10 +999,10 @@ function LeverColumn({
         const last = t.hist[t.hist.length - 1];
         const good = kind === "block" ? d < 0 : d > 0;
         return (
-          <div key={t.eventId} className="grid items-center gap-2 border-t border-[#F3F4F6] pt-2" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
+          <div key={t.eventId} className="grid items-center gap-2 border-t border-hairline pt-2" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
             <div className="min-w-0">
-              <div className="text-[12.5px] font-medium leading-[1.4]">{titleById.get(t.eventId) ?? "an untitled event"}</div>
-              <div className="mt-0.5 text-[11px] text-text-3">
+              <div className="text-ui font-medium leading-[1.4]">{titleById.get(t.eventId) ?? "an untitled event"}</div>
+              <div className="mt-0.5 text-meta text-text-3">
                 {LIKELIHOOD_LEVELS[last]}
                 {kind === "block" ? (t.lever === "influence" ? " · reduce" : " · hedge") : ""}
               </div>
@@ -1030,14 +1031,14 @@ function UnclassifiedLevers({
   onClassify: (eventId: string, lever: "shape" | "influence" | "watch") => void;
 }) {
   return (
-    <div className="mb-3 rounded-xl border border-dashed border-border bg-[#FAFAFA] p-3.5">
-      <div className="text-[12.5px] font-semibold">
+    <div className="mb-3 rounded-xl border border-dashed border-border bg-subtle p-3.5">
+      <div className="text-ui font-semibold">
         {items.length} supporting event{items.length === 1 ? "" : "s"} not classified yet
       </div>
       <div className="mt-2 flex flex-col gap-2">
         {items.map((t) => (
-          <div key={t.eventId} className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F3F4F6] pt-2 first:border-t-0 first:pt-0">
-            <span className="text-[12.5px] font-medium leading-[1.4]">{titleById.get(t.eventId) ?? "an untitled event"}</span>
+          <div key={t.eventId} className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2 first:border-t-0 first:pt-0">
+            <span className="text-ui font-medium leading-[1.4]">{titleById.get(t.eventId) ?? "an untitled event"}</span>
             <div className="flex gap-1.5">
               {(["shape", "influence", "watch"] as const).map((lever) => (
                 <Button key={lever} variant="ghost" size="sm" className="bg-white capitalize" onClick={() => onClassify(t.eventId, lever)}>
@@ -1081,7 +1082,7 @@ function InitiativeWindRow({ wind, scenariosLite, targetId }: { wind: Record<str
           <span
             key={s.id}
             title={`${s.name}: ${wind[s.id] ?? "neutral"}`}
-            className="inline-flex items-center gap-1 rounded-full px-[7px] py-[2px] text-[11px] text-[#374151]"
+            className="inline-flex items-center gap-1 rounded-full px-[7px] py-[2px] text-meta text-text-1"
             style={{ background: w.bg, border: `1px solid ${s.id === targetId ? s.color ?? "#9CA3AF" : "transparent"}` }}
           >
             <span className="h-1.5 w-1.5 rounded-full" style={{ background: s.color ?? "#9CA3AF" }} />
@@ -1098,7 +1099,7 @@ function DetailRow({ label, value }: { label: string; value: React.ReactNode }) 
   return (
     <div className="grid gap-2" style={{ gridTemplateColumns: "92px minmax(0,1fr)" }}>
       <span className="text-text-3">{label}</span>
-      <span className="text-[#374151]">{value}</span>
+      <span className="text-text-1">{value}</span>
     </div>
   );
 }
@@ -1136,14 +1137,14 @@ function InitiativeCard({
         <span className={BADGE_BASE} style={{ background: meta.bg, color: meta.fg }}>
           {meta.label}
         </span>
-        <span className="text-[11px] text-muted-foreground">{[initiative.owner, initiative.cost, initiative.timeLabel].filter(Boolean).join(" · ")}</span>
+        <span className="text-meta text-muted-foreground">{[initiative.owner, initiative.cost, initiative.timeLabel].filter(Boolean).join(" · ")}</span>
       </div>
       <div className="flex flex-col gap-1">
-        <div className="text-[14px] font-semibold leading-[1.35]">{initiative.title}</div>
-        <div className="text-[12.5px] leading-[1.5] text-[#4B5563]">{initiative.why}</div>
+        <div className="text-sm font-semibold leading-[1.35]">{initiative.title}</div>
+        <div className="text-ui leading-[1.5] text-text-2">{initiative.why}</div>
       </div>
       {initiative.question && (
-        <div className="rounded-md bg-[#FAFAF9] p-2.5 text-[12.5px] leading-[1.5]">
+        <div className="rounded-md bg-subtle p-2.5 text-ui leading-[1.5]">
           <span className="mb-0.5 block font-mono text-[9.5px] uppercase text-text-3">Question to answer</span>
           {initiative.question}
         </div>
@@ -1154,9 +1155,9 @@ function InitiativeCard({
           {initiative.forceLabel && ` · ${initiative.forceLabel}${initiative.poleLabel ? ` → ${initiative.poleLabel}` : ""}`}
         </span>
         {initiative.targets.map((t) => (
-          <div key={t.id} className="grid items-baseline gap-2 text-[12.5px] leading-[1.4]" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
+          <div key={t.id} className="grid items-baseline gap-2 text-ui leading-[1.4]" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
             <span className="truncate">{targetLabel(t)}</span>
-            <span className="whitespace-nowrap text-[11px] text-muted-foreground">
+            <span className="whitespace-nowrap text-meta text-muted-foreground">
               {INITIATIVE_CONTROL_LABEL[t.control]}
               {t.eventId && trackedLevelById.has(t.eventId) ? ` · ${LIKELIHOOD_LEVELS[trackedLevelById.get(t.eventId)!]}` : ""}
             </span>
@@ -1166,10 +1167,10 @@ function InitiativeCard({
       <div className="flex flex-col gap-1">
         <span className="font-mono text-[9.5px] uppercase text-text-3">In all four futures</span>
         <InitiativeWindRow wind={initiative.wind} scenariosLite={scenariosLite} targetId={target.id} />
-        {hurtsTarget && <span className="text-[11.5px] text-[#B91C1C]">Works against your target future.</span>}
+        {hurtsTarget && <span className="text-meta text-danger">Works against your target future.</span>}
       </div>
       {open && (
-        <div className="flex flex-col gap-1.5 border-t border-[#F3F4F6] pt-2.5 text-[12px] leading-[1.45]">
+        <div className="flex flex-col gap-1.5 border-t border-hairline pt-2.5 text-xs leading-[1.45]">
           <DetailRow label="Working if" value={initiative.earlySign} />
           <DetailRow label="Stop if" value={initiative.stopIf} />
           {initiative.informs && <DetailRow label="Informs" value={initiative.informs} />}
@@ -1190,7 +1191,7 @@ function InitiativeCard({
       <div className="mt-auto flex flex-wrap items-center gap-1.5">
         {approved ? (
           <>
-            <span className="text-[12px] font-medium text-[#047857]">✓ On route{lane ? ` · ${lane.name}` : ""}</span>
+            <span className="text-[12px] font-medium text-success-strong">✓ On route{lane ? ` · ${lane.name}` : ""}</span>
             <Button variant="ghost" size="sm" className="border-none" onClick={() => onAct(null)}>
               Undo
             </Button>
@@ -1261,7 +1262,7 @@ function InitiativesSection({
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="text-sm font-semibold text-brand-dark">Initiatives toward {target.name}</div>
-          <div className="mt-0.5 max-w-[640px] text-[12.5px] text-muted-foreground">
+          <div className="mt-0.5 max-w-[640px] text-ui text-muted-foreground">
             Projects and research you can launch. Each one makes an event your target needs more likely, or prepares you for one you can&apos;t move.
           </div>
         </div>
@@ -1300,7 +1301,7 @@ function InitiativesSection({
         ))}
       </div>
       {list.length === 0 && (
-        <div className="text-[13px] text-muted-foreground">No {kindFilter === "all" ? "" : `${INITIATIVE_KIND_META[kindFilter].label.toLowerCase()} `}initiatives proposed.</div>
+        <div className="text-body text-muted-foreground">No {kindFilter === "all" ? "" : `${INITIATIVE_KIND_META[kindFilter].label.toLowerCase()} `}initiatives proposed.</div>
       )}
       {dismissed.length > 0 && (
         <div className="mt-3 flex justify-end">
@@ -1332,14 +1333,14 @@ function AcceptPopover({ onAccept }: { onAccept: (options: { ownerId?: string | 
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64">
-        <div className="mb-2 text-[12.5px] font-semibold">Accept &amp; route update</div>
-        <label className="mb-2 flex items-center gap-2 text-[12.5px]">
+        <div className="mb-2 text-ui font-semibold">Accept &amp; route update</div>
+        <label className="mb-2 flex items-center gap-2 text-ui">
           <input type="checkbox" checked={assignToMe} onChange={(e) => setAssignToMe(e.target.checked)} />
           Assign to me
         </label>
         <label className="mb-3 block text-[12px] text-muted-foreground">
           Due date (optional)
-          <input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} className="mt-1 block w-full rounded-md border border-border px-2 py-1 text-[12.5px]" />
+          <input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} className="mt-1 block w-full rounded-md border border-border px-2 py-1 text-ui" />
         </label>
         <Button variant="primary" size="sm" className="w-full" onClick={confirm}>
           Accept

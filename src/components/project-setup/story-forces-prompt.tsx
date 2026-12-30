@@ -53,7 +53,7 @@ export function StoryForcesPrompt({
 
   if (variant === "line") {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-brand-orange100 bg-brand-orangeLight px-3.5 py-2.5 text-[13px] text-brand-orange700">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-brand-orange100 bg-brand-orangeLight px-3.5 py-2.5 text-body text-brand-orange700">
         <span>
           <b className="font-semibold">{headline}</b> The AI can suggest forces from what&apos;s new. You review each one; nothing you have changes.
         </span>
@@ -66,7 +66,7 @@ export function StoryForcesPrompt({
   return (
     <div className="flex flex-col gap-2 rounded-[14px] border border-brand-orange100 bg-brand-orangeLight p-4">
       <span className="text-[14px] font-semibold text-brand-orange700">{headline}</span>
-      <span className="text-[12.5px] leading-[1.5] text-brand-orange700">
+      <span className="text-ui leading-[1.5] text-brand-orange700">
         The AI picks out the big unknowns your story now raises, and adds them on Signals as suggestions for you to review. Nothing you already have changes.
       </span>
       <Button variant="primary" size="sm" className="self-start" disabled={busy} onClick={onFind}>

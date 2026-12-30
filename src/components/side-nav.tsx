@@ -27,7 +27,7 @@ interface NavGroup {
   items: NavItemData[];
 }
 
-const SEC_LABEL = "px-[11px] mt-3.5 mb-1.5 text-[10px] font-medium uppercase tracking-[0.08em] text-text-3";
+const SEC_LABEL = "px-[11px] mt-3.5 mb-1.5 text-2xs font-medium uppercase tracking-[0.08em] text-text-3";
 
 export function SideNav({ navigate, page }: { navigate: Navigate; page: string }) {
   const store = useStore();
@@ -83,7 +83,7 @@ export function SideNav({ navigate, page }: { navigate: Navigate; page: string }
         onClick={() => store.setNavCollapsed(!collapsed)}
         title={collapsed ? "Expand" : "Collapse"}
         aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
-        className="absolute -right-3 top-[60px] z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-white p-0 text-muted-foreground shadow-[0_1px_3px_rgba(15,23,42,0.10)] transition-colors hover:text-brand-dark"
+        className="absolute -right-3 top-[60px] z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-white p-0 text-muted-foreground shadow-card transition-colors hover:text-brand-dark"
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           {collapsed ? <polyline points="9 18 15 12 9 6" /> : <polyline points="15 18 9 12 15 6" />}
@@ -93,7 +93,7 @@ export function SideNav({ navigate, page }: { navigate: Navigate; page: string }
       {/* Logo row */}
       <div className={cn("flex h-[52px] items-center gap-2 border-b border-border", collapsed ? "px-3" : "px-[11px]")}>
         <Icons.Logo size={28} />
-        {!collapsed && <span className="text-[13px] font-semibold">Scenaric.ai</span>}
+        {!collapsed && <span className="text-body font-semibold">Scenaric.ai</span>}
       </div>
 
       {/* Project picker */}
@@ -101,15 +101,15 @@ export function SideNav({ navigate, page }: { navigate: Navigate; page: string }
         <div className="px-[11px] pb-1 pt-[11px]">
           <button
             onClick={() => navigate("/projects")}
-            className="flex h-[34px] w-full items-center gap-2 rounded-[7px] border border-border bg-white px-[9px] text-left text-[13px] font-medium text-brand-dark"
+            className="flex h-[34px] w-full items-center gap-2 rounded-[7px] border border-border bg-white px-[9px] text-left text-body font-medium text-brand-dark"
           >
-            <span className="font-mono text-[11px] text-brand-orange">‹</span>
+            <span className="font-mono text-meta text-brand-orange">‹</span>
             All projects
           </button>
           {page !== "projects" && (
             <div className="mt-[7px] px-[9px] py-1.5">
-              <div className="text-[13px] font-semibold tracking-[-0.01em] text-brand-dark">{store.project.name}</div>
-              <div className="mt-0.5 font-mono text-[10.5px] text-text-3">
+              <div className="text-body font-semibold tracking-[-0.01em] text-brand-dark">{store.project.name}</div>
+              <div className="mt-0.5 font-mono text-2xs text-text-3">
                 OWNED BY {(store.user.name || store.user.email).toUpperCase()}
               </div>
             </div>
@@ -204,7 +204,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
         <div
           role="menu"
           className={cn(
-            "absolute bottom-[calc(100%+6px)] z-50 w-[220px] rounded-lg border border-border bg-card p-1 shadow-[0_8px_24px_rgba(15,23,42,0.12)]",
+            "absolute bottom-[calc(100%+6px)] z-50 w-[220px] rounded-lg border border-border bg-card p-1 shadow-menu",
             collapsed ? "left-[7px]" : "left-[7px] right-[7px] w-auto"
           )}
         >
@@ -215,7 +215,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
             role="menuitem"
             onClick={signOut}
             disabled={signingOut}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] font-medium text-[#374151] hover:bg-[#F3F4F6] disabled:opacity-60"
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-body font-medium text-text-1 hover:bg-hairline disabled:opacity-40"
           >
             <Icons.LogOut size={14} />
             {signingOut ? "Signing out…" : "Sign out"}
@@ -228,23 +228,23 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
         aria-expanded={open}
         title={collapsed ? "Account" : undefined}
         className={cn(
-          "flex min-h-[52px] w-full items-center gap-2 px-[11px] text-left transition-colors hover:bg-[#F9FAFB]",
+          "flex min-h-[52px] w-full items-center gap-2 px-[11px] text-left transition-colors hover:bg-subtle",
           collapsed && "justify-center"
         )}
       >
         <div
-          className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
+          className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-meta font-semibold"
           style={{ background: store.user.avatarColor || "#E5E7EB", color: store.user.avatarColor ? avatarFgFor(store.user.avatarColor) : "#6B7280" }}
         >
           {store.user.initials}
         </div>
         {!collapsed && (
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[12.5px] font-semibold text-brand-dark">{store.user.name || store.user.email}</div>
-            <div className="flex items-center gap-1.5 font-mono text-[10.5px] text-text-3">
+            <div className="truncate text-ui font-semibold text-brand-dark">{store.user.name || store.user.email}</div>
+            <div className="flex items-center gap-1.5 font-mono text-2xs text-text-3">
               {store.user.orgRole ? ROLE_LABELS[store.user.orgRole].toUpperCase() : ""}
               {store.user.orgRole === "viewer" && (
-                <span className="rounded bg-[#F3F4F6] px-1 py-px text-[9.5px] font-semibold text-muted-foreground">VIEW ONLY</span>
+                <span className="rounded bg-hairline px-1 py-px text-[9.5px] font-semibold text-muted-foreground">VIEW ONLY</span>
               )}
               {store.user.isSuperAdmin && (
                 <span className="rounded bg-brand-orangeLight px-1 py-px text-[9.5px] font-semibold text-brand-orange700">SUPER ADMIN</span>
@@ -295,11 +295,11 @@ function NavItem({
         title={titleAttr}
         aria-disabled={disabled || undefined}
         className={cn(
-          "my-0.5 flex h-nav-item items-center gap-2.5 rounded-[7px] border-0 text-left text-[13px] font-medium transition-[background,color] [transition-duration:120ms]",
+          "my-0.5 flex h-nav-item items-center gap-2.5 rounded-[7px] border-0 text-left text-body font-medium transition-[background,color] [transition-duration:120ms]",
           collapsed ? "mx-[7px] w-[38px] justify-center px-0" : "mx-[7px] w-[calc(100%-14px)] px-[9px]",
           active
             ? "bg-brand-orange text-white"
-            : "bg-transparent text-muted-foreground hover:bg-[#F3F4F6] hover:text-foreground",
+            : "bg-transparent text-muted-foreground hover:bg-hairline hover:text-foreground",
           disabled && "cursor-not-allowed opacity-40 hover:bg-transparent hover:text-muted-foreground"
         )}
       >
@@ -315,9 +315,9 @@ function NavItem({
 
       {/* Tooltip — collapsed state only, appears to the right */}
       {collapsed && hover && (
-        <div className="pointer-events-none absolute left-[calc(100%+4px)] top-1/2 z-50 flex -translate-y-1/2 items-center gap-1.5 rounded-md bg-brand-dark px-2 py-1 text-xs font-medium text-white shadow-[0_4px_12px_rgba(15,23,42,0.18)] whitespace-nowrap">
+        <div className="pointer-events-none absolute left-[calc(100%+4px)] top-1/2 z-50 flex -translate-y-1/2 items-center gap-1.5 rounded-md bg-brand-dark px-2 py-1 text-xs font-medium text-white shadow-menu whitespace-nowrap">
           {disabled ? "Select a project first" : item.label}
-          {!disabled && shortcutHint && <span className="font-mono text-[10.5px] text-text-3">{shortcutHint}</span>}
+          {!disabled && shortcutHint && <span className="font-mono text-2xs text-text-3">{shortcutHint}</span>}
           {!disabled && item.badge && (
             <span className="rounded-[3px] bg-brand-orange/[0.22] px-[5px] font-mono text-[8.5px] font-semibold tracking-[0.06em] text-[#FDBA74]">
               {item.badge}

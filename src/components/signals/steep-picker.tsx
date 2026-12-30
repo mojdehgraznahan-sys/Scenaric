@@ -39,7 +39,7 @@ export function SteepPicker({
           >
             <Chip category={c} />
             {on && (
-              <span aria-hidden className="absolute -right-1.5 -top-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-brand-dark text-[10px] font-bold text-white">
+              <span aria-hidden className="absolute -right-1.5 -top-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-brand-dark text-2xs font-bold text-white">
                 ✓
               </span>
             )}

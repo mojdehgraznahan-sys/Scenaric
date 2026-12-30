@@ -25,6 +25,7 @@ import { SettingsProfileCard } from "@/components/settings-profile-card";
 import { canManageMembers, ORG_ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS, wouldLeaveNoOwner } from "@/lib/org-roles";
 import type { InviteResult, PendingInvite, TeamMember } from "@/lib/actions/team";
 import type { OrgRole } from "@/lib/supabase/types";
+import { Notice } from "@/components/ui/notice";
 
 async function readError(res: Response): Promise<string> {
   const body = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -214,7 +215,7 @@ export function SettingsTeamTab({
       <SettingsProfileCard onSaved={() => projectId && load(projectId)} />
 
       {!isOwner && orgRole && (
-        <div className="mb-3 rounded-md bg-[#F9FAFB] px-3 py-2 text-[12.5px] text-muted-foreground">
+        <div className="mb-3 rounded-md bg-subtle px-3 py-2 text-ui text-muted-foreground">
           Only workspace owners can invite people or change roles.
         </div>
       )}
@@ -223,7 +224,7 @@ export function SettingsTeamTab({
         const roleLocked = (role: OrgRole) => wouldLeaveNoOwner(team, m.id, role);
         const removeLocked = wouldLeaveNoOwner(team, m.id, null);
         return (
-          <div key={m.id} className="flex items-center gap-3 border-b border-[#F3F4F6] py-3">
+          <div key={m.id} className="flex items-center gap-3 border-b border-hairline py-3">
             <span
               className="inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold"
               style={{ background: m.avatar_color, color: avatarFgFor(m.avatar_color) }}
@@ -232,14 +233,14 @@ export function SettingsTeamTab({
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <div className="truncate text-[13.5px] font-medium">{m.name || m.email}</div>
+                <div className="truncate text-body font-medium">{m.name || m.email}</div>
                 {m.isCurrentUser && (
-                  <span className="inline-flex items-center rounded bg-brand-orangeLight px-[6px] py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-brand-orange700">
+                  <span className="inline-flex items-center rounded bg-brand-orangeLight px-[6px] py-0.5 text-2xs font-semibold uppercase tracking-[0.04em] text-brand-orange700">
                     You
                   </span>
                 )}
               </div>
-              <div className="font-mono text-[11.5px] text-text-3">
+              <div className="font-mono text-meta text-text-3">
                 {ROLE_LABELS[m.role].toUpperCase()}
                 {m.name ? ` · ${m.email}` : ""}
               </div>
@@ -258,7 +259,7 @@ export function SettingsTeamTab({
                       <DropdownMenuRadioItem key={r} value={r} disabled={roleLocked(r)}>
                         <div>
                           <div>{ROLE_LABELS[r]}</div>
-                          <div className="text-[11px] text-muted-foreground">{ROLE_DESCRIPTIONS[r]}</div>
+                          <div className="text-meta text-muted-foreground">{ROLE_DESCRIPTIONS[r]}</div>
                         </div>
                       </DropdownMenuRadioItem>
                     ))}
@@ -267,12 +268,12 @@ export function SettingsTeamTab({
                   <DropdownMenuItem
                     disabled={removeLocked}
                     onSelect={() => setRemoveTarget(m)}
-                    className="text-[#EF4444] focus:text-[#EF4444]"
+                    className="text-danger focus:text-danger"
                   >
                     {m.isCurrentUser ? "Leave workspace" : "Remove from workspace"}
                   </DropdownMenuItem>
                   {(removeLocked || roleLocked("editor")) && (
-                    <div className="px-2 pb-1.5 pt-1 text-[11px] text-muted-foreground">A workspace needs at least one owner.</div>
+                    <div className="px-2 pb-1.5 pt-1 text-meta text-muted-foreground">A workspace needs at least one owner.</div>
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -283,17 +284,17 @@ export function SettingsTeamTab({
 
       {isOwner && invites.length > 0 && (
         <div className="mt-5">
-          <div className="mb-1 text-[11px] font-medium uppercase tracking-[0.08em] text-text-3">Pending invites</div>
+          <div className="mb-1 text-meta font-medium uppercase tracking-[0.08em] text-text-3">Pending invites</div>
           {invites.map((inv) => (
-            <div key={inv.id} className="flex items-center gap-3 border-b border-[#F3F4F6] py-2.5">
+            <div key={inv.id} className="flex items-center gap-3 border-b border-hairline py-2.5">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-dashed border-border text-text-3">
                 <Icons.Plus size={12} />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[13.5px]">{inv.email}</div>
-                <div className="font-mono text-[11.5px] text-text-3">
+                <div className="truncate text-body">{inv.email}</div>
+                <div className="font-mono text-meta text-text-3">
                   {ROLE_LABELS[inv.role].toUpperCase()} ·{" "}
-                  {inv.expired ? <span className="text-[#B45309]">EXPIRED</span> : `EXPIRES ${formatDate(inv.expiresAt).toUpperCase()}`}
+                  {inv.expired ? <span className="text-warning-strong">EXPIRED</span> : `EXPIRES ${formatDate(inv.expiresAt).toUpperCase()}`}
                   {inv.invitedByName ? ` · BY ${inv.invitedByName.toUpperCase()}` : ""}
                 </div>
               </div>
@@ -315,14 +316,14 @@ export function SettingsTeamTab({
       )}
 
       <Dialog open={inviteOpen} onOpenChange={(o) => (o ? setInviteOpen(true) : closeInvite())}>
-        <DialogContent className="max-w-[460px] rounded-2xl p-6">
+        <DialogContent className="max-w-[460px] p-6">
           <DialogTitle className="mb-4 text-lg font-semibold tracking-[-0.01em]">
             {inviteResult ? "Invite created" : "Invite a team member"}
           </DialogTitle>
 
           {inviteResult ? (
             <div className="flex flex-col gap-3">
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-body text-muted-foreground">
                 {inviteResult.emailSent ? (
                   <>
                     We emailed an invite to <span className="font-medium text-brand-dark">{inviteResult.invite.email}</span>. You can also share
@@ -387,7 +388,7 @@ export function SettingsTeamTab({
                 <div className="mt-1.5 text-[12px] text-muted-foreground">{ROLE_DESCRIPTIONS[inviteRole]}</div>
               </div>
               {inviteError && (
-                <div className="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[13px] text-[#7F1D1D]">{inviteError}</div>
+                <Notice tone="danger">{inviteError}</Notice>
               )}
               <div className="mt-1 flex justify-end gap-2">
                 <Button type="button" variant="ghost" size="sm" onClick={closeInvite}>
@@ -403,11 +404,11 @@ export function SettingsTeamTab({
       </Dialog>
 
       <Dialog open={!!removeTarget} onOpenChange={(o) => !o && setRemoveTarget(null)}>
-        <DialogContent className="max-w-[420px] rounded-2xl p-6">
+        <DialogContent className="max-w-[420px] p-6">
           <DialogTitle className="mb-2 text-lg font-semibold tracking-[-0.01em]">
             {removeTarget?.isCurrentUser ? "Leave this workspace?" : `Remove ${removeTarget?.name || removeTarget?.email}?`}
           </DialogTitle>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-body text-muted-foreground">
             {removeTarget?.isCurrentUser
               ? "You'll lose access to this workspace's projects and get a new, empty workspace of your own."
               : "They'll lose access to this workspace's projects right away and get a new, empty workspace of their own. You can invite them again later."}
@@ -419,7 +420,7 @@ export function SettingsTeamTab({
             <Button
               variant="primary"
               size="sm"
-              className="border-[#EF4444] bg-[#EF4444] hover:border-[#DC2626] hover:bg-[#DC2626]"
+              className="border-danger-strong bg-danger-strong hover:border-danger-hover hover:bg-danger-hover"
               disabled={!!removeTarget && busyId === removeTarget.id}
               onClick={confirmRemove}
             >

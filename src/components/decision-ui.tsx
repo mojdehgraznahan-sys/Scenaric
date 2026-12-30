@@ -80,7 +80,7 @@ const dcMono: React.CSSProperties = { fontFamily: "var(--font-mono)", fontSize: 
 function DcBadge({ bg, fg, children }: { bg: string; fg: string; children: React.ReactNode }) {
   return (
     <span
-      className="inline-flex items-center rounded px-[7px] py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em]"
+      className="inline-flex items-center rounded px-[7px] py-0.5 text-2xs font-semibold uppercase tracking-[0.04em]"
       style={{ background: bg, color: fg }}
     >
       {children}

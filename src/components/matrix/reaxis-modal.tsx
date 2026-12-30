@@ -25,6 +25,7 @@ import { checkAxisIndependence, type IndependenceResult } from "@/lib/actions/ai
 import { reaxisPreview, type ScenarioLogic } from "@/lib/actions/ai-scenarios";
 import { axisMeta } from "./axis-data";
 import { mxQuadrantOf } from "@/lib/matrix-v3-mapping";
+import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 
 const ORDER: Quadrant[] = ["TL", "TR", "BL", "BR"];
@@ -202,25 +203,25 @@ export function ReAxisModal({
           ×
         </button>
         <div>
-          <h2 className="text-xl font-semibold tracking-[-0.01em] text-brand-dark">Change the two that shape your futures</h2>
-          <p className="mt-1 text-[13.5px] leading-[1.5] text-muted-foreground">
+          <h2 className="text-lg font-semibold tracking-[-0.01em] text-brand-dark">Change the two that shape your futures</h2>
+          <p className="mt-1 text-body leading-[1.5] text-muted-foreground">
             Pick two forces from the top-right corner of the grid. Your four futures will be rebuilt from them.
           </p>
         </div>
 
         {busy ? (
-          <div role="status" aria-live="polite" className="flex flex-col items-center gap-4 rounded-lg border border-border bg-[#FAFAF9] px-6 py-10 text-center">
+          <div role="status" aria-live="polite" className="flex flex-col items-center gap-4 rounded-lg border border-border bg-subtle px-6 py-10 text-center">
             <Icons.Loader size={28} className="animate-spin text-brand-orange" />
             <div className="flex flex-col gap-1">
-              <div className="text-[15px] font-semibold text-brand-dark">
+              <div className="text-title-sm font-semibold text-brand-dark">
                 {progress === "tidying" ? "Putting your previous futures away…" : "The AI is building your four new futures…"}
               </div>
-              <div className="text-[12.5px] leading-[1.5] text-muted-foreground">
+              <div className="text-ui leading-[1.5] text-muted-foreground">
                 {title(picked[0])} <span className="text-text-3">×</span> {title(picked[1])}
               </div>
               <div className="mt-1 text-[12px] text-muted-foreground">This usually takes about a minute. Please keep this open.</div>
             </div>
-            <ol className="m-0 flex list-none flex-col gap-1.5 p-0 text-left text-[12.5px]">
+            <ol className="m-0 flex list-none flex-col gap-1.5 p-0 text-left text-ui">
               {(
                 [
                   ["confirming", "Checking your two forces"],
@@ -232,7 +233,7 @@ export function ReAxisModal({
                 const done = i < at;
                 const now = i === at;
                 return (
-                  <li key={key} className={cn("flex items-center gap-2", done ? "text-[#047857]" : now ? "font-medium text-brand-dark" : "text-text-3")}>
+                  <li key={key} className={cn("flex items-center gap-2", done ? "text-success-strong" : now ? "font-medium text-brand-dark" : "text-text-3")}>
                     <span className="flex w-4 justify-center">{done ? "✓" : now ? <Icons.Loader size={12} className="animate-spin" /> : "·"}</span>
                     {label}
                   </li>
@@ -241,11 +242,11 @@ export function ReAxisModal({
             </ol>
           </div>
         ) : phase === "archive-failed" ? (
-          <div className="flex flex-col gap-3 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-4 text-[13px] leading-[1.5] text-[#92400E]">
+          <div className="flex flex-col gap-3 rounded-lg border border-warning-border bg-warning-bg p-4 text-body leading-[1.5] text-warning">
             <span>Your new futures are built, but the previous four couldn&apos;t be put away, so both sets are showing.</span>
             <div className="flex gap-2">
-              <button
-                className="rounded-lg bg-brand-orange px-3 py-2 text-[12.5px] font-medium text-white"
+              <Button
+                size="sm"
                 onClick={() =>
                   archiveOld()
                     .then(() => {
@@ -256,17 +257,17 @@ export function ReAxisModal({
                 }
               >
                 Try again
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
           <>
             <div className="flex flex-col gap-1.5">
-              <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-3">
+              <div className="font-mono text-meta uppercase tracking-[0.06em] text-text-3">
                 Shapes your futures · {picked.length} of 2 picked
               </div>
               {candidates.length < 2 ? (
-                <p className="text-[13px] text-muted-foreground">
+                <p className="text-body text-muted-foreground">
                   Fewer than two forces are in the top-right corner. Close this, drag at least two there, then come back.
                 </p>
               ) : (
@@ -283,24 +284,24 @@ export function ReAxisModal({
                         aria-pressed={on}
                         className={cn(
                           "flex items-start gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors",
-                          on ? "border-brand-dark bg-[#FAFAF9]" : "border-border bg-white hover:bg-[#FAFAF9]"
+                          on ? "border-brand-dark bg-subtle" : "border-border bg-white hover:bg-subtle"
                         )}
                       >
                         <span
-                          className={cn("mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded border text-[10px]", on ? "border-brand-dark bg-brand-dark text-white" : "border-[#D1D5DB]")}
+                          className={cn("mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded border text-2xs", on ? "border-brand-dark bg-brand-dark text-white" : "border-border-strong")}
                           aria-hidden
                         >
                           {on ? "✓" : ""}
                         </span>
                         <span className="flex min-w-0 flex-col gap-0.5">
-                          <span className="text-[13.5px] font-medium leading-[1.35] text-brand-dark">
+                          <span className="text-body font-medium leading-[1.35] text-brand-dark">
                             {s.title}
                             {isCurrent && <span className="ml-2 rounded-full bg-bg px-[7px] py-px font-mono text-[9.5px] uppercase text-muted-foreground">Current</span>}
                           </span>
                           <span className="text-[12px] text-muted-foreground">
                             ← {s.poleA} · {s.poleB} →
                           </span>
-                          {old && <span className="text-[11.5px] text-[#B45309]">From an earlier version. Picking it confirms it where it is.</span>}
+                          {old && <span className="text-meta text-warning-strong">From an earlier version. Picking it confirms it where it is.</span>}
                         </span>
                       </button>
                     );
@@ -309,20 +310,20 @@ export function ReAxisModal({
               )}
             </div>
 
-            {samePair && <p className="text-[12.5px] text-muted-foreground">That&apos;s the pair you already have. Pick a different one.</p>}
+            {samePair && <p className="text-ui text-muted-foreground">That&apos;s the pair you already have. Pick a different one.</p>}
 
             {ready && (
               <div className="flex flex-col gap-2 rounded-lg border border-border p-3.5">
-                <div className="text-[13px] font-semibold text-brand-dark">
+                <div className="text-body font-semibold text-brand-dark">
                   {title(picked[0])} <span className="font-normal text-muted-foreground">×</span> {title(picked[1])}
                 </div>
                 {checking && (
-                  <div className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+                  <div className="flex items-center gap-2 text-ui text-muted-foreground">
                     <Icons.Loader size={12} className="animate-spin" /> The AI is checking these two are independent…
                   </div>
                 )}
                 {independence && independence.state !== "independent" && (
-                  <div className="text-[12.5px] leading-[1.5] text-[#92400E]">
+                  <div className="text-ui leading-[1.5] text-warning">
                     {independence.state === "correlated" ? (
                       <>
                         These two look <b>linked</b>: one of the four combinations of their ends can&apos;t really happen, so you&apos;d get fewer than four futures. Pick a different pair.
@@ -343,9 +344,9 @@ export function ReAxisModal({
                 )}
                 {independence?.state === "independent" && (
                   <>
-                    <div className="text-[12px] text-[#047857]">✓ Independent: they can move separately.</div>
+                    <div className="text-[12px] text-success-strong">✓ Independent: they can move separately.</div>
                     {previewing && (
-                      <div className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+                      <div className="flex items-center gap-2 text-ui text-muted-foreground">
                         <Icons.Loader size={12} className="animate-spin" /> The AI is sketching your four new futures…
                       </div>
                     )}
@@ -354,9 +355,9 @@ export function ReAxisModal({
                         {ORDER.map((q) => {
                           const s = preview.find((x) => x.quadrant === q);
                           return s ? (
-                            <div key={q} className="rounded-md border border-[#F3F4F6] px-2.5 py-2">
-                              <div className="text-[13px] font-medium text-brand-dark">{s.name}</div>
-                              <div className="text-[11.5px] leading-[1.4] text-muted-foreground">{s.tagline}</div>
+                            <div key={q} className="rounded-md border border-hairline px-2.5 py-2">
+                              <div className="text-body font-medium text-brand-dark">{s.name}</div>
+                              <div className="text-meta leading-[1.4] text-muted-foreground">{s.tagline}</div>
                             </div>
                           ) : null;
                         })}
@@ -367,7 +368,7 @@ export function ReAxisModal({
               </div>
             )}
 
-            <p className="text-[12.5px] leading-[1.5] text-muted-foreground">
+            <p className="text-ui leading-[1.5] text-muted-foreground">
               Your current four futures, their stories and anything linked to them are kept, not deleted, but they&apos;ll no longer show in the app. If Strategy is aimed at
               one of them, you&apos;ll pick a new target there.
             </p>
@@ -375,21 +376,17 @@ export function ReAxisModal({
         )}
 
         {error && (
-          <div role="alert" className="text-[12.5px] text-[#B91C1C]">
+          <div role="alert" className="text-ui text-danger">
             {error}
           </div>
         )}
 
         {phase !== "archive-failed" && (
           <div className="flex justify-end gap-2">
-            <button onClick={onClose} disabled={busy} className="rounded-lg border border-border bg-white px-3.5 py-2 text-[13px] font-medium text-[#374151] hover:bg-bg disabled:opacity-40">
+            <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>
               Cancel
-            </button>
-            <button
-              onClick={() => void apply()}
-              disabled={busy || !ready || independence?.state !== "independent"}
-              className="rounded-lg bg-brand-orange px-3.5 py-2 text-[13px] font-medium text-white disabled:opacity-45"
-            >
+            </Button>
+            <Button size="sm" onClick={() => void apply()} disabled={busy || !ready || independence?.state !== "independent"}>
               {busy ? (
                 <span className="inline-flex items-center gap-2">
                   <Icons.Loader size={13} className="animate-spin" /> Building…
@@ -397,7 +394,7 @@ export function ReAxisModal({
               ) : (
                 "Rebuild my four futures"
               )}
-            </button>
+            </Button>
           </div>
         )}
     </Modal>

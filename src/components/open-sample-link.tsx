@@ -18,7 +18,7 @@ export function OpenSampleLink({ children, className }: { children: React.ReactN
         store.setActiveProjectId(sample.id);
         navigate("/home");
       }}
-      className={cn("text-[12.5px] font-medium text-brand-orange700 hover:underline", className)}
+      className={cn("text-ui font-medium text-brand-orange700 hover:underline", className)}
     >
       {children}
     </button>

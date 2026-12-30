@@ -11,10 +11,11 @@ import { AuthForm } from "@/components/auth-form";
 import { useStore } from "@/lib/store";
 import { ROLE_LABELS } from "@/lib/org-roles";
 import type { InvitePreview } from "@/lib/actions/invites";
+import { Notice } from "@/components/ui/notice";
 
 function Card({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F5F5F5] p-6">
+    <div className="flex min-h-screen items-center justify-center bg-background p-6">
       <div className="w-full max-w-[440px] rounded-2xl border border-border bg-white p-7 shadow-sm">
         <div className="mb-5 flex items-center gap-2.5">
           <Icons.Logo size={22} />
@@ -132,11 +133,11 @@ export default function InvitePage({ params }: { params: { token: string } }) {
         <span className="font-medium text-brand-dark">{preview.orgName}</span> as {roleLabel === "Owner" ? "an" : "a"}{" "}
         <span className="font-medium text-brand-dark">{roleLabel}</span>.
       </p>
-      <div className="mb-5 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-3 text-[13px] text-[#92400E]">
+      <div className="mb-5 rounded-lg border border-warning-border bg-warning-bg px-3.5 py-3 text-body text-warning">
         You can belong to one workspace at a time. After joining, you&apos;ll no longer see the projects in your current workspace.
       </div>
       {acceptError && (
-        <div className="mb-4 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[13px] text-[#7F1D1D]">{acceptError}</div>
+        <Notice tone="danger" className="mb-4">{acceptError}</Notice>
       )}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" disabled={accepting} onClick={() => window.location.assign("/projects")}>

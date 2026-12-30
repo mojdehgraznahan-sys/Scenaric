@@ -149,7 +149,7 @@ export function NarrativeEditor({
   if (busy && !draft) {
     return (
       <Bubble from="ai">
-        <span role="status" className="animate-pulse font-mono text-[13px] text-brand-orange700">
+        <span role="status" className="animate-pulse font-mono text-body text-brand-orange700">
           Writing your narrative from your answers{hasResearch ? " and the industry research" : ""}…
         </span>
       </Bubble>
@@ -158,7 +158,7 @@ export function NarrativeEditor({
   if (!draft) {
     return error ? (
       <div className="flex flex-col gap-2">
-        <span role="alert" className="text-[13px] text-[#B91C1C]">
+        <span role="alert" className="text-body text-danger">
           {error}
         </span>
         {!readOnly && (
@@ -186,9 +186,9 @@ export function NarrativeEditor({
 
       <div className="flex flex-col gap-3.5 rounded-[14px] border border-border bg-white px-[18px] py-4">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <span className="text-[15px] font-semibold">Your situation, in a story</span>
+          <span className="text-title-sm font-semibold">Your situation, in a story</span>
           {!readOnly && (
-            <span role="status" className={saving ? "text-xs text-[#92400E]" : "text-xs text-[#047857]"}>
+            <span role="status" className={saving ? "text-xs text-warning" : "text-xs text-success-strong"}>
               {saving ? "Saving…" : `✓ Saved${stored ? " · " + timeOf(stored.updatedAt) : ""}`}
             </span>
           )}
@@ -206,10 +206,10 @@ export function NarrativeEditor({
           readOnly={readOnly}
           hint={
             !readOnly && framings.length > 0 ? (
-              <span className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-muted-foreground">
+              <span className="flex flex-wrap items-center gap-1.5 text-meta text-muted-foreground">
                 Other framings:
                 {framings.map((f) => (
-                  <Button key={f} type="button" variant="ghost" size="sm" className="h-auto whitespace-normal text-left text-[11.5px] leading-[1.35]" onClick={() => edit("focal")(f)}>
+                  <Button key={f} type="button" variant="ghost" size="sm" className="h-auto whitespace-normal text-left text-meta leading-[1.35]" onClick={() => edit("focal")(f)}>
                     {f}
                   </Button>
                 ))}
@@ -218,15 +218,15 @@ export function NarrativeEditor({
           }
         />
         {error && (
-          <span role="alert" className="text-xs text-[#B91C1C]">
+          <span role="alert" className="text-xs text-danger">
             {error}
           </span>
         )}
       </div>
 
       {!readOnly && (
-        <div className="flex flex-col gap-2 rounded-[14px] border border-border bg-[#FAFAF9] p-3.5">
-          <span className="text-[13px] font-semibold">Regenerate with AI</span>
+        <div className="flex flex-col gap-2 rounded-[14px] border border-border bg-subtle p-3.5">
+          <span className="text-body font-semibold">Regenerate with AI</span>
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             Optional: tell the AI what to change
             <input
@@ -243,7 +243,7 @@ export function NarrativeEditor({
               </Button>
             ) : (
               <>
-                <span className="text-[12.5px] text-[#92400E]">This replaces your edits. You can undo it afterwards.</span>
+                <span className="text-ui text-warning">This replaces your edits. You can undo it afterwards.</span>
                 <Button variant="primary" size="sm" disabled={busy} onClick={() => generate(ask.trim())}>
                   Regenerate
                 </Button>
@@ -257,10 +257,10 @@ export function NarrativeEditor({
                 Undo regenerate
               </Button>
             )}
-            {hasResearch && <span className="text-[11.5px] text-muted-foreground">Uses your answers and the industry research.</span>}
+            {hasResearch && <span className="text-meta text-muted-foreground">Uses your answers and the industry research.</span>}
           </span>
           {note && (
-            <span role="status" className="text-xs leading-[1.45] text-[#1D4ED8]">
+            <span role="status" className="text-xs leading-[1.45] text-info">
               {note}
             </span>
           )}
@@ -269,8 +269,8 @@ export function NarrativeEditor({
 
       {build && (
         <div className="flex flex-col gap-2.5 rounded-[14px] border border-border p-[18px]">
-          <span className="text-[15px] font-semibold">Happy with the story?</span>
-          <span className="text-[13px] leading-[1.55] text-[#4B5563]">{build.body}</span>
+          <span className="text-title-sm font-semibold">Happy with the story?</span>
+          <span className="text-body leading-[1.55] text-text-2">{build.body}</span>
           <Button
             variant="primary"
             className="rounded-xl py-3"
@@ -280,8 +280,8 @@ export function NarrativeEditor({
             <Icons.Sparkle size={14} stroke="#fff" /> {build.busy ? build.busyLabel ?? "Working…" : build.label}
           </Button>
           {build.secondary && (
-            <div className="flex flex-col gap-1.5 border-t border-[#F3F4F6] pt-3">
-              <span className="text-[12.5px] leading-[1.5] text-[#4B5563]">{build.secondary.hint}</span>
+            <div className="flex flex-col gap-1.5 border-t border-hairline pt-3">
+              <span className="text-ui leading-[1.5] text-text-2">{build.secondary.hint}</span>
               <Button
                 variant="ghost"
                 size="sm"

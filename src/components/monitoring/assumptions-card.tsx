@@ -20,10 +20,10 @@ import type { EventItem, Signal } from "@/lib/types";
 type Status = "pressure" | "watch" | "holding" | "unset";
 
 const STATUS: Record<Status, { label: string; cls: string; rank: number }> = {
-  pressure: { label: "Under pressure", cls: "bg-[#FEF2F2] text-[#B91C1C]", rank: 0 },
+  pressure: { label: "Under pressure", cls: "bg-danger-bg text-danger", rank: 0 },
   unset: { label: "Which way?", cls: "bg-[#F5F3FF] text-[#6D28D9]", rank: 1 },
-  watch: { label: "Worth watching", cls: "bg-[#FFFBEB] text-[#B45309]", rank: 2 },
-  holding: { label: "Holding", cls: "bg-[#ECFDF5] text-[#047857]", rank: 3 },
+  watch: { label: "Worth watching", cls: "bg-warning-bg text-warning-strong", rank: 2 },
+  holding: { label: "Holding", cls: "bg-success-bg text-success-strong", rank: 3 },
 };
 
 interface Row {
@@ -66,15 +66,15 @@ export function AssumptionsCard() {
   return (
     <div className="rounded-xl border border-border bg-card p-5 shadow-card">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="m-0 text-[15px] font-semibold">Assumptions we&apos;re counting on</h3>
-        {pressured > 0 && <span className="rounded-full bg-[#FEF2F2] px-2 py-0.5 text-[11.5px] font-medium text-[#B91C1C]">{pressured} under pressure</span>}
+        <h3 className="m-0 text-title-sm font-semibold">Assumptions we&apos;re counting on</h3>
+        {pressured > 0 && <span className="rounded-full bg-danger-bg px-2 py-0.5 text-meta font-medium text-danger">{pressured} under pressure</span>}
       </div>
-      <p className="mb-3 mt-0.5 text-[12.5px] leading-[1.5] text-muted-foreground">
+      <p className="mb-3 mt-0.5 text-ui leading-[1.5] text-muted-foreground">
         Forces you expect to settle one way, so they hold in all four futures. If one starts going the other way, every future needs a second look.
       </p>
 
       {rows.length === 0 ? (
-        <div className="rounded-[10px] border border-dashed border-border p-4 text-[12.5px] text-muted-foreground">
+        <div className="rounded-[10px] border border-dashed border-border p-4 text-ui text-muted-foreground">
           Nothing to watch yet. Forces you place in &ldquo;Plan around it&rdquo; (top-left of the{" "}
           <button className="border-none bg-transparent p-0 font-medium text-brand-orange700 hover:underline" onClick={() => navigate("/matrix")}>
             Matrix
@@ -84,13 +84,13 @@ export function AssumptionsCard() {
       ) : (
         <div className="flex flex-col">
           {rows.map((r) => (
-            <div key={r.sig.id} className="flex flex-col gap-1 border-t border-[#F3F4F6] py-2.5 first:border-t-0 first:pt-0">
+            <div key={r.sig.id} className="flex flex-col gap-1 border-t border-hairline py-2.5 first:border-t-0 first:pt-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[13px] font-semibold leading-[1.35] text-brand-dark">{r.sig.title}</span>
-                <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", STATUS[r.status].cls)}>{STATUS[r.status].label}</span>
+                <span className="text-body font-semibold leading-[1.35] text-brand-dark">{r.sig.title}</span>
+                <span className={cn("rounded-full px-2 py-0.5 text-meta font-medium", STATUS[r.status].cls)}>{STATUS[r.status].label}</span>
               </div>
               {r.expected ? (
-                <span className="text-[12px] text-[#4B5563]">
+                <span className="text-[12px] text-text-2">
                   Expected in every future: <b className="font-medium text-brand-dark">{r.expected}</b>
                 </span>
               ) : (
@@ -102,10 +102,10 @@ export function AssumptionsCard() {
                 </span>
               )}
               {r.against.length > 0 && (
-                <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[12px] text-[#4B5563]">
+                <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[12px] text-text-2">
                   {r.against.slice(0, 3).map((e) => (
                     <li key={e.id}>
-                      <span className={cn("font-mono text-[10px] uppercase", e.status === "observed" ? "text-[#B91C1C]" : "text-[#B45309]")}>
+                      <span className={cn("font-mono text-2xs uppercase", e.status === "observed" ? "text-danger" : "text-warning-strong")}>
                         {e.status === "observed" ? "Happened" : "Could happen"}
                         {e.date ? ` · ${e.date}` : ""}
                       </span>{" "}

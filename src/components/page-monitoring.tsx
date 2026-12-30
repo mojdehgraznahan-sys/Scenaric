@@ -30,6 +30,7 @@ import type { ActionCardRow } from "@/components/decision-ui";
 import { TrackEventsPanel } from "@/components/monitoring/track-events-panel";
 import { AssumptionsCard } from "@/components/monitoring/assumptions-card";
 import { syncChainsToMonitoring, untrackEvent } from "@/lib/actions/event-monitoring";
+import { PAGE_SUBTITLE, PAGE_TITLE } from "@/components/ui/page-header";
 
 type Filter = "All" | "Changed" | "Helps target" | "Works against";
 
@@ -186,8 +187,8 @@ export function PageMonitoring() {
     return (
       <div className="scroll-y flex-1 overflow-y-auto p-5">
         <div className="rounded-xl border border-border bg-card p-5 shadow-card">
-          <h2 className="m-0 text-lg font-semibold">Monitoring</h2>
-          <div className="mt-0.5 text-[13px] text-muted-foreground">Which future is arriving, what moved it, and what to do about it.</div>
+          <h1 className={PAGE_TITLE}>Monitoring</h1>
+          <div className={PAGE_SUBTITLE}>Which future is arriving, what moved it, and what to do about it.</div>
           <div className="mt-4 rounded-[10px] border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
             {syncingChains ? (
               "Bringing in the events from your futures' chains…"
@@ -260,7 +261,7 @@ export function PageMonitoring() {
     <div className="mb-2.5 flex flex-wrap items-end justify-between gap-3">
       <div>
         <div className="text-sm font-semibold text-brand-dark">{title}</div>
-        {sub && <div className="mt-0.5 text-[12.5px] text-muted-foreground">{sub}</div>}
+        {sub && <div className="mt-0.5 text-ui text-muted-foreground">{sub}</div>}
       </div>
       {right}
     </div>
@@ -273,9 +274,9 @@ export function PageMonitoring() {
         <div className="rounded-xl border border-border bg-card p-5 shadow-card">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="m-0 text-lg font-semibold">Monitoring</h2>
-              <div className="mt-0.5 text-[13px] text-muted-foreground">Which future is arriving, what moved it, and what to do about it.</div>
-              <div className="mt-2 font-mono text-[11px] text-text-3">
+              <h1 className={PAGE_TITLE}>Monitoring</h1>
+              <div className={PAGE_SUBTITLE}>Which future is arriving, what moved it, and what to do about it.</div>
+              <div className="mt-2 font-mono text-meta text-text-3">
                 {data.lastScan ? `Last scan ${formatLastScan(data.lastScan.ran_at)} · ${data.lastScan.sources_scanned} sources` : "No scan yet. Set how often it runs in Settings › AI Analyst."}
               </div>
             </div>
@@ -294,7 +295,7 @@ export function PageMonitoring() {
             <div className="mt-4 rounded-xl p-3.5" style={{ border: `1px solid ${target.color}` }}>
               {/* Label on its own row, so the name, the status and the button share one line. */}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="font-mono text-[11px] text-text-3">
+                <div className="font-mono text-meta text-text-3">
                   <Term id="target">{tiedTargets ? `Target futures · ${data.targetScenarioIds.length} tied` : "Target future"}</Term>
                 </div>
                 <TargetSwitcher targetIds={data.targetScenarioIds} focusId={target.id} scenarios={scenariosLite} onFocus={setTargetFocusId} />
@@ -305,14 +306,14 @@ export function PageMonitoring() {
                   <span className="text-[16px] font-semibold">{target.name}</span>
                 </div>
                 {targetHealthLabel ? (
-                  <div className="text-[13px] leading-[1.55] text-[#374151]">
+                  <div className="text-body leading-[1.55] text-text-1">
                     <b style={{ color: toneColor }}>{targetHealthLabel}.</b> {health.gaining.length} supporting event{health.gaining.length === 1 ? "" : "s"} gaining,{" "}
                     {health.weakening.length} weakening
                     {health.weakening[0] ? ` (${trackedById.get(health.weakening[0].eventId)?.title ?? "an untitled event"})` : ""}.{" "}
                     {health.blockersRising.length} blocker{health.blockersRising.length === 1 ? "" : "s"} rising.
                   </div>
                 ) : (
-                  <div className="text-[13px] leading-[1.55] text-[#4B5563]">
+                  <div className="text-body leading-[1.55] text-text-2">
                     <b>Not enough information yet.</b> {momentumDisplay(data.momentumByScenario[target.id], data.evidenceByScenario[target.id]).note}
                   </div>
                 )}
@@ -320,7 +321,7 @@ export function PageMonitoring() {
                   View route
                 </Button>
               </div>
-              <div className="mt-2.5 border-t border-[#F3F4F6] pt-2.5 text-[12px] text-text-3">
+              <div className="mt-2.5 border-t border-hairline pt-2.5 text-[12px] text-text-3">
                 {tiedTargets
                   ? `Tied for your team's highest rating, “${topRating}”, so each is a target. Switch above to see each one.`
                   : `Your team's highest-rated future, “${topRating}”.`}{" "}
@@ -332,7 +333,7 @@ export function PageMonitoring() {
               </div>
             </div>
           ) : (
-            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[10px] border border-dashed border-border p-3.5 text-[13px] text-muted-foreground">
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[10px] border border-dashed border-border p-3.5 text-body text-muted-foreground">
               <span>No target future yet. The future your team rates highest on Futures becomes the target; a tie makes each one a target.</span>
               <Button variant="primary" size="sm" onClick={() => navigate("/futures")}>
                 Rate your futures <Icons.ArrowRight size={12} />
@@ -376,7 +377,7 @@ export function PageMonitoring() {
                       toggleScenarioFocus(s.id);
                     }
                   }}
-                  className="flex cursor-pointer flex-col gap-2.5 rounded-xl p-3.5 transition-colors hover:bg-[#FAFAFA]"
+                  className="flex cursor-pointer flex-col gap-2.5 rounded-xl p-3.5 transition-colors hover:bg-subtle"
                   style={{
                     border: isTarget || focused ? `1.5px solid ${s.color}` : "1px solid #E5E7EB",
                     ...(focused ? { background: "#FFF7ED", boxShadow: `0 0 0 2px ${s.color}33` } : {}),
@@ -384,15 +385,15 @@ export function PageMonitoring() {
                 >
                   <div className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />
-                    <span className="text-[13.5px] font-semibold">{s.name}</span>
-                    {isTarget && <span className="ml-auto font-mono text-[11px]" style={{ color: s.color }}>Target</span>}
+                    <span className="text-body font-semibold">{s.name}</span>
+                    {isTarget && <span className="ml-auto font-mono text-meta" style={{ color: s.color }}>Target</span>}
                   </div>
                   <div>
                     <div className="flex items-baseline gap-1.5">
-                      <span className={cn("font-mono text-[22px] font-semibold", md.known ? "text-brand-dark" : "text-text-3")}>{md.arrow}</span>
-                      <span className={cn("font-semibold", md.known ? "text-[15px]" : "text-[14px] text-[#4B5563]")}>{md.label}</span>
+                      <span className={cn("font-mono text-title font-semibold", md.known ? "text-brand-dark" : "text-text-3")}>{md.arrow}</span>
+                      <span className={cn("font-semibold", md.known ? "text-title-sm" : "text-[14px] text-text-2")}>{md.label}</span>
                     </div>
-                    {md.note && <div className="mt-0.5 text-[11.5px] leading-[1.4] text-muted-foreground">{md.note}</div>}
+                    {md.note && <div className="mt-0.5 text-meta leading-[1.4] text-muted-foreground">{md.note}</div>}
                   </div>
                   <div>
                     <div className="grid grid-cols-5 gap-[3px]">
@@ -400,19 +401,19 @@ export function PageMonitoring() {
                         <span key={phase} title={PHASE_LABEL[phase]} className="h-[5px] rounded-sm" style={{ background: i < prog ? s.color : "#F3F4F6" }} />
                       ))}
                     </div>
-                    <div className="mt-1 text-[11.5px] text-muted-foreground">
+                    <div className="mt-1 text-meta text-muted-foreground">
                       Storyline: {prog ? `${PHASE_LABEL[STORYLINE_PHASES[prog - 1]]} reached` : md.known ? "no phase complete yet" : "not enough information yet"}
                     </div>
                   </div>
-                  <div className="text-[11.5px] text-muted-foreground">
+                  <div className="text-meta text-muted-foreground">
                     Events: {mine.length} tracked
                     {confirmed.length > 0 &&
                       ` · ${milestones.filter((x) => x === "occurred").length} occurred · ${milestones.filter((x) => x === "high").length} high likelihood`}
                     {unconfirmedCount > 0 && ` · ${unconfirmedCount} not yet confirmed by evidence`}
                   </div>
-                  <div className="flex flex-col gap-[5px] border-t border-[#F3F4F6] pt-2">
+                  <div className="flex flex-col gap-[5px] border-t border-hairline pt-2">
                     {m.contrib.slice(0, 2).map((c) => (
-                      <div key={c.event.eventId} className="grid items-start gap-1 text-[12px] leading-[1.4] text-[#374151]" style={{ gridTemplateColumns: "14px 1fr" }}>
+                      <div key={c.event.eventId} className="grid items-start gap-1 text-xs leading-[1.4] text-text-1" style={{ gridTemplateColumns: "14px 1fr" }}>
                         <span className="font-mono" style={{ color: c.score > 0 ? "#B45309" : "#1D4ED8" }}>
                           {c.score > 0 ? "+" : "−"}
                         </span>
@@ -454,7 +455,7 @@ export function PageMonitoring() {
               </div>
             )}
             {focusScenario && (
-              <div className="mb-2 flex flex-wrap items-center gap-1.5 rounded-md bg-[#F9FAFB] px-2.5 py-1.5 text-[12px] text-[#374151]">
+              <div className="mb-2 flex flex-wrap items-center gap-1.5 rounded-md bg-subtle px-2.5 py-1.5 text-[12px] text-text-1">
                 <span className="h-2 w-2 rounded-full" style={{ background: focusScenario.color }} />
                 <span>
                   Showing {rows.length} {rows.length === 1 ? "event" : "events"} for <span className="font-semibold">{focusScenario.name}</span>
@@ -466,7 +467,7 @@ export function PageMonitoring() {
             )}
             <div className="flex flex-col">
               {focusScenario && rows.length === 0 && (
-                <div className="py-3 text-[12.5px] text-text-3">
+                <div className="py-3 text-ui text-text-3">
                   No tracked events {filter === "All" ? "are linked to" : `match “${filter}” for`} {focusScenario.name}.
                 </div>
               )}
@@ -489,7 +490,7 @@ export function PageMonitoring() {
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") selectEventForAskAi(row.eventId, row.title);
                     }}
-                    className={cn("grid cursor-pointer gap-x-3.5 gap-y-1.5 rounded-md py-3 transition-colors", i > 0 && "border-t border-[#F3F4F6]")}
+                    className={cn("grid cursor-pointer gap-x-3.5 gap-y-1.5 rounded-md py-3 transition-colors", i > 0 && "border-t border-hairline")}
                     style={{
                       gridTemplateColumns: "minmax(0,1fr) auto",
                       ...(row.eventId === highlightEventId || selectedForAskAi ? { background: "#FFF7ED", boxShadow: "0 0 0 1px #FED7AA" } : {}),
@@ -497,24 +498,24 @@ export function PageMonitoring() {
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[13.5px] font-medium text-brand-dark">{row.title}</span>
+                        <span className="text-body font-medium text-brand-dark">{row.title}</span>
                         {d !== 0 && good !== null && (
-                          <span className="text-[11px] font-semibold" style={{ color: good ? "#047857" : "#B91C1C" }}>
+                          <span className="text-meta font-semibold" style={{ color: good ? "#047857" : "#B91C1C" }}>
                             {good ? "good for target" : "bad for target"}
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 text-[11.5px] text-text-3">
+                      <div className="mt-0.5 text-meta text-text-3">
                         {row.forceTitle} → {row.pole} · {PHASE_LABEL[row.phase]}
                       </div>
                       {latestScanChange ? (
-                        <div className="mt-1.5 text-[12px] leading-[1.45] text-[#4B5563]">
+                        <div className="mt-1.5 text-xs leading-[1.45] text-text-2">
                           “{latestScanChange.cite}” <span className="text-text-3">{latestScanChange.sourceTitle}, {new Date(latestScanChange.observedAt).toLocaleDateString()}</span>
                         </div>
                       ) : showStart && row.startOrigin ? (
-                        <div className="mt-1.5 text-[12px] leading-[1.45] text-[#4B5563]">{START_ORIGIN_TEXT[row.startOrigin]}</div>
+                        <div className="mt-1.5 text-xs leading-[1.45] text-text-2">{START_ORIGIN_TEXT[row.startOrigin]}</div>
                       ) : latestUserChange ? (
-                        <div className="mt-1.5 text-[12px] leading-[1.45] text-[#4B5563]">
+                        <div className="mt-1.5 text-xs leading-[1.45] text-text-2">
                           {latestUserChange.changedByName ? `Updated by ${latestUserChange.changedByName}.` : "Updated manually."}
                         </div>
                       ) : null}
@@ -525,14 +526,14 @@ export function PageMonitoring() {
                     <div className="flex flex-col items-end gap-1.5">
                       <DcTrend hist={model.hist} checked={checkedByScan} />
                       <DcSpark hist={model.hist} color={d === 0 ? "#9CA3AF" : good === false ? "#EF4444" : good === true ? "#10B981" : "#9CA3AF"} />
-                      <span aria-label={`${row.title}: ${LIKELIHOOD_LEVELS[model.hist[0]]} to ${LIKELIHOOD_LEVELS[last]} over 12 weeks`} className="font-mono text-[11px] text-[#374151]">
+                      <span aria-label={`${row.title}: ${LIKELIHOOD_LEVELS[model.hist[0]]} to ${LIKELIHOOD_LEVELS[last]} over 12 weeks`} className="font-mono text-meta text-text-1">
                         {d ? `${LIKELIHOOD_LEVELS[model.hist[0]]} → ` : ""}
                         {LIKELIHOOD_LEVELS[last]}
                       </span>
                       {!readOnly &&
                         (confirmUntrack === row.eventId ? (
-                          <span className="flex items-center gap-1.5 text-[11px]" onClick={(e) => e.stopPropagation()}>
-                            <button onClick={() => stopTracking(row.eventId)} className="font-semibold text-[#B91C1C]">
+                          <span className="flex items-center gap-1.5 text-meta" onClick={(e) => e.stopPropagation()}>
+                            <button onClick={() => stopTracking(row.eventId)} className="font-semibold text-danger">
                               Stop tracking
                             </button>
                             <button onClick={() => setConfirmUntrack(null)} className="text-text-3">
@@ -545,7 +546,7 @@ export function PageMonitoring() {
                               e.stopPropagation();
                               setConfirmUntrack(row.eventId);
                             }}
-                            className="text-[11px] text-text-3 hover:text-[#B91C1C]"
+                            className="text-meta text-text-3 hover:text-danger"
                           >
                             Stop tracking
                           </button>
@@ -574,7 +575,7 @@ export function PageMonitoring() {
                     onAct={(card, status) => actOnCard(card.id, status, store.user.id || null)}
                   />
                 ))}
-                {!pending.length && <div className="text-[13px] text-muted-foreground">All actions handled.</div>}
+                {!pending.length && <div className="text-body text-muted-foreground">All actions handled.</div>}
                 {pending.length > 3 && (
                   <Button variant="ghost" size="sm" onClick={() => navigate("/strategy")}>
                     +{pending.length - 3} more in Strategy
@@ -587,9 +588,9 @@ export function PageMonitoring() {
             <div className="rounded-xl border border-border bg-card p-5 shadow-card">
               {sectionHeader("New events found", "Developments not yet in your project. Nothing joins until you confirm it.")}
               {unfitDiscoveries.length >= 2 && (
-                <div className="mb-2.5 rounded-[10px] border border-[#FDE68A] bg-[#FFFBEB] p-3">
-                  <div className="text-[12.5px] font-semibold text-[#92400E]">Your frame may be missing something</div>
-                  <div className="mt-[3px] text-[12.5px] leading-[1.5] text-[#78350F]">
+                <div className="mb-2.5 rounded-[10px] border border-warning-border bg-warning-bg p-3">
+                  <div className="text-ui font-semibold text-warning">Your frame may be missing something</div>
+                  <div className="mt-[3px] text-ui leading-[1.5] text-[#78350F]">
                     {unfitDiscoveries.length} new events fit no existing force. Add the force, then check in the Matrix whether it should become an axis.
                   </div>
                   <div className="mt-2 flex gap-1.5">
@@ -606,20 +607,20 @@ export function PageMonitoring() {
                 {inboxPageRows.map((n, i) => {
                   const resolved = n.fits && n.proposed_force_id ? resolveDiscoveryForce(n.proposed_force_id, n.proposed_side) : null;
                   return (
-                    <div key={n.id} className={cn("flex flex-col gap-1.5 py-2.5", i > 0 && "border-t border-[#F3F4F6]", n.dc_status === "rejected" && "opacity-50")}>
-                      <div className="text-[13px] font-medium leading-[1.4]">{n.title}</div>
-                      <div className="text-[11.5px] text-text-3">
+                    <div key={n.id} className={cn("flex flex-col gap-1.5 py-2.5", i > 0 && "border-t border-hairline", n.dc_status === "rejected" && "opacity-50")}>
+                      <div className="text-body font-medium leading-[1.4]">{n.title}</div>
+                      <div className="text-meta text-text-3">
                         {n.source_name ?? "Unknown source"} · {new Date(n.found_at).toLocaleDateString()} · {n.likelihood ?? (n.status === "observed" ? "Observed" : "Medium")}
                       </div>
                       {resolved ? (
                         <>
-                          <div className="text-[12px] text-[#374151]">
+                          <div className="text-[12px] text-text-1">
                             Proposed: {resolved.forceTitle} → {resolved.poleText}
                           </div>
                           <DcScenarioDots scenarioIds={n.proposed_scenarios} targetId={target?.id ?? null} scenarios={scenariosLite} />
                         </>
                       ) : (
-                        <div className="text-[12px] text-[#92400E]">Fits no force. {n.proposal}</div>
+                        <div className="text-[12px] text-warning">Fits no force. {n.proposal}</div>
                       )}
                       {n.dc_status === "pending" ? (
                         <div className="flex gap-1.5">
@@ -661,7 +662,7 @@ export function PageMonitoring() {
                     </div>
                   );
                 })}
-                {data.inbox.length === 0 && <div className="text-[13px] text-muted-foreground">Nothing found yet.</div>}
+                {data.inbox.length === 0 && <div className="text-body text-muted-foreground">Nothing found yet.</div>}
               </div>
               <Pager page={inboxPageNow} total={inboxSorted.length} pageSize={INBOX_PAGE_SIZE} onPage={setInboxPage} noun="new events" />
 
@@ -684,11 +685,11 @@ export function PageMonitoring() {
 function WildcardsRow({ tracked, eventById }: { tracked: { eventId: string; title: string }[]; eventById: Map<string, { precursor: string | null }> }) {
   const [open, setOpen] = React.useState(false);
   return (
-    <div className="mt-2.5 border-t border-[#F3F4F6] pt-2.5">
+    <div className="mt-2.5 border-t border-hairline pt-2.5">
       <button
         onClick={() => setOpen((o) => !o)}
         title={define("wildcard")}
-        className="flex w-full items-center gap-1.5 border-none bg-transparent p-0 text-left font-mono text-[11px] text-text-3"
+        className="flex w-full items-center gap-1.5 border-none bg-transparent p-0 text-left font-mono text-meta text-text-3"
       >
         <Icons.ArrowRight size={10} className={cn("transition-transform", open && "rotate-90")} />
         Wildcards · watched ({tracked.length})
@@ -696,7 +697,7 @@ function WildcardsRow({ tracked, eventById }: { tracked: { eventId: string; titl
       {open && (
         <div className="mt-1.5 flex flex-col gap-1.5">
           {tracked.map((t) => (
-            <div key={t.eventId} className="text-[12px] text-[#4B5563]">
+            <div key={t.eventId} className="text-[12px] text-text-2">
               <span className="font-medium">{t.title}</span>
               {eventById.get(t.eventId)?.precursor && <span className="text-text-3"> · Early sign: {eventById.get(t.eventId)?.precursor}</span>}
             </div>

@@ -76,12 +76,12 @@ export default function Landing() {
       <nav className="sticky top-0 z-50 flex h-14 items-center gap-2 border-b border-border bg-white px-4 sm:px-8">
         <div className="flex items-center gap-2">
           <Icons.Logo size={26} />
-          <span className="text-[15px] font-semibold">Scenaric.ai</span>
+          <span className="text-title-sm font-semibold">Scenaric.ai</span>
         </div>
         <div className="ml-auto flex items-center gap-1.5">
           <div className="hidden items-center md:flex">
             {NAV_LINKS.map((l) => (
-              <a key={l.href} href={l.href} className="px-3.5 py-2 text-[13px] font-medium text-muted-foreground hover:text-brand-dark">
+              <a key={l.href} href={l.href} className="px-3.5 py-2 text-body font-medium text-muted-foreground hover:text-brand-dark">
                 {l.label}
               </a>
             ))}
@@ -93,7 +93,7 @@ export default function Landing() {
           )}
           {signedIn === false && (
             <>
-              <button onClick={() => navigate("/login")} className="cursor-pointer px-3 py-2 text-[13px] font-medium">
+              <button onClick={() => navigate("/login")} className="cursor-pointer px-3 py-2 text-body font-medium">
                 Sign in
               </button>
               <Button variant="primary" size="sm" onClick={() => scrollTo("early-access")}>
@@ -143,7 +143,7 @@ export default function Landing() {
       <section id="features" className="scroll-mt-14 bg-white px-5 py-16 sm:px-8 sm:py-24">
         <div className="mx-auto max-w-[1080px]">
           <div className="mb-12 text-center sm:mb-14">
-            <div className="mb-3 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-brand-orange">THE METHOD</div>
+            <div className="mb-3 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-brand-orange">THE METHOD</div>
             <h2 className="mb-3.5 text-[30px] font-semibold tracking-[-0.02em] sm:text-[40px]">A proven method, made interactive</h2>
             <p className="mx-auto max-w-[580px] text-base text-muted-foreground">
               Scenario planning helped Shell prepare for the oil shocks of the 1970s. Scenaric brings the same discipline to your team, with AI as your
@@ -178,7 +178,7 @@ export default function Landing() {
                   </span>
                   <span className="text-sm font-semibold">{s.title}</span>
                 </span>
-                <span className="text-[13px] leading-[1.5] text-muted-foreground">{s.body}</span>
+                <span className="text-body leading-[1.5] text-muted-foreground">{s.body}</span>
               </div>
             ))}
           </div>
@@ -199,7 +199,7 @@ export default function Landing() {
             <>
               <div className="mb-8 text-center">
                 <h2 className="mb-3 text-[28px] font-semibold tracking-[-0.02em] sm:text-[36px]">Request early access</h2>
-                <p className="text-[15px] leading-[1.55] text-white/60">
+                <p className="text-title-sm leading-[1.55] text-white/60">
                   Scenaric is in beta with a small group of strategy teams. Leave your details and we&apos;ll be in touch. Questions? Use the same form.
                 </p>
               </div>
@@ -214,9 +214,9 @@ export default function Landing() {
         <div className="mx-auto flex max-w-[1080px] flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <Icons.Logo size={22} reverse />
-            <span className="text-[13px]">© {new Date().getFullYear()} Scenaric.ai</span>
+            <span className="text-body">© {new Date().getFullYear()} Scenaric.ai</span>
           </div>
-          <div className="flex gap-[22px] text-[13px]">
+          <div className="flex gap-[22px] text-body">
             <Link href="/privacy" className="hover:text-white">
               Privacy
             </Link>
@@ -300,7 +300,7 @@ function EarlyAccessForm() {
       {/* Honeypot: hidden from people, filled in by bots (requestEarlyAccess ignores those). */}
       <input type="text" name="website" tabIndex={-1} autoComplete="off" value={fields.website} onChange={set("website")} className="hidden" aria-hidden="true" />
       {error && (
-        <div role="alert" className="rounded-md border border-[#FCA5A5]/40 bg-[#7F1D1D]/40 px-3 py-2 text-[13px] text-[#FECACA]">
+        <div role="alert" className="rounded-md border border-danger-border/40 bg-[#7F1D1D]/40 px-3 py-2 text-body text-danger-border">
           {error}
         </div>
       )}

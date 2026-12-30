@@ -50,6 +50,7 @@ import { draftStrategicChoices } from "@/lib/actions/ai-choices";
 import { suggestForces } from "@/lib/actions/ai-suggest-forces";
 import type { IndustryResearch } from "@/lib/actions/ai-industry-research";
 import type { StoredNarrative } from "@/lib/onboarding/narrative-store";
+import { FieldError } from "@/components/ui/notice";
 
 // "Use the example project" / "Fill with example answers" — demo builds only.
 const DEMO = process.env.NEXT_PUBLIC_DEMO === "1";
@@ -280,21 +281,21 @@ function Onboarding() {
   }));
 
   return (
-    <div data-screen-label="Onboarding v3" className="flex min-h-screen flex-col bg-[#F5F5F5]">
+    <div data-screen-label="Onboarding v3" className="flex min-h-screen flex-col bg-background">
       <AiCreditsBanner />
       <div className="flex items-center border-b border-border bg-white px-8 py-3.5">
         <div className="flex items-center gap-2.5">
           <Icons.Logo size={26} />
           <span className="text-sm font-semibold">Scenaric.ai</span>
         </div>
-        <button type="button" onClick={() => navigate("/projects")} className="ml-auto mr-4 border-0 bg-transparent text-[13px] text-muted-foreground hover:text-brand-dark">
+        <button type="button" onClick={() => navigate("/projects")} className="ml-auto mr-4 border-0 bg-transparent text-body text-muted-foreground hover:text-brand-dark">
           {projectId ? "Finish later" : "Cancel"}
         </button>
-        <div className="font-mono text-[13px] text-muted-foreground">
+        <div className="font-mono text-body text-muted-foreground">
           About 8 minutes · {stepNo + 1} of {steps.length}
         </div>
       </div>
-      <div className="h-1 bg-[#E5E7EB]">
+      <div className="h-1 bg-border">
         <div className="h-full bg-brand-orange transition-[width] duration-300" style={{ width: `${((stepNo + 1) / steps.length) * 100}%` }} />
       </div>
 
@@ -304,11 +305,11 @@ function Onboarding() {
             <ol aria-label="Progress" className="m-0 flex list-none gap-1.5 p-0">
               {steps.map((s, i) => (
                 <li key={s} aria-current={i === stepNo ? "step" : undefined} className="flex min-w-0 flex-1 flex-col gap-1">
-                  <div className={cn("h-[3px] rounded-sm", i < stepNo ? "bg-[#15803D]" : i === stepNo ? "bg-brand-orange" : "bg-[#E5E7EB]")} />
+                  <div className={cn("h-[3px] rounded-sm", i < stepNo ? "bg-[#15803D]" : i === stepNo ? "bg-brand-orange" : "bg-border")} />
                   <div
                     className={cn(
-                      "truncate font-mono text-[9.5px] tracking-[0.04em]",
-                      i === stepNo ? "text-brand-orange700" : i < stepNo ? "text-[#15803D]" : "text-muted-foreground"
+                      "truncate font-mono text-[9.5px] tracking-[0.06em]",
+                      i === stepNo ? "text-brand-orange700" : i < stepNo ? "text-success-strong" : "text-muted-foreground"
                     )}
                   >
                     {s.toUpperCase()}
@@ -331,21 +332,21 @@ function Onboarding() {
                 <label className="block">
                   <span className={FIELD_LABEL}>Project name</span>
                   <input
-                    className={cn(INPUT_CLASS, ((touched && name.trim().length < 2) || nameTaken) && "border-[#DC2626]")}
+                    className={cn(INPUT_CLASS, ((touched && name.trim().length < 2) || nameTaken) && "border-danger-hover")}
                     aria-invalid={(touched && name.trim().length < 2) || nameTaken}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={eg(ex.projectName)}
                   />
                   {touched && name.trim().length < 2 && (
-                    <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
+                    <FieldError>
                       Give the project a name.
-                    </span>
+                    </FieldError>
                   )}
                   {nameTaken && (
-                    <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
+                    <FieldError>
                       {DUPLICATE_PROJECT_NAME_MESSAGE}
-                    </span>
+                    </FieldError>
                   )}
                 </label>
                 <HorizonCards
@@ -378,13 +379,13 @@ function Onboarding() {
             )}
 
             {!loading && phase !== "project" && story.length > 0 && (
-              <details open={phase === "story"} className="rounded-xl border border-[#F3F4F6] bg-[#FCFCFB] px-3 py-2.5">
-                <summary className="cursor-pointer text-[12.5px] font-semibold text-[#4B5563]">Your story so far</summary>
+              <details open={phase === "story"} className="rounded-xl border border-hairline bg-subtle px-3 py-2.5">
+                <summary className="cursor-pointer text-ui font-semibold text-text-2">Your story so far</summary>
                 <div className="mt-2.5 flex flex-col gap-2.5">
                   {story.map(({ s, said }) => (
                     <div key={s.id} className="flex flex-col gap-0.5">
-                      <span className="font-mono text-[11px] tracking-[0.04em] text-[#9A3412]">{fill(s.title, ctx).toUpperCase()}</span>
-                      <span className="text-[12.5px] leading-[1.5] text-[#374151]">{said.join(" · ") || "Skipped"}</span>
+                      <span className="font-mono text-meta tracking-[0.06em] text-[#9A3412]">{fill(s.title, ctx).toUpperCase()}</span>
+                      <span className="text-ui leading-[1.5] text-text-1">{said.join(" · ") || "Skipped"}</span>
                     </div>
                   ))}
                 </div>
@@ -393,15 +394,15 @@ function Onboarding() {
 
             {!loading && phase === "story" && set && (
               <Bubble from="ai">
-                <div className="mb-1 font-mono text-[11px] tracking-[0.06em] text-brand-orange700">
+                <div className="mb-1 font-mono text-meta tracking-[0.06em] text-brand-orange700">
                   {ci + 1} OF {QUESTION_SETS.length} · {fill(set.title, ctx).toUpperCase()}
                 </div>
                 <div className="mb-1 leading-[1.55]">{fill(set.intro, ctx)}</div>
-                <div className="mb-3 text-[11.5px] text-[#9A3412]">Feeds: {set.feeds}</div>
+                <div className="mb-3 text-meta text-[#9A3412]">Feeds: {set.feeds}</div>
                 <div className="flex flex-col gap-3">
                   {set.questions.map((q) => (
                     <label key={q.id} className="block">
-                      <span className="mb-1 block text-[13px] font-medium leading-[1.45] text-[#7C2D12]">
+                      <span className="mb-1 block text-body font-medium leading-[1.45] text-[#7C2D12]">
                         {fill(q.q, ctx)}
                         {q.opt && <span className="font-normal text-[#78716C]"> · optional</span>}
                       </span>
@@ -477,7 +478,7 @@ function Onboarding() {
             )}
 
             {error && (
-              <span role="alert" className="text-[12.5px] text-[#B91C1C]">
+              <span role="alert" className="text-ui text-danger">
                 {error}
               </span>
             )}

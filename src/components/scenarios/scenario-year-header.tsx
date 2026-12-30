@@ -6,6 +6,7 @@
 // ported — this app's own SideNav/TopBar already handle page switching and the project
 // context; only the parts Prompt 4 actually asked for are here).
 import { Button } from "@/components/ui/button";
+import { PAGE_SUBTITLE, PAGE_TITLE } from "@/components/ui/page-header";
 
 export interface ScenarioYearHeaderProps {
   eyebrow: string;
@@ -24,16 +25,16 @@ export function ScenarioYearHeader({ eyebrow, title, sub, year, yearOptions, onY
     <div className="flex flex-col gap-3 border-b border-border bg-white px-5 py-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0 flex-1 basis-[480px]">
-          <div className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-brand-orange700">{eyebrow}</div>
-          <h1 className="m-0 text-2xl font-semibold tracking-[-0.02em] text-brand-dark">{title}</h1>
-          {sub && <div className="mt-0.5 text-[13px] leading-[1.5] text-muted-foreground">{sub}</div>}
+          <div className="font-mono text-2xs uppercase tracking-[0.06em] text-brand-orange700">{eyebrow}</div>
+          <h1 className={PAGE_TITLE}>{title}</h1>
+          {sub && <div className={PAGE_SUBTITLE}>{sub}</div>}
         </div>
         <div className="flex flex-col gap-[3px]">
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-meta text-muted-foreground">
             Target year <span className="text-text-3">· horizon {horizon}</span>
           </span>
           <select
-            className="h-[34px] rounded-md border border-border bg-white px-2.5 text-[13px] font-semibold"
+            className="h-[34px] rounded-md border border-border bg-white px-2.5 text-body font-semibold"
             value={year}
             onChange={(e) => onYearChange(+e.target.value)}
           >

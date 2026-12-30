@@ -14,10 +14,10 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, {
 
 export function HomeSummaryStrip({ summary, error }: { summary: HomeSummary | null; error: boolean }) {
   const navigate = useNavigate();
-  if (error) return <div className="mb-3.5 text-[12.5px] text-[#B91C1C]">Couldn&apos;t load your next step. Try reloading.</div>;
-  if (!summary) return <div className="mb-3.5 h-[148px] animate-pulse rounded-xl bg-[#F3F4F6]" aria-label="Loading" />;
+  if (error) return <div className="mb-3.5 text-ui text-danger">Couldn&apos;t load your next step. Try reloading.</div>;
+  if (!summary) return <div className="mb-3.5 h-[148px] animate-pulse rounded-xl bg-hairline" aria-label="Loading" />;
   const { next, since } = summary;
-  const label = "font-mono text-[10.5px] font-medium uppercase tracking-[0.08em]";
+  const label = "font-mono text-2xs font-medium uppercase tracking-[0.06em]";
 
   return (
     <div className="mb-3.5 flex flex-col gap-3">
@@ -27,14 +27,14 @@ export function HomeSummaryStrip({ summary, error }: { summary: HomeSummary | nu
           <Term id="focal_question">Focal question</Term>
         </span>
         {summary.focalQuestion ? (
-          <span className="min-w-0 flex-1 text-[14px] font-medium leading-[1.45] text-brand-dark">
+          <span className="min-w-0 flex-1 text-sm font-medium leading-[1.45] text-brand-dark">
             {summary.focalQuestion}
             {summary.horizon && <span className="font-normal text-muted-foreground"> · {summary.horizon}</span>}
           </span>
         ) : (
           <span className="min-w-0 flex-1 text-[14px] text-muted-foreground">No focal question yet.</span>
         )}
-        <button onClick={() => navigate("/settings#focal-question")} className="text-[12.5px] font-semibold text-brand-orange700 hover:underline">
+        <button onClick={() => navigate("/settings#focal-question")} className="text-ui font-semibold text-brand-orange700 hover:underline">
           {summary.focalQuestion ? "Edit" : "Add one"}
         </button>
       </div>
@@ -44,8 +44,8 @@ export function HomeSummaryStrip({ summary, error }: { summary: HomeSummary | nu
         <div className="flex flex-col items-start gap-1.5 rounded-xl border border-brand-orange100 bg-brand-orangeLight p-4">
           <span className={`${label} text-brand-orange700`}>{next.kind === "step" ? "Your next step" : "Next"}</span>
           <span className="text-[16px] font-semibold leading-[1.35] text-brand-dark">{next.title}</span>
-          {next.doneWhen && <span className="text-[13px] leading-[1.5] text-[#374151]">{next.doneWhen}</span>}
-          {next.soFar && <span className="text-[12.5px] text-muted-foreground">{next.soFar}</span>}
+          {next.doneWhen && <span className="text-body leading-[1.5] text-text-1">{next.doneWhen}</span>}
+          {next.soFar && <span className="text-ui text-muted-foreground">{next.soFar}</span>}
           <span className="mt-1.5 flex flex-wrap items-center gap-3">
             <Button variant="primary" size="sm" onClick={() => navigate(next.route)}>
               {next.button} <Icons.ArrowRight size={12} />
@@ -61,14 +61,14 @@ export function HomeSummaryStrip({ summary, error }: { summary: HomeSummary | nu
             Since you were last here{since.since ? ` · ${shortDate(since.since)}` : ""}
           </span>
           {!since.since ? (
-            <span className="text-[13px] leading-[1.5] text-muted-foreground">We&apos;ll show what changed here the next time you come back.</span>
+            <span className="text-body leading-[1.5] text-muted-foreground">We&apos;ll show what changed here the next time you come back.</span>
           ) : since.items.length === 0 ? (
-            <span className="text-[13px] leading-[1.5] text-muted-foreground">Nothing has changed since then.</span>
+            <span className="text-body leading-[1.5] text-muted-foreground">Nothing has changed since then.</span>
           ) : (
             <ul className="m-0 flex list-none flex-col gap-1 p-0">
               {since.items.map((it) => (
                 <li key={it.key}>
-                  <button onClick={() => navigate(it.route)} className="text-left text-[13px] leading-[1.45] text-brand-dark hover:text-brand-orange700 hover:underline">
+                  <button onClick={() => navigate(it.route)} className="text-left text-body leading-[1.45] text-brand-dark hover:text-brand-orange700 hover:underline">
                     {it.label} →
                   </button>
                 </li>

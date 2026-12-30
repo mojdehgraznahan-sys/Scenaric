@@ -8,8 +8,9 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { inputClass } from "@/components/ui/input";
 import { HORIZONS, INDUSTRIES, horizonYears, type Horizon } from "@/lib/onboarding/config";
+import { FieldError } from "@/components/ui/notice";
 
-export const FIELD_LABEL = "mb-1.5 block text-[13px] font-medium leading-[1.45] text-brand-dark";
+export const FIELD_LABEL = "mb-1.5 block text-body font-medium leading-[1.45] text-brand-dark";
 /** Same as the app's inputClass (ui/input.tsx); kept under this name for the setup screens. */
 export const INPUT_CLASS = inputClass;
 
@@ -46,7 +47,7 @@ export function HorizonCards({
               )}
             >
               <span className="block text-sm font-semibold text-brand-dark">{label}</span>
-              <span className="mt-0.5 block text-[11.5px] text-muted-foreground">{sub}</span>
+              <span className="mt-0.5 block text-meta text-muted-foreground">{sub}</span>
             </button>
           );
         })}
@@ -76,7 +77,7 @@ export function IndustrySelect({
     <label className="block" htmlFor={id}>
       <span className={FIELD_LABEL}>
         Industry{" "}
-        <span className="text-[#B91C1C]" aria-hidden="true">
+        <span className="text-danger" aria-hidden="true">
           *
         </span>
       </span>
@@ -88,7 +89,7 @@ export function IndustrySelect({
         disabled={disabled}
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value)}
-        className={cn(INPUT_CLASS, value ? "text-brand-dark" : "text-muted-foreground", invalid && "border-[#DC2626]")}
+        className={cn(INPUT_CLASS, value ? "text-brand-dark" : "text-muted-foreground", invalid && "border-danger-hover")}
       >
         <option value="" disabled>
           Choose your industry
@@ -100,9 +101,9 @@ export function IndustrySelect({
         ))}
       </select>
       {invalid && (
-        <span role="alert" className="mt-1 block text-xs text-[#B91C1C]">
+        <FieldError>
           {error}
-        </span>
+        </FieldError>
       )}
     </label>
   );
@@ -114,7 +115,7 @@ export function Bubble({ from, children }: { from: "ai" | "user"; children: Reac
     <div className={cn("flex", ai ? "justify-start" : "justify-end")}>
       <div
         className={cn(
-          "max-w-[90%] rounded-[14px] px-3.5 py-2.5 text-[13.5px] leading-[1.55]",
+          "max-w-[90%] rounded-[14px] px-3.5 py-2.5 text-body leading-[1.55]",
           ai ? "border border-brand-orange100 bg-brand-orangeLight text-[#7C2D12]" : "bg-brand-dark text-white"
         )}
       >
@@ -152,7 +153,7 @@ export function AutoText({
   }, [value]);
   return (
     <label className="flex flex-col gap-1.5">
-      <span className={cn("font-mono text-[11px] tracking-[0.06em]", big ? "text-brand-orange700" : "text-[#4B5563]")}>{label}</span>
+      <span className={cn("font-mono text-meta tracking-[0.06em]", big ? "text-brand-orange700" : "text-text-2")}>{label}</span>
       <textarea
         ref={ref}
         rows={rows}

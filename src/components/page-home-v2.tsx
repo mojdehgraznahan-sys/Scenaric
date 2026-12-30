@@ -364,7 +364,7 @@ function HomeMomentumCard({
     >
       <div className="flex items-center gap-1.5">
         <span className="h-2 w-2 rounded-full" style={{ background: color }} />
-        <span className="truncate text-[13px] font-semibold" title={scenario.name}>
+        <span className="truncate text-body font-semibold" title={scenario.name}>
           {scenario.name}
         </span>
         <span className="ml-auto flex-shrink-0 text-xs font-semibold" style={{ color: momentum.score > 0 ? "#1E1B2E" : "#6B7280" }}>
@@ -395,7 +395,7 @@ function HomeMomentumCard({
           </g>
         ))}
       </svg>
-      <div className="mt-0.5 flex justify-between font-mono text-[10px] text-text-3">
+      <div className="mt-0.5 flex justify-between font-mono text-2xs text-text-3">
         <span>{windowLabels[0]}</span>
         <span>{windowLabels[windowLabels.length - 1]}</span>
       </div>
@@ -410,13 +410,13 @@ function HomeDiverging({
   rows: { t: TrackedEventRow; v: number; from: number; to: number }[];
   navigate: (p: string) => void;
 }) {
-  if (!rows.length) return <div className="text-[13px] text-muted-foreground">Nothing has moved yet.</div>;
+  if (!rows.length) return <div className="text-body text-muted-foreground">Nothing has moved yet.</div>;
   const max = Math.max(...rows.map((r) => Math.abs(r.v)), 1);
   return (
     <div className="flex flex-col gap-2">
       <div className="grid gap-3" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(140px,44%)" }}>
         <span />
-        <div className="flex justify-between font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">
+        <div className="eyebrow flex justify-between">
           <span style={{ color: BAD }}>← Hurts target</span>
           <span style={{ color: GOOD }}>Helps →</span>
         </div>
@@ -429,13 +429,13 @@ function HomeDiverging({
           onClick={() => navigate(`/monitoring?event=${t.eventId}`)}
         >
           <div className="min-w-0">
-            <div className="text-[12.5px] font-medium leading-[1.35]">{t.title}</div>
-            <div className="mt-0.5 font-mono text-[11px] text-text-3">
+            <div className="text-ui font-medium leading-[1.35]">{t.title}</div>
+            <div className="mt-0.5 font-mono text-meta text-text-3">
               {LIKELIHOOD_LEVELS[from]} → {LIKELIHOOD_LEVELS[to]}
             </div>
           </div>
           <div className="relative h-4">
-            <div className="absolute -bottom-1 -top-1 left-1/2 w-px bg-[#D1D5DB]" />
+            <div className="absolute -bottom-1 -top-1 left-1/2 w-px bg-border-strong" />
             <div
               className="absolute top-0.5 h-3 rounded-[3px]"
               style={{ background: v > 0 ? GOOD : BAD, width: `${(Math.abs(v) / max) * 50}%`, [v > 0 ? "left" : "right"]: "50%" }}
@@ -461,7 +461,7 @@ function HomeEventProgress({ scenarios, data, target }: { scenarios: ScenarioLit
           .map((t) => ({ t, state: data.eventEvidence[t.eventId]?.confirmed ? eventMilestone(t.currentLevel) : ("unconfirmed" as const) }));
         return (
           <div key={s.id} className="grid items-center gap-3" style={{ gridTemplateColumns: "132px minmax(0,1fr) auto" }}>
-            <div className="flex min-w-0 items-center gap-1.5 text-[12.5px]" style={{ fontWeight: s.id === target ? 600 : 500 }} title={s.name}>
+            <div className="flex min-w-0 items-center gap-1.5 text-ui" style={{ fontWeight: s.id === target ? 600 : 500 }} title={s.name}>
               <span className="h-[7px] w-[7px] flex-shrink-0 rounded-full" style={{ background: s.color ?? "#9CA3AF" }} />
               <span className="truncate">{s.name}</span>
             </div>
@@ -486,7 +486,7 @@ function HomeEventProgress({ scenarios, data, target }: { scenarios: ScenarioLit
           </div>
         );
       })}
-      <div className="flex flex-wrap gap-3.5 border-t border-[#F3F4F6] pt-2.5 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap gap-3.5 border-t border-hairline pt-2.5 text-meta text-muted-foreground">
         <span>Bar: storyline phases reached</span>
         <span>Dots: one per tracked event · ● occurred · ◐ high likelihood · ○ not yet · dashed: not yet confirmed by evidence</span>
       </div>
@@ -495,21 +495,21 @@ function HomeEventProgress({ scenarios, data, target }: { scenarios: ScenarioLit
 }
 
 function HomeRouteMini({ route }: { route: RouteMoveRow[] }) {
-  if (!route.length) return <div className="text-[12.5px] text-muted-foreground">No route drafted for this target yet.</div>;
+  if (!route.length) return <div className="text-ui text-muted-foreground">No route drafted for this target yet.</div>;
   return (
     <div className="overflow-x-auto">
       <div className="grid gap-1" style={{ gridTemplateColumns: "76px repeat(4,minmax(110px,1fr))", minWidth: 540 }}>
         <span />
         {ROUTE_HORIZONS.map((h) => (
-          <span key={h} className="px-0.5 pb-1 font-mono text-[10.5px] text-text-3">
+          <span key={h} className="px-0.5 pb-1 font-mono text-2xs text-text-3">
             {ROUTE_HORIZON_LABEL[h]}
           </span>
         ))}
         {ROUTE_LANES.map((lane) => (
           <React.Fragment key={lane.id}>
-            <span className="pt-1.5 text-[11.5px] font-semibold text-[#374151]">{lane.name}</span>
+            <span className="pt-1.5 text-meta font-semibold text-text-1">{lane.name}</span>
             {ROUTE_HORIZONS.map((h) => (
-              <div key={h} className="flex min-h-[28px] flex-col gap-0.5 rounded-md bg-[#FAFAFA] p-0.5">
+              <div key={h} className="flex min-h-[28px] flex-col gap-0.5 rounded-md bg-subtle p-0.5">
                 {route
                   .filter((m) => m.lane === lane.id && m.horizon === h)
                   .map((m) => {
@@ -518,7 +518,7 @@ function HomeRouteMini({ route }: { route: RouteMoveRow[] }) {
                       <span
                         key={m.id}
                         title={`${m.title} · ${m.status}`}
-                        className="overflow-hidden whitespace-nowrap rounded px-1.5 py-0.5 text-[10.5px]"
+                        className="overflow-hidden whitespace-nowrap rounded px-1.5 py-0.5 text-2xs"
                         style={{ background: c.bg, color: c.fg, border: `1px ${m.status === "held" ? "dashed" : "solid"} ${c.fg}22`, textOverflow: "ellipsis" }}
                       >
                         {m.title}
@@ -530,7 +530,7 @@ function HomeRouteMini({ route }: { route: RouteMoveRow[] }) {
           </React.Fragment>
         ))}
       </div>
-      <div className="mt-2 flex flex-wrap gap-2.5 text-[11px] text-muted-foreground">
+      <div className="mt-2 flex flex-wrap gap-2.5 text-meta text-muted-foreground">
         {Object.entries(ROUTE_MOVE_STATUS_STYLE).map(([k, c]) => (
           <span key={k} className="inline-flex items-center gap-1 capitalize">
             <span className="h-[9px] w-[9px] rounded-sm" style={{ background: c.bg, border: `1px solid ${c.fg}33` }} />
@@ -672,7 +672,7 @@ export function PageHomeV2({ top }: { top?: React.ReactNode }) {
       <div className="mx-auto flex flex-col gap-3.5" style={{ maxWidth: 1180 }}>
         {top}
         {data.targetScenarioIds.length > 1 && (
-          <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2 text-ui text-muted-foreground">
             <span>Tied for your highest rating, so each is a target:</span>
             <TargetSwitcher targetIds={data.targetScenarioIds} focusId={target.id} scenarios={scenariosLite} onFocus={setTargetFocusId} />
           </div>
@@ -680,7 +680,7 @@ export function PageHomeV2({ top }: { top?: React.ReactNode }) {
         {/* Headline */}
         <div className="flex flex-wrap items-end justify-between gap-3.5">
           <div className="min-w-0">
-            <div className="mb-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-brand-orange">
+            <div className="mb-1.5 font-mono text-meta font-medium uppercase tracking-[0.06em] text-brand-orange">
               {store.project.name} · {new Date().toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
             </div>
             <h1 className="m-0 max-w-[760px] text-[26px] font-semibold leading-[1.25] tracking-[-0.02em] [text-wrap:pretty]">
@@ -693,7 +693,7 @@ export function PageHomeV2({ top }: { top?: React.ReactNode }) {
                 <>It&apos;s too early to judge your route to {target.name}.</>
               )}
             </h1>
-            <div className="mt-1.5 text-[13px] text-muted-foreground">
+            <div className="mt-1.5 text-body text-muted-foreground">
               {pending.length} decision{pending.length === 1 ? "" : "s"} waiting
               {data.lastScan ? ` · last scan ${formatShortDate(data.lastScan.ran_at)} · ${data.lastScan.sources_scanned} sources` : " · no scan yet"}
             </div>
@@ -711,10 +711,10 @@ export function PageHomeV2({ top }: { top?: React.ReactNode }) {
               {data.axes ? (
                 <>
                   <HomeCompass scenarios={scenariosLite} quadrantOf={quadrantOf} targetId={target.id} axes={data.axes} trail={trail} moved={trailMoved} />
-                  {compassNote && <div className="mt-1 text-center text-[11.5px] text-muted-foreground">{compassNote}</div>}
+                  {compassNote && <div className="mt-1 text-center text-meta text-muted-foreground">{compassNote}</div>}
                 </>
               ) : (
-                <div className="py-8 text-center text-[13px] text-muted-foreground">Build your Matrix axes to see the compass.</div>
+                <div className="py-8 text-center text-body text-muted-foreground">Build your Matrix axes to see the compass.</div>
               )}
             </HomeCard>
             <div className="flex min-w-0 flex-col gap-3.5">
@@ -722,7 +722,7 @@ export function PageHomeV2({ top }: { top?: React.ReactNode }) {
                 title={<Term id="route_health">Route health</Term>}
                 sub={`Toward ${target.name}`}
                 right={
-                  <button onClick={() => navigate("/strategy?tab=plan")} className="text-[12.5px] font-medium text-muted-foreground hover:text-brand-dark">
+                  <button onClick={() => navigate("/strategy?tab=plan")} className="text-ui font-medium text-muted-foreground hover:text-brand-dark">
                     Route
                   </button>
                 }
@@ -732,9 +732,9 @@ export function PageHomeV2({ top }: { top?: React.ReactNode }) {
                   <div className="text-lg font-semibold" style={{ color: toneColor }}>
                     {healthLabel ?? "Not enough information yet"}
                   </div>
-                  {!healthLabel && targetNote && <div className="mt-1 text-xs leading-[1.45] text-[#4B5563]">{targetNote}</div>}
+                  {!healthLabel && targetNote && <div className="mt-1 text-xs leading-[1.45] text-text-2">{targetNote}</div>}
                   {offCourse && (
-                    <div className="mt-1 text-xs leading-[1.45] text-[#4B5563]">
+                    <div className="mt-1 text-xs leading-[1.45] text-text-2">
                       Pulling off course: {titleForTrackedEvent(data.tracked, offCourse.eventId)}
                     </div>
                   )}
@@ -744,14 +744,14 @@ export function PageHomeV2({ top }: { top?: React.ReactNode }) {
                 title="Decisions waiting"
                 flex
                 right={
-                  <button onClick={() => navigate("/strategy")} className="text-[12.5px] font-medium text-muted-foreground hover:text-brand-dark">
+                  <button onClick={() => navigate("/strategy")} className="text-ui font-medium text-muted-foreground hover:text-brand-dark">
                     All {pending.length}
                   </button>
                 }
               >
                 {pending.slice(0, 2).map((a) => (
                   <div key={a.id} className="flex flex-col gap-1">
-                    <div className="flex items-center gap-1.5 font-mono text-[11px] text-text-3">
+                    <div className="flex items-center gap-1.5 font-mono text-meta text-text-3">
                       <Icons.Bell size={11} /> Waiting {ageLabel(a.created_at)}
                     </div>
                     <DcActionCard
@@ -764,7 +764,7 @@ export function PageHomeV2({ top }: { top?: React.ReactNode }) {
                     />
                   </div>
                 ))}
-                {!pending.length && <div className="text-[13px] text-muted-foreground">Nothing waiting.</div>}
+                {!pending.length && <div className="text-body text-muted-foreground">Nothing waiting.</div>}
               </HomeCard>
             </div>
           </div>
@@ -779,7 +779,7 @@ export function PageHomeV2({ top }: { top?: React.ReactNode }) {
           }
           sub="Which futures are gaining ground, based on how their events have changed over the last 12 weeks. ◆ marks an event that occurred."
           right={
-            <button onClick={() => navigate("/monitoring")} className="text-[12.5px] font-medium text-muted-foreground hover:text-brand-dark">
+            <button onClick={() => navigate("/monitoring")} className="text-ui font-medium text-muted-foreground hover:text-brand-dark">
               Monitoring
             </button>
           }
@@ -820,7 +820,7 @@ export function PageHomeV2({ top }: { top?: React.ReactNode }) {
           title={`Route to ${target.name}`}
           sub="Moves in motion from now to 2030. Accepted decisions update this map."
           right={
-            <button onClick={() => navigate("/strategy?tab=plan")} className="text-[12.5px] font-medium text-muted-foreground hover:text-brand-dark">
+            <button onClick={() => navigate("/strategy?tab=plan")} className="text-ui font-medium text-muted-foreground hover:text-brand-dark">
               Open Strategy
             </button>
           }

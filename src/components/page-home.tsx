@@ -27,7 +27,7 @@ function HomeViewToggle({ view, setView }: { view: HomeView; setView: (v: HomeVi
         <button
           key={k}
           onClick={() => setView(k)}
-          className={cn("px-3 py-1.5 text-[12.5px] font-medium", view === k ? "bg-brand-dark text-white" : "bg-white text-[#374151]")}
+          className={cn("px-3 py-1.5 text-ui font-medium", view === k ? "bg-brand-dark text-white" : "bg-white text-text-1")}
         >
           {l}
         </button>

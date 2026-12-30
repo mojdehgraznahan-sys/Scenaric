@@ -13,6 +13,7 @@ import type { Quadrant, SteepCategory } from "@/lib/types";
 import { checkAxisIndependence, type IndependenceResult } from "@/lib/actions/ai-matrix";
 import { axisMeta } from "./axis-data";
 import { mxQuadrantOf } from "@/lib/matrix-v3-mapping";
+import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/lib/toast";
 
@@ -187,19 +188,19 @@ export function BuildScenariosModal({
     const m = axisMeta(sig);
     return (
       <div className="relative flex-1">
-        <div className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-muted-foreground">{slot === 0 ? "First force" : "Second force"}</div>
+        <div className="mb-1.5 font-mono text-meta uppercase tracking-[0.06em] text-muted-foreground">{slot === 0 ? "First force" : "Second force"}</div>
         <div className="flex items-center gap-2 rounded-[9px] border border-border px-3 py-2.5">
           <span className="h-[9px] w-[9px] flex-shrink-0 rounded-full" style={{ background: (sig && CAT_COLOR[sig.category]) || "#9CA3AF" }} />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[13px] font-semibold text-brand-dark">{m.axis}</div>
-            <div className="truncate text-[11px] text-text-3">{sig && sig.title}</div>
+            <div className="truncate text-body font-semibold text-brand-dark">{m.axis}</div>
+            <div className="truncate text-meta text-text-3">{sig && sig.title}</div>
           </div>
           <button onClick={() => setChangingFor(changingFor === slot ? null : slot)} className="flex-shrink-0 border-0 bg-transparent text-xs font-medium text-brand-orange">
             Change
           </button>
         </div>
         {changingFor === slot && (
-          <div className="slide-up absolute left-0 right-0 top-[calc(100%+4px)] z-20 max-h-[220px] overflow-auto rounded-[10px] border border-border bg-white p-1.5 shadow-[0_12px_30px_rgba(15,23,42,0.14)]">
+          <div className="slide-up absolute left-0 right-0 top-[calc(100%+4px)] z-20 max-h-[220px] overflow-auto rounded-[10px] border border-border bg-white p-1.5 shadow-menu">
             {candidates.map((c) => {
               const sel = axes[slot] === c.id;
               return (
@@ -213,10 +214,10 @@ export function BuildScenariosModal({
                     });
                     setChangingFor(null);
                   }}
-                  className={cn("flex w-full items-center gap-2 rounded-[7px] border-0 px-2.5 py-2 text-left", sel ? "bg-brand-orangeLight" : "bg-transparent hover:bg-[#FAFAFA]")}
+                  className={cn("flex w-full items-center gap-2 rounded-[7px] border-0 px-2.5 py-2 text-left", sel ? "bg-brand-orangeLight" : "bg-transparent hover:bg-subtle")}
                 >
                   <span className="h-2 w-2 flex-shrink-0 rounded-full" style={{ background: CAT_COLOR[c.category] }} />
-                  <span className="min-w-0 flex-1 truncate text-[12.5px] text-brand-dark">{c.title}</span>
+                  <span className="min-w-0 flex-1 truncate text-ui text-brand-dark">{c.title}</span>
                 </button>
               );
             })}
@@ -240,8 +241,8 @@ export function BuildScenariosModal({
         </button>
 
         <div className="pr-8">
-          <h2 className="text-xl font-semibold tracking-[-0.01em] text-brand-dark">Build your four futures</h2>
-          <div className="mt-1 text-[13.5px] text-muted-foreground">Confirm the two forces that shape your futures, and the AI will build four futures from them.</div>
+          <h2 className="text-lg font-semibold tracking-[-0.01em] text-brand-dark">Build your four futures</h2>
+          <div className="mt-1 text-body text-muted-foreground">Confirm the two forces that shape your futures, and the AI will build four futures from them.</div>
         </div>
 
         {/* Stepper */}
@@ -251,13 +252,13 @@ export function BuildScenariosModal({
               <button onClick={() => (s.n === 1 || axesValid) && setStep(s.n)} className="flex items-center gap-[7px] border-0 bg-transparent p-0">
                 <span
                   className={cn(
-                    "flex h-[22px] w-[22px] flex-shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-semibold",
+                    "flex h-[22px] w-[22px] flex-shrink-0 items-center justify-center rounded-full font-mono text-meta font-semibold",
                     step >= s.n ? "bg-brand-orange text-white" : "bg-border text-muted-foreground"
                   )}
                 >
                   {s.n}
                 </span>
-                <span className={cn("text-[12.5px]", step === s.n ? "font-semibold text-brand-dark" : "font-medium text-muted-foreground")}>{s.label}</span>
+                <span className={cn("text-ui", step === s.n ? "font-semibold text-brand-dark" : "font-medium text-muted-foreground")}>{s.label}</span>
               </button>
               {i < STEPS.length - 1 && <span className="h-px flex-1 bg-border" />}
             </React.Fragment>
@@ -272,7 +273,7 @@ export function BuildScenariosModal({
                 <div className="pt-[30px] text-base text-text-3">×</div>
                 <AxisSlot slot={1} />
               </div>
-              <div className="mt-4 rounded-[9px] bg-[#F9FAFB] px-3 py-2.5 text-[12.5px] text-muted-foreground">
+              <div className="mt-4 rounded-[9px] bg-subtle px-3 py-2.5 text-ui text-muted-foreground">
                 The two:{" "}
                 <strong className="font-semibold text-brand-dark">
                   {a.axis} × {b.axis}
@@ -285,7 +286,7 @@ export function BuildScenariosModal({
             <div>
               <div className="flex gap-1.5">
                 <div className="flex w-4 items-center justify-center">
-                  <span className="whitespace-nowrap text-[10px] uppercase tracking-[0.6px] text-muted-foreground [writing-mode:vertical-rl] [transform:rotate(180deg)]">{a.axis}</span>
+                  <span className="whitespace-nowrap text-2xs uppercase tracking-[0.6px] text-muted-foreground [writing-mode:vertical-rl] [transform:rotate(180deg)]">{a.axis}</span>
                 </div>
                 <div className="flex-1">
                   <div className="grid grid-cols-2 gap-1.5">
@@ -294,7 +295,7 @@ export function BuildScenariosModal({
                       return (
                         <div key={q} className="flex min-h-[78px] flex-col gap-1.5 rounded-md p-2.5" style={{ background: QUAD_TINT[q] }}>
                           <div className="flex items-center justify-between">
-                            <span className="text-[10px] font-semibold" style={{ color: QUAD_COLOR[q] }}>
+                            <span className="text-2xs font-semibold" style={{ color: QUAD_COLOR[q] }}>
                               {q}
                             </span>
                           </div>
@@ -308,17 +309,17 @@ export function BuildScenariosModal({
                               })
                             }
                             placeholder="Named by the AI, or type your own"
-                            className="w-full border-0 border-b border-dashed border-b-transparent bg-transparent p-0 text-[12.5px] font-semibold text-brand-dark outline-none"
+                            className="w-full border-0 border-b border-dashed border-b-transparent bg-transparent p-0 text-ui font-semibold text-brand-dark outline-none"
                             onFocus={(e) => (e.target.style.borderBottomColor = QUAD_COLOR[q])}
                             onBlur={(e) => (e.target.style.borderBottomColor = "transparent")}
                           />
-                          <div className="mt-auto text-[10.5px] text-muted-foreground">{combo}</div>
+                          <div className="mt-auto text-2xs text-muted-foreground">{combo}</div>
                         </div>
                       );
                     })}
                   </div>
                   <div className="mt-1.5 text-center">
-                    <span className="text-[10px] uppercase tracking-[0.6px] text-muted-foreground">{b.axis}</span>
+                    <span className="text-2xs uppercase tracking-[0.6px] text-muted-foreground">{b.axis}</span>
                   </div>
                 </div>
               </div>
@@ -328,21 +329,21 @@ export function BuildScenariosModal({
           {step === 3 && (
             <div>
               {checkState === "checking" && (
-                <div className="mb-3 flex items-center gap-2 text-[12.5px] text-muted-foreground">
+                <div className="mb-3 flex items-center gap-2 text-ui text-muted-foreground">
                   <Icons.Loader size={12} className="animate-spin" /> The AI is checking these two can make four different futures…
                 </div>
               )}
               {checkState === "failed" && (
-                <div className="mb-3 flex items-center gap-2 rounded-md border border-border p-2.5 text-[12.5px] text-muted-foreground">
+                <div className="mb-3 flex items-center gap-2 rounded-md border border-border p-2.5 text-ui text-muted-foreground">
                   The check on these two didn&apos;t run.
                   <button className="border-0 bg-transparent p-0 font-medium text-brand-orange" onClick={() => setCheckRun((n) => n + 1)}>
                     Try again
                   </button>
                 </div>
               )}
-              {independence?.state === "independent" && <div className="mb-3 text-[12.5px] text-[#047857]">✓ These two can make four different futures.</div>}
+              {independence?.state === "independent" && <div className="mb-3 text-ui text-success-strong">✓ These two can make four different futures.</div>}
               {independence && independence.state !== "independent" && (
-                <div className="mb-3 rounded-md border border-[rgba(245,158,11,0.4)] bg-[#FFFBEB] p-2.5 text-[12.5px] text-[#92400E]">
+                <div className="mb-3 rounded-md border border-[rgba(245,158,11,0.4)] bg-warning-bg p-2.5 text-ui text-warning">
                   {independence.state === "correlated"
                     ? "These two look linked: one of the four combinations of their ends can't really happen, so you'd get fewer than four futures. Pick a different pair."
                     : "The AI couldn't judge these two: at least one needs clearer ends. Name both ends on Signals, or pick a different pair."}
@@ -355,11 +356,11 @@ export function BuildScenariosModal({
                   )}
                 </div>
               )}
-              <div className="mb-3.5 text-[13.5px] leading-[1.5] text-[#374151]">
+              <div className="mb-3.5 text-body leading-[1.5] text-text-1">
                 This will create <strong className="text-brand-dark">four futures</strong>, each with an AI-written story of how it comes about. You
                 can rename or edit them later on the Futures page.
               </div>
-              <label className="flex cursor-pointer items-center gap-[9px] text-[13px] text-brand-dark">
+              <label className="flex cursor-pointer items-center gap-[9px] text-body text-brand-dark">
                 <span
                   onClick={() => setOpenCanvas((o) => !o)}
                   className={cn("inline-flex h-[18px] w-[18px] flex-shrink-0 items-center justify-center rounded-[5px] border-[1.5px]", openCanvas ? "border-brand-orange bg-brand-orange" : "border-border-strong bg-white")}
@@ -374,10 +375,10 @@ export function BuildScenariosModal({
               </label>
               <div className="mt-3.5 flex flex-col gap-1.5">
                 {ORDER.map((q, i) => (
-                  <div key={q} className="flex items-center gap-2 text-[12.5px] text-brand-dark">
+                  <div key={q} className="flex items-center gap-2 text-ui text-brand-dark">
                     <span className="h-2 w-2 flex-shrink-0 rounded-full" style={{ background: QUAD_COLOR[q] }} />
                     <span className={cn("font-semibold", !names[i]?.trim() && "font-normal text-muted-foreground")}>{names[i]?.trim() || "Named by the AI"}</span>
-                    <span className="font-mono text-[10.5px] text-text-3">{q}</span>
+                    <span className="font-mono text-2xs text-text-3">{q}</span>
                   </div>
                 ))}
               </div>
@@ -385,9 +386,9 @@ export function BuildScenariosModal({
           )}
 
           {error && (
-            <div className="mt-3.5 rounded-md border border-[rgba(239,68,68,0.4)] bg-[#FEF2F2] p-3">
-              <div className="mb-1.5 text-[12.5px] text-[#991B1B]">{error}</div>
-              <button onClick={build} className="border-0 bg-transparent p-0 text-[12.5px] font-semibold text-[#EF4444]">
+            <div className="mt-3.5 rounded-md border border-[rgba(239,68,68,0.4)] bg-danger-bg p-3">
+              <div className="mb-1.5 text-ui text-danger">{error}</div>
+              <button onClick={build} className="border-0 bg-transparent p-0 text-ui font-semibold text-danger">
                 Retry
               </button>
             </div>
@@ -395,30 +396,22 @@ export function BuildScenariosModal({
         </div>
 
         {/* Footer */}
-        <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#F3F4F6] pt-3.5">
-          <button onClick={onClose} className="border-0 bg-transparent px-1 py-1.5 text-[13.5px] font-medium text-muted-foreground hover:text-brand-dark">
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-hairline pt-3.5">
+          <button onClick={onClose} className="border-0 bg-transparent px-1 py-1.5 text-body font-medium text-muted-foreground hover:text-brand-dark">
             Cancel
           </button>
           <div className="flex items-center gap-2">
             {step > 1 && (
-              <button onClick={() => setStep(step - 1)} className="rounded-md border border-border bg-white px-3.5 py-2 text-[13.5px] font-medium text-brand-dark">
+              <Button variant="ghost" size="sm" onClick={() => setStep(step - 1)}>
                 Back
-              </button>
+              </Button>
             )}
             {step < 3 ? (
-              <button
-                onClick={() => axesValid && setStep(step + 1)}
-                disabled={!axesValid}
-                className="rounded-md border-0 bg-brand-orange px-4 py-2 text-[13.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
-              >
+              <Button size="sm" onClick={() => axesValid && setStep(step + 1)} disabled={!axesValid}>
                 Next
-              </button>
+              </Button>
             ) : (
-              <button
-                onClick={build}
-                disabled={!canBuild || building}
-                className="rounded-md border-0 bg-brand-orange px-4 py-2 text-[13.5px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
-              >
+              <Button size="sm" onClick={build} disabled={!canBuild || building}>
                 {building ? (
                   <span className="inline-flex items-center gap-2">
                     <Icons.Loader size={13} className="animate-spin" /> The AI is building your futures (about a minute)…
@@ -426,7 +419,7 @@ export function BuildScenariosModal({
                 ) : (
                   "Build my four futures →"
                 )}
-              </button>
+              </Button>
             )}
           </div>
         </div>

@@ -59,6 +59,7 @@ import { isForceCheckStale, type ForceCheck } from "@/lib/force-shape";
 import { arePolesWeak } from "@/lib/poles";
 import { StoryForcesPrompt, useStoryForcesStatus } from "@/components/project-setup/story-forces-prompt";
 import { toast } from "@/lib/toast";
+import { PAGE_SUBTITLE, PAGE_TITLE } from "@/components/ui/page-header";
 
 const CATEGORIES: Array<"All" | SteepCategory> = ["All", "Social", "Technology", "Economic", "Ecological", "Political"];
 
@@ -66,13 +67,13 @@ const CATEGORIES: Array<"All" | SteepCategory> = ["All", "Social", "Technology",
 const PILL: Record<string, { active: string; inactive: string }> = {
   All: { active: "bg-brand-orange text-white border-brand-orange", inactive: "bg-white text-muted-foreground border-border" },
   Social: { active: "bg-steep-social text-white border-steep-social", inactive: "bg-[#F5F3FF] text-steep-social border-[rgba(139,92,246,0.4)]" },
-  Technology: { active: "bg-steep-technology text-white border-steep-technology", inactive: "bg-[#EFF6FF] text-steep-technology border-[rgba(59,130,246,0.4)]" },
-  Economic: { active: "bg-steep-economic text-white border-steep-economic", inactive: "bg-[#ECFDF5] text-steep-economic border-[rgba(16,185,129,0.4)]" },
+  Technology: { active: "bg-steep-technology text-white border-steep-technology", inactive: "bg-info-bg text-steep-technology border-[rgba(59,130,246,0.4)]" },
+  Economic: { active: "bg-steep-economic text-white border-steep-economic", inactive: "bg-success-bg text-steep-economic border-[rgba(16,185,129,0.4)]" },
   Ecological: { active: "bg-steep-ecological text-white border-steep-ecological", inactive: "bg-[#F0FDFA] text-steep-ecological border-[rgba(20,184,166,0.4)]" },
-  Political: { active: "bg-steep-political text-white border-steep-political", inactive: "bg-[#FEF2F2] text-steep-political border-[rgba(239,68,68,0.4)]" },
+  Political: { active: "bg-steep-political text-white border-steep-political", inactive: "bg-danger-bg text-steep-political border-[rgba(239,68,68,0.4)]" },
 };
 
-const BADGE_BASE = "inline-flex items-center rounded px-[7px] py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em]";
+const BADGE_BASE = "inline-flex items-center rounded px-[7px] py-0.5 text-2xs font-semibold uppercase tracking-[0.04em]";
 
 export function PageSignals() {
   const store = useStore();
@@ -670,8 +671,8 @@ export function PageSignals() {
       <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-[18px] shadow-card">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold">Signals Library</h2>
-            <div className="mt-0.5 max-w-[620px] text-[13px] text-muted-foreground">
+            <h1 className={PAGE_TITLE}>Signals</h1>
+            <div className={PAGE_SUBTITLE}>
               Add what&apos;s happening, or what could. Each <Term id="event">event</Term> pulls on a <Term id="force">force</Term>, and every force can go{" "}
               <Term id="poles">two ways</Term>.
             </div>
@@ -699,7 +700,7 @@ export function PageSignals() {
         {store.user.orgRole !== "viewer" && <StoryForcesPrompt status={storyStatus} variant="line" busy={suggestingForces} onFind={() => void onSuggestForces()} />}
 
         {kbForceProposals.length > 0 && (
-          <div className="rounded-[10px] border border-border bg-bg px-3.5 py-2.5 text-[12.5px] leading-[1.5] text-muted-foreground">
+          <div className="rounded-[10px] border border-border bg-bg px-3.5 py-2.5 text-ui leading-[1.5] text-muted-foreground">
             <span className="font-medium text-brand-dark">From your Knowledge Base:</span>{" "}
             {kbForceProposals.length} force{kbForceProposals.length === 1 ? "" : "s"} drawn from {kbGroundedInsightIds.size} of {totalInsightCount}{" "}
             insights are waiting for review below. Confirm a force to see its suggested events. Check the wording before you place them on the matrix.
@@ -727,7 +728,7 @@ export function PageSignals() {
               </button>
             );
           })}
-          <span className="ml-auto flex flex-wrap items-center gap-3 text-[11.5px] text-muted-foreground">
+          <span className="ml-auto flex flex-wrap items-center gap-3 text-meta text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <EventDot ev={{ status: "observed", wildcard: false }} />
               Happened
@@ -812,27 +813,27 @@ export function PageSignals() {
             />
           ))}
         </div>
-        {!initialLoading && forces.length === 0 && <div className="text-[12.5px] text-text-3">No forces in this category yet.</div>}
+        {!initialLoading && forces.length === 0 && <div className="text-ui text-text-3">No forces in this category yet.</div>}
 
         {/* Suggestions/Scores (Ask AI's Find/Rank review queues) sit below Forces, not above —
             they populate a beat after first paint (a separate fetch each), and rendering them
             above the primary content caused the whole page to visibly jump/reflow downward
             the instant they arrived, reading as if the view had switched. */}
         {researchSuggestions.length > 0 && (
-          <div className="flex flex-col gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">Suggestions · {researchSuggestions.length}</span>
+          <div className="flex flex-col gap-2 rounded-xl border border-warning-border bg-warning-bg p-3.5">
+            <span className="eyebrow">Suggestions · {researchSuggestions.length}</span>
             {researchSuggestions.map((s) => (
-              <div key={s.id} className="rounded-[9px] border border-[#FDE68A] bg-white px-3 py-2.5">
+              <div key={s.id} className="rounded-[9px] border border-warning-border bg-white px-3 py-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <div className="text-[13px] font-semibold text-brand-dark">{s.title}</div>
-                    <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.04em] text-text-3">
-                      <span className="rounded bg-[#F9FAFB] px-1.5 py-0.5 font-medium text-text-2">{s.category ? "Driving force" : "Key force"}</span>
+                    <div className="text-body font-semibold text-brand-dark">{s.title}</div>
+                    <div className="eyebrow mt-0.5 flex items-center gap-1.5">
+                      <span className="rounded bg-subtle px-1.5 py-0.5 font-medium text-text-2">{s.category ? "Driving force" : "Key force"}</span>
                       <span>{s.category ?? s.actor_type}</span>
                     </div>
                     <div className="mt-1 text-xs text-muted-foreground">{s.body}</div>
                     {s.citation_url && (
-                      <a href={s.citation_url} target="_blank" rel="noreferrer" className="mt-1 block truncate text-[11px] text-brand-orange">
+                      <a href={s.citation_url} target="_blank" rel="noreferrer" className="mt-1 block truncate text-meta text-brand-orange">
                         {s.citation_title || s.citation_url}
                       </a>
                     )}
@@ -852,8 +853,8 @@ export function PageSignals() {
         )}
 
         {scoreProposals.length > 0 && (
-          <div className="flex flex-col gap-3.5 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">Scores</span>
+          <div className="flex flex-col gap-3.5 rounded-xl border border-warning-border bg-warning-bg p-3.5">
+            <span className="eyebrow">Scores</span>
             {Object.entries(
               scoreProposals.reduce<Record<string, SignalScoreProposalRow[]>>((acc, p) => {
                 (acc[p.batch_id] ??= []).push(p);
@@ -862,7 +863,7 @@ export function PageSignals() {
             ).map(([batchId, rows]) => (
               <div key={batchId} className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">
+                  <span className="eyebrow">
                     {rows[0].dimension === "impact" ? "Impact" : "Uncertainty"} proposals · {rows.length}
                   </span>
                   <div className="flex gap-1.5">
@@ -882,14 +883,14 @@ export function PageSignals() {
                         key={p.id}
                         className={cn(
                           "rounded-[9px] border px-3 py-2 text-xs",
-                          p.low_confidence || p.disagrees_with_user_classification ? "border-[#FDE68A] bg-white" : "border-border bg-white"
+                          p.low_confidence || p.disagrees_with_user_classification ? "border-warning-border bg-white" : "border-border bg-white"
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5">
-                              <span className="truncate text-[13px] font-semibold text-brand-dark">{signal?.title ?? "Unknown signal"}</span>
-                              <span className={cn(BADGE_BASE, "bg-[#F3F4F6] text-text-2")}>
+                              <span className="truncate text-body font-semibold text-brand-dark">{signal?.title ?? "Unknown signal"}</span>
+                              <span className={cn(BADGE_BASE, "bg-hairline text-text-2")}>
                                 {p.dimension === "impact" ? `Impact ${p.proposed_impact}` : p.proposed_uncertainty}
                               </span>
                               {p.low_confidence && <span className={cn(BADGE_BASE, "bg-brand-orangeLight text-brand-orange700")}>Low confidence</span>}

@@ -16,6 +16,8 @@ import { useStore } from "@/lib/store";
 import type { AdminOrgRow } from "@/lib/actions/admin";
 import type { ChoicesBackfillRow } from "@/lib/actions/choices-backfill";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { PageHeader } from "@/components/ui/page-header";
+import { Notice } from "@/components/ui/notice";
 
 function relativeTime(iso: string | null): string {
   if (!iso) return "—";
@@ -35,10 +37,10 @@ function StepBar({ done }: { done: number }) {
     <div className="flex items-center gap-2">
       <div className="flex gap-[2px]">
         {Array.from({ length: TOTAL_PROJECT_STEPS }, (_, i) => (
-          <span key={i} className={cn("h-2 w-2 rounded-[2px]", i < done ? "bg-brand-orange" : "bg-[#E5E7EB]")} />
+          <span key={i} className={cn("h-2 w-2 rounded-[2px]", i < done ? "bg-brand-orange" : "bg-border")} />
         ))}
       </div>
-      <span className="font-mono text-[11px] text-text-3">
+      <span className="font-mono text-meta text-text-3">
         {done}/{TOTAL_PROJECT_STEPS}
       </span>
     </div>
@@ -88,7 +90,7 @@ function BackfillCard() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="text-[14px] font-semibold">Maintenance · Matrix v3 choices backfill</div>
-          <p className="mt-1 max-w-[680px] text-[12.5px] text-muted-foreground">
+          <p className="mt-1 max-w-[680px] text-ui text-muted-foreground">
             Drafts strategic choices for every project that has Matrix placements but no choices, and pre-fills each old placement&apos;s bet
             from its earlier answer. It never ticks choices for a placement: those keep the &quot;placed with the old question&quot; note
             until the user re-answers. Start with a dry run; it writes nothing and makes no AI calls.
@@ -106,20 +108,20 @@ function BackfillCard() {
         </div>
       </div>
 
-      {error && <div className="mt-3 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[13px] text-[#7F1D1D]">{error}</div>}
+      {error && <Notice tone="danger" className="mt-3">{error}</Notice>}
 
       {rows && (
         <div className="mt-3">
-          <div className="mb-1.5 font-mono text-[11px] text-text-3">
+          <div className="mb-1.5 font-mono text-meta text-text-3">
             {mode === "applied" ? "APPLIED" : "DRY RUN"} · {rows.length} PROJECT{rows.length === 1 ? "" : "S"} WITH PLACEMENTS · {totals.choices} CHOICES{" "}
             {mode === "applied" ? "CREATED" : "TO DRAFT"} · {totals.bets} BETS {mode === "applied" ? "PRE-FILLED" : "TO PRE-FILL"} · {totals.reanswer} TO
             RE-ANSWER
           </div>
           {rows.length === 0 ? (
-            <div className="text-[13px] text-muted-foreground">No project has Matrix placements, so there&apos;s nothing to backfill.</div>
+            <div className="text-body text-muted-foreground">No project has Matrix placements, so there&apos;s nothing to backfill.</div>
           ) : (
-            <table className="w-full text-left text-[12.5px]">
-              <thead className="font-mono text-[10.5px] uppercase text-text-3">
+            <table className="w-full text-left text-ui">
+              <thead className="font-mono text-2xs uppercase text-text-3">
                 <tr>
                   <th className="py-1 font-normal">Project</th>
                   <th className="py-1 text-right font-normal">Placements</th>
@@ -130,10 +132,10 @@ function BackfillCard() {
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.projectId} className="border-t border-[#F3F4F6]">
+                  <tr key={r.projectId} className="border-t border-hairline">
                     <td className="py-1.5">
                       {r.projectName}
-                      {r.error && <div className="text-[11.5px] text-[#B91C1C]">{r.error}</div>}
+                      {r.error && <div className="text-meta text-danger">{r.error}</div>}
                     </td>
                     <td className="py-1.5 text-right font-mono">{r.placements}</td>
                     <td className="py-1.5 text-right font-mono">{r.choicesCreated || "—"}</td>
@@ -148,9 +150,9 @@ function BackfillCard() {
       )}
 
       <Dialog open={confirmOpen} onOpenChange={(o) => !running && setConfirmOpen(o)}>
-        <DialogContent className="max-w-[440px] rounded-2xl p-6">
+        <DialogContent className="max-w-[440px] p-6">
           <DialogTitle className="mb-2 text-lg font-semibold tracking-[-0.01em]">Apply the backfill?</DialogTitle>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-body text-muted-foreground">
             This drafts choices for {draftProjects} project{draftProjects === 1 ? "" : "s"} (one AI call each) and pre-fills {totals.bets} bet
             {totals.bets === 1 ? "" : "s"}. It changes customer data on whichever database this app points at. It&apos;s safe to run again: projects
             that already have choices are skipped.
@@ -198,17 +200,17 @@ function SampleProjectCard() {
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-white p-4">
       <div>
-        <div className="text-[15px] font-semibold">Sample project</div>
-        <div className="mt-0.5 text-[12.5px] text-muted-foreground">
+        <div className="text-title-sm font-semibold">Sample project</div>
+        <div className="mt-0.5 text-ui text-muted-foreground">
           {store.sampleProject ? `${store.sampleProject.name} is live for every signed-in user, read-only.` : "Not created yet."} Refreshing replaces it
           with a fresh copy and brings its dates up to date.
         </div>
         {state === "error" && (
-          <div className="mt-1 text-[12.5px] text-[#B91C1C]">
+          <div className="mt-1 text-ui text-danger">
             Couldn&apos;t create the sample{detail ? `: ${detail}` : "."}
           </div>
         )}
-        {state === "done" && <div className="mt-1 text-[12.5px] text-[#047857]">Done. Reloading…</div>}
+        {state === "done" && <div className="mt-1 text-ui text-success-strong">Done. Reloading…</div>}
       </div>
       <Button variant="dark" size="sm" disabled={state === "working"} onClick={() => void refresh()}>
         {state === "working" ? "Working…" : store.sampleProject ? "Refresh the sample" : "Create the sample"}
@@ -234,8 +236,8 @@ function EarlyAccessCard() {
     <div className="mb-5 rounded-xl border border-border bg-white p-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <div className="text-[15px] font-semibold">Early access requests{rows ? ` · ${rows.length}` : ""}</div>
-          <div className="mt-0.5 text-[12.5px] text-muted-foreground">From the landing page. Invite people from your own workspace&apos;s Settings › Members.</div>
+          <div className="text-title-sm font-semibold">Early access requests{rows ? ` · ${rows.length}` : ""}</div>
+          <div className="mt-0.5 text-ui text-muted-foreground">From the landing page. Invite people from your own workspace&apos;s Settings › Members.</div>
         </div>
         {rows && rows.length > 0 && (
           <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)}>
@@ -243,21 +245,21 @@ function EarlyAccessCard() {
           </Button>
         )}
       </div>
-      {error && <div className="mt-2 text-[13px] text-[#B91C1C]">{error}</div>}
-      {!rows && !error && <div className="mt-2 text-[13px] text-muted-foreground">Loading…</div>}
-      {rows && rows.length === 0 && <div className="mt-2 text-[13px] text-muted-foreground">No requests yet.</div>}
+      {error && <div className="mt-2 text-body text-danger">{error}</div>}
+      {!rows && !error && <div className="mt-2 text-body text-muted-foreground">Loading…</div>}
+      {rows && rows.length === 0 && <div className="mt-2 text-body text-muted-foreground">No requests yet.</div>}
       {open && rows && rows.length > 0 && (
         <div className="mt-3 flex flex-col">
           {rows.map((r, i) => (
-            <div key={r.id} className={cn("flex flex-col gap-0.5 py-2 text-[13px]", i > 0 && "border-t border-[#F3F4F6]")}>
+            <div key={r.id} className={cn("flex flex-col gap-0.5 py-2 text-body", i > 0 && "border-t border-hairline")}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span>
                   <span className="font-medium">{r.name}</span> · <span className="text-muted-foreground">{r.email}</span>
                 </span>
-                <span className="font-mono text-[10.5px] text-text-3">{relativeTime(r.updated_at).toUpperCase()}</span>
+                <span className="font-mono text-2xs text-text-3">{relativeTime(r.updated_at).toUpperCase()}</span>
               </div>
-              {(r.company || r.role) && <div className="text-[12.5px] text-[#374151]">{[r.role, r.company].filter(Boolean).join(" · ")}</div>}
-              {r.message && <div className="text-[12.5px] leading-[1.5] text-muted-foreground">{r.message}</div>}
+              {(r.company || r.role) && <div className="text-ui text-text-1">{[r.role, r.company].filter(Boolean).join(" · ")}</div>}
+              {r.message && <div className="text-ui leading-[1.5] text-muted-foreground">{r.message}</div>}
             </div>
           ))}
         </div>
@@ -316,23 +318,14 @@ export function PageAdmin() {
   const viewingId = store.user.viewingOrg?.id ?? null;
 
   return (
-    <div className="scroll-y flex-1 overflow-y-auto p-6">
-      <div className="mx-auto max-w-[1100px]">
-        <div className="mb-5 flex items-end justify-between gap-4">
-          <div>
-            <h1 className="text-[22px] font-semibold tracking-[-0.02em]">All workspaces</h1>
-            <p className="mt-1 text-[13px] text-muted-foreground">
-              Find a user by email, see how far each project has got, and open the workspace to help. Opening a workspace gives you full
-              access and is logged.
-            </p>
-          </div>
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search workspace, member or project…"
-            className="w-[300px]"
-          />
-        </div>
+    <div className="scroll-y flex-1 overflow-y-auto p-5">
+      <div className="mx-auto max-w-[1080px]">
+        <PageHeader
+          className="mb-5"
+          title="All workspaces"
+          subtitle="Find a user by email, see how far each project has got, and open the workspace to help. Opening a workspace gives you full access and is logged."
+          actions={<Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search workspace, member or project…" className="w-[300px]" />}
+        />
 
         <BackfillCard />
 
@@ -340,12 +333,12 @@ export function PageAdmin() {
 
         <SampleProjectCard />
 
-        {error && <div className="mb-4 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-[13px] text-[#7F1D1D]">{error}</div>}
+        {error && <Notice tone="danger" className="mb-4">{error}</Notice>}
 
         {!orgs && !error && <p className="text-sm text-muted-foreground">Loading workspaces…</p>}
 
         {orgs && (
-          <div className="mb-3 font-mono text-[11px] text-text-3">
+          <div className="mb-3 font-mono text-meta text-text-3">
             {filtered.length} OF {orgs.length} WORKSPACES · MOST RECENTLY ACTIVE FIRST
           </div>
         )}
@@ -359,18 +352,18 @@ export function PageAdmin() {
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <div className="truncate text-[15px] font-semibold">{o.org_name}</div>
-                      <span className="rounded bg-[#F3F4F6] px-1.5 py-0.5 font-mono text-[10px] uppercase text-muted-foreground">{o.plan}</span>
+                      <div className="truncate text-title-sm font-semibold">{o.org_name}</div>
+                      <span className="rounded bg-hairline px-1.5 py-0.5 font-mono text-2xs uppercase text-muted-foreground">{o.plan}</span>
                       {isHome && (
-                        <span className="rounded bg-brand-orangeLight px-1.5 py-0.5 text-[10px] font-semibold uppercase text-brand-orange700">
+                        <span className="rounded bg-brand-orangeLight px-1.5 py-0.5 text-2xs font-semibold uppercase text-brand-orange700">
                           Yours
                         </span>
                       )}
                       {viewingId === o.org_id && (
-                        <span className="rounded bg-brand-dark px-1.5 py-0.5 text-[10px] font-semibold uppercase text-white">Viewing</span>
+                        <span className="rounded bg-brand-dark px-1.5 py-0.5 text-2xs font-semibold uppercase text-white">Viewing</span>
                       )}
                     </div>
-                    <div className="mt-0.5 font-mono text-[11px] text-text-3">
+                    <div className="mt-0.5 font-mono text-meta text-text-3">
                       CREATED {relativeTime(o.created_at).toUpperCase()} · LAST ACTIVE {relativeTime(o.last_activity).toUpperCase()}
                       {o.pending_invites > 0 ? ` · ${o.pending_invites} PENDING INVITE${o.pending_invites === 1 ? "" : "S"}` : ""}
                     </div>
@@ -390,30 +383,30 @@ export function PageAdmin() {
 
                 <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div>
-                    <div className="mb-1 text-[10.5px] font-medium uppercase tracking-[0.08em] text-text-3">
+                    <div className="mb-1 text-2xs font-medium uppercase tracking-[0.08em] text-text-3">
                       Members ({o.members.length})
                     </div>
                     {o.members.map((m) => (
-                      <div key={m.id} className="flex items-baseline justify-between gap-3 py-0.5 text-[13px]">
+                      <div key={m.id} className="flex items-baseline justify-between gap-3 py-0.5 text-body">
                         <span className="truncate">
                           {m.name ? `${m.name} · ` : ""}
                           <span className="text-muted-foreground">{m.email}</span>
                         </span>
-                        <span className="font-mono text-[10.5px] text-text-3">{ROLE_LABELS[m.role].toUpperCase()}</span>
+                        <span className="font-mono text-2xs text-text-3">{ROLE_LABELS[m.role].toUpperCase()}</span>
                       </div>
                     ))}
                   </div>
                   <div>
-                    <div className="mb-1 text-[10.5px] font-medium uppercase tracking-[0.08em] text-text-3">
+                    <div className="mb-1 text-2xs font-medium uppercase tracking-[0.08em] text-text-3">
                       Projects ({activeProjects.length}
                       {o.projects.length > activeProjects.length ? ` + ${o.projects.length - activeProjects.length} archived` : ""})
                     </div>
-                    {o.projects.length === 0 && <div className="text-[13px] text-muted-foreground">No projects yet.</div>}
+                    {o.projects.length === 0 && <div className="text-body text-muted-foreground">No projects yet.</div>}
                     {o.projects.map((p) => (
-                      <div key={p.id} className={cn("flex items-center justify-between gap-3 py-0.5 text-[13px]", p.archived && "opacity-50")}>
+                      <div key={p.id} className={cn("flex items-center justify-between gap-3 py-0.5 text-body", p.archived && "opacity-50")}>
                         <span className="min-w-0 truncate">
                           {p.name}
-                          <span className="ml-1.5 font-mono text-[10.5px] text-text-3">{relativeTime(p.updated_at)}</span>
+                          <span className="ml-1.5 font-mono text-2xs text-text-3">{relativeTime(p.updated_at)}</span>
                         </span>
                         <StepBar done={p.steps_complete} />
                       </div>

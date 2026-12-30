@@ -31,6 +31,8 @@ import { listResearchSuggestions, confirmResearchSuggestion, dismissResearchSugg
 import { researchIndustry } from "@/lib/actions/ai-research-industry";
 import { hasDraftedForces, suggestForces } from "@/lib/actions/ai-suggest-forces";
 import { toast } from "@/lib/toast";
+import { PAGE_SUBTITLE, PAGE_TITLE } from "@/components/ui/page-header";
+import { Notice } from "@/components/ui/notice";
 
 const TYPE_OPTIONS = [
   { id: "Docs", icon: <Icons.File size={16} />, label: "Docs" },
@@ -50,20 +52,20 @@ const TYPE_CONFIG: Record<string, { sourceType: SourceType; accept: string }> = 
 const RIGHT_TABS = ["All", "Docs", "Audio", "Survey", "Web"] as const;
 const STEEP_TAGS: SteepTag[] = ["Social", "Technology", "Economic", "Ecological", "Political"];
 
-const STATUS_BADGE = "inline-flex items-center rounded px-[7px] py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em]";
+const STATUS_BADGE = "inline-flex items-center rounded px-[7px] py-0.5 text-2xs font-semibold uppercase tracking-[0.04em]";
 
 function statusBadgeClass(status: SourceRow["status"] | null) {
-  if (status === "complete") return "bg-[#ECFDF5] text-[#065F46]";
-  if (status === "failed") return "bg-[#FEF2F2] text-[#7F1D1D]";
-  if (status === "unsupported") return "bg-[#F3F4F6] text-[#4B5563]";
+  if (status === "complete") return "bg-success-bg text-success";
+  if (status === "failed") return "bg-danger-bg text-danger";
+  if (status === "unsupported") return "bg-hairline text-text-2";
   if (status === "processing") return "bg-brand-orangeLight text-brand-orange700";
   return "";
 }
 
 function progressBarClass(status: SourceRow["status"]) {
   if (status === "complete") return "w-full bg-[#10B981]";
-  if (status === "failed") return "w-full bg-[#EF4444]";
-  if (status === "unsupported") return "w-full bg-[#D1D5DB]";
+  if (status === "failed") return "w-full bg-danger-strong";
+  if (status === "unsupported") return "w-full bg-border-strong";
   return "w-1/3 bg-brand-orange"; // processing — indeterminate-looking partial fill
 }
 
@@ -384,10 +386,10 @@ export function PageKnowledge() {
   return (
     <div className="scroll-y flex-1 overflow-y-auto p-5">
       <div className="rounded-xl border border-border bg-card p-5 shadow-card">
-        <div className="mb-[18px] flex items-center justify-between">
+        <div className="mb-[18px] flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold tracking-[-0.01em]">Knowledge Base</h2>
-            <div className="mt-0.5 text-[13px] text-muted-foreground">Everything the AI Analyst reads from.</div>
+            <h1 className={PAGE_TITLE}>Knowledge Base</h1>
+            <div className={PAGE_SUBTITLE}>Everything the AI Analyst reads from.</div>
           </div>
           <div className="flex gap-2">
             <Button variant="ghost" size="sm" onClick={() => setInviteOpen(true)}>
@@ -403,9 +405,9 @@ export function PageKnowledge() {
         </div>
 
         {forcesDrafted === false && (
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-[#FCFCFB] px-4 py-3.5">
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-subtle px-4 py-3.5">
             <div>
-              <div className="text-[13.5px] font-semibold">Ready when you are</div>
+              <div className="text-body font-semibold">Ready when you are</div>
               <div className="mt-0.5 text-xs leading-[1.5] text-muted-foreground">
                 Add what you have, then let the AI read it alongside your story and pick out the big unknowns that could change how your
                 future turns out.
@@ -427,7 +429,7 @@ export function PageKnowledge() {
         {sources.length === 0 && (
           <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-dashed border-brand-orange100 bg-brand-orangeLight px-4 py-3.5">
             <div>
-              <div className="text-[13.5px] font-semibold text-brand-orange700">Nothing uploaded yet?</div>
+              <div className="text-body font-semibold text-brand-orange700">Nothing uploaded yet?</div>
               <div className="mt-0.5 text-xs text-brand-orange700">
                 Get a head start — pull recent <Term id="steep">STEEP</Term> news and scan for local actors relevant to this project, both via live web
                 research.
@@ -444,7 +446,7 @@ export function PageKnowledge() {
         <div className="mb-4 grid grid-cols-4 gap-3">
           {stats.map((s) => (
             <div key={s.label} className="rounded-[10px] border border-border bg-white px-3.5 py-3">
-              <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-3">{s.label}</div>
+              <div className="font-mono text-meta uppercase tracking-[0.06em] text-text-3">{s.label}</div>
               <div className="mt-0.5 text-[26px] font-semibold tracking-[-0.02em]">{s.value}</div>
             </div>
           ))}
@@ -532,14 +534,14 @@ export function PageKnowledge() {
                 <Icons.Upload size={20} stroke="#9CA3AF" className="mx-auto mb-2" />
                 <div className="mb-[3px] text-sm font-semibold">Drop files or click to upload</div>
                 <div className="text-xs text-muted-foreground">AI reads and extracts insights automatically</div>
-                <div className="mt-2 font-mono text-[10px] tracking-[0.04em] text-text-3">
+                <div className="eyebrow mt-2">
                   {activeType === "Audio" ? "MP3 · MP4 · WAV" : activeType === "Survey" ? "CSV" : "PDF · TXT"}
                 </div>
               </div>
             )}
 
             {uploadError && (
-              <div className="mt-2.5 rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#7F1D1D]">{uploadError}</div>
+              <Notice tone="danger" className="mt-2.5">{uploadError}</Notice>
             )}
 
             {extractResult && (
@@ -555,20 +557,20 @@ export function PageKnowledge() {
             )}
 
             {suggestions.length > 0 && (
-              <div className="mt-3.5 rounded-[10px] border border-[#FDE68A] bg-[#FFFBEB] p-3">
-                <div className="mb-2 text-xs font-semibold text-[#92400E]">
+              <div className="mt-3.5 rounded-[10px] border border-warning-border bg-warning-bg p-3">
+                <div className="mb-2 text-xs font-semibold text-warning">
                   {suggestions.length} local actor{suggestions.length === 1 ? "" : "s"} found via web research — review before adding
                 </div>
                 <div className="flex flex-col gap-2">
                   {suggestions.map((s) => (
-                    <div key={s.id} className="rounded-[9px] border border-[#FDE68A] bg-white px-3 py-2.5">
+                    <div key={s.id} className="rounded-[9px] border border-warning-border bg-white px-3 py-2.5">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <div className="text-[13px] font-semibold text-brand-dark">{s.title}</div>
-                          <div className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.04em] text-text-3">{s.actor_type}</div>
+                          <div className="text-body font-semibold text-brand-dark">{s.title}</div>
+                          <div className="eyebrow mt-0.5">{s.actor_type}</div>
                           <div className="mt-1 text-xs text-muted-foreground">{s.body}</div>
                           {s.citation_url && (
-                            <a href={s.citation_url} target="_blank" rel="noreferrer" className="mt-1 block truncate text-[11px] text-brand-orange">
+                            <a href={s.citation_url} target="_blank" rel="noreferrer" className="mt-1 block truncate text-meta text-brand-orange">
                               {s.citation_title || s.citation_url}
                             </a>
                           )}
@@ -606,7 +608,7 @@ export function PageKnowledge() {
                   <div key={s.id} className="rounded-[10px] border border-border bg-white px-3 py-2.5">
                     <div className="flex items-center gap-2.5">
                       <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-bg text-muted-foreground">{icon}</span>
-                      <div className="min-w-0 flex-1 truncate text-[13px] font-medium">{s.name}</div>
+                      <div className="min-w-0 flex-1 truncate text-body font-medium">{s.name}</div>
                       <span className={cn(STATUS_BADGE, statusBadgeClass(s.status))}>{s.status}</span>
                       <button
                         type="button"
@@ -617,7 +619,7 @@ export function PageKnowledge() {
                         <Icons.Trash size={14} />
                       </button>
                     </div>
-                    <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-[#F3F4F6]">
+                    <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-hairline">
                       <div className={cn("h-full rounded-full transition-[width] duration-300", progressBarClass(s.status))} />
                     </div>
                   </div>
@@ -632,11 +634,11 @@ export function PageKnowledge() {
               <div className="mb-3 rounded-[10px] border border-brand-orange100 bg-brand-orangeLight px-3.5 py-3">
                 <div className="mb-1.5 flex items-center gap-2">
                   <Icons.Sparkle size={12} stroke="#C2410C" />
-                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-brand-orange700">
+                  <span className="text-2xs font-semibold uppercase tracking-[0.05em] text-brand-orange700">
                     AI extracted insights (latest)
                   </span>
                 </div>
-                <div className="text-[13px] leading-[1.55] text-brand-orange700">
+                <div className="text-body leading-[1.55] text-brand-orange700">
                   &quot;{latestInsight.quote || latestInsight.text}&quot;
                 </div>
               </div>
@@ -648,7 +650,7 @@ export function PageKnowledge() {
                   key={t}
                   onClick={() => setTab(t)}
                   className={cn(
-                    "mx-3.5 -mb-px border-b-2 px-0.5 py-2 text-[13px] font-medium first:ml-0",
+                    "mx-3.5 -mb-px border-b-2 px-0.5 py-2 text-body font-medium first:ml-0",
                     tab === t ? "border-brand-orange text-brand-orange" : "border-transparent text-muted-foreground"
                   )}
                 >
@@ -668,30 +670,30 @@ export function PageKnowledge() {
                   <div key={i.id} className="rounded-[10px] border border-border bg-white p-3">
                     <div className="mb-2 flex items-center gap-1.5">
                       {i.source_type && (
-                        <span className="inline-flex items-center rounded px-[7px] py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] bg-[#F3F4F6] text-[#4B5563]">
+                        <span className="inline-flex items-center rounded px-[7px] py-0.5 text-2xs font-semibold uppercase tracking-[0.04em] bg-hairline text-text-2">
                           {i.source_type}
                         </span>
                       )}
                       {i.actor_type && (
-                        <span className="inline-flex items-center rounded px-[7px] py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] bg-[#EFF6FF] text-[#1D4ED8]">
+                        <span className="inline-flex items-center rounded px-[7px] py-0.5 text-2xs font-semibold uppercase tracking-[0.04em] bg-info-bg text-info">
                           {i.actor_type}
                         </span>
                       )}
                       {i.confidence && (
                         <span
                           className={cn(
-                            "inline-flex items-center rounded px-[7px] py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em]",
+                            "inline-flex items-center rounded px-[7px] py-0.5 text-2xs font-semibold uppercase tracking-[0.04em]",
                             i.confidence === "high"
-                              ? "bg-[#ECFDF5] text-[#065F46]"
+                              ? "bg-success-bg text-success"
                               : i.confidence === "medium"
                                 ? "bg-brand-orangeLight text-brand-orange700"
-                                : "bg-[#F3F4F6] text-[#4B5563]"
+                                : "bg-hairline text-text-2"
                           )}
                         >
                           {i.confidence}
                         </span>
                       )}
-                      <span className="ml-auto font-mono text-[11px] text-text-3">{sourceName(i.source_id)}</span>
+                      <span className="ml-auto font-mono text-meta text-text-3">{sourceName(i.source_id)}</span>
                       <button
                         type="button"
                         onClick={() => onDeleteInsight(i.id)}
@@ -701,13 +703,13 @@ export function PageKnowledge() {
                         <Icons.Trash size={14} />
                       </button>
                     </div>
-                    <div className="mb-1.5 text-[12.5px] italic leading-[1.5] text-brand-dark">
+                    <div className="mb-1.5 text-ui italic leading-[1.5] text-brand-dark">
                       &quot;{i.quote || i.text}&quot;
                     </div>
-                    {i.quote && <div className="mb-2 text-[12px] leading-[1.5] text-muted-foreground">{i.text}</div>}
+                    {i.quote && <div className="mb-2 text-xs leading-[1.5] text-muted-foreground">{i.text}</div>}
                     <div className="flex items-center justify-end">
                       {linkedInsightIds.has(i.id) ? (
-                        <span className="text-xs font-medium text-[#059669]">✓ In Signals</span>
+                        <span className="text-xs font-medium text-success-strong">✓ In Signals</span>
                       ) : (
                         <button
                           className="border-0 bg-transparent text-xs font-medium text-brand-orange"
@@ -736,7 +738,7 @@ export function PageKnowledge() {
           }
         }}
       >
-        <DialogContent className="max-w-[480px] rounded-2xl p-6">
+        <DialogContent className="max-w-[480px] p-6">
           <DialogTitle className="mb-4 text-lg font-semibold tracking-[-0.01em]">Invite participant</DialogTitle>
           <div className="flex flex-col gap-3.5">
             <div>
@@ -827,7 +829,7 @@ export function PageKnowledge() {
               </Select>
             </div>
             {inviteError && (
-              <div className="rounded-[7px] border border-[#FECACA] bg-[#FEF2F2] px-[11px] py-2 text-[12.5px] text-[#EF4444]">{inviteError}</div>
+              <Notice tone="danger">{inviteError}</Notice>
             )}
             <div className="mt-1 flex gap-2">
               <Button variant="primary" className="flex-1" onClick={onSubmitInvite} disabled={inviteSubmitting}>

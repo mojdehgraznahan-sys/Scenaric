@@ -17,7 +17,7 @@ export function AuthShell({ label, children }: { label: string; children: React.
           <blockquote className="m-0 text-[21px] italic leading-[1.5] tracking-[-0.005em] text-white/70">
             &quot;Scenarios are not predictions. They are stories about the future that help us make better decisions today.&quot;
           </blockquote>
-          <div className="mt-[22px] font-mono text-[13px] text-white/40">— PETER SCHWARTZ</div>
+          <div className="mt-[22px] font-mono text-body text-white/40">— PETER SCHWARTZ</div>
         </div>
         <div className="text-xs text-white/40">© 2026 Scenaric.ai</div>
       </div>
@@ -31,7 +31,7 @@ export function AuthShell({ label, children }: { label: string; children: React.
 /** "Can't find the email?" help, shared by the password pages. */
 export function EmailHelp() {
   return (
-    <ul className="m-0 mt-1 list-disc pl-5 text-[13px] leading-[1.6] text-muted-foreground">
+    <ul className="m-0 mt-1 list-disc pl-5 text-body leading-[1.6] text-muted-foreground">
       <li>It can take a minute to arrive.</li>
       <li>
         Check your <b>Spam</b> or <b>Junk</b> folder, and in Gmail the <b>Promotions</b> and <b>Updates</b> tabs.

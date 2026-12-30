@@ -19,11 +19,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Stars } from "@/lib/icons";
 import type { EventItem, Signal, SteepCategory } from "@/lib/types";
 import { slPole } from "./pole";
+import { Notice } from "@/components/ui/notice";
 
 
 function Seg<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
-    <div className="flex gap-0.5 rounded-md bg-[#F3F4F6] p-0.5">
+    <div className="flex gap-0.5 rounded-md bg-hairline p-0.5">
       {options.map(([v, label]) => (
         <button
           key={v}
@@ -31,7 +32,7 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
           onClick={() => onChange(v)}
           className={cn(
             "flex-1 whitespace-nowrap rounded-md border-0 px-2.5 py-1.5 text-xs font-medium",
-            value === v ? "bg-white font-semibold text-brand-dark shadow-[0_1px_2px_rgba(15,23,42,0.08)]" : "bg-transparent text-muted-foreground"
+            value === v ? "bg-white font-semibold text-brand-dark shadow-card" : "bg-transparent text-muted-foreground"
           )}
         >
           {label}
@@ -181,11 +182,11 @@ export function AddEventModal({ open, onOpenChange, signals, preset, onSuggestFo
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100vh-40px)] max-w-[540px] overflow-y-auto rounded-2xl p-6">
+      <DialogContent className="max-h-[calc(100vh-40px)] max-w-[540px] overflow-y-auto p-6">
         <div className="mb-1 flex items-start justify-between gap-2">
           <div>
             <DialogTitle className="text-lg font-semibold tracking-[-0.01em]">Add an event</DialogTitle>
-            <div className="mt-1 text-[12.5px] text-muted-foreground">Something that happened, or could happen. One headline, one occurrence.</div>
+            <div className="mt-1 text-ui text-muted-foreground">Something that happened, or could happen. One headline, one occurrence.</div>
           </div>
         </div>
         <div className="flex flex-col gap-3.5">
@@ -259,11 +260,11 @@ export function AddEventModal({ open, onOpenChange, signals, preset, onSuggestFo
             <Textarea id="event-body" rows={2} value={body} onChange={(e) => setBody(e.target.value)} className="min-h-[60px]" placeholder="Who is affected, and how" />
           </div>
 
-          <div className="flex flex-col gap-2.5 rounded-[10px] border border-border bg-[#FAFAF9] p-3">
-            <span className="font-mono text-[10px] tracking-[0.06em] text-text-3">WHICH FORCE DOES IT PULL ON?</span>
-            {thinking && <span className="animate-pulse text-[12.5px] text-brand-orange700">✦ Finding the force this pulls on…</span>}
+          <div className="flex flex-col gap-2.5 rounded-[10px] border border-border bg-subtle p-3">
+            <span className="eyebrow">WHICH FORCE DOES IT PULL ON?</span>
+            {thinking && <span className="animate-pulse text-ui text-brand-orange700">✦ Finding the force this pulls on…</span>}
             {!thinking && suggestion && !touched && sig && (
-              <span className="text-[12.5px] leading-[1.5] text-[#7C2D12]">
+              <span className="text-ui leading-[1.5] text-[#7C2D12]">
                 ✦ Suggested: <b>{sig.title}</b>, toward <b>{slPole(sig, suggestion.side)}</b>. {suggestion.rationale}
               </span>
             )}
@@ -306,9 +307,9 @@ export function AddEventModal({ open, onOpenChange, signals, preset, onSuggestFo
               <SteepPicker value={category} onChange={setCategory} label="Event category" />
             )}
           </div>
-          {error && <div className="rounded-[7px] border border-[#FECACA] bg-[#FEF2F2] px-[11px] py-2 text-[12.5px] text-[#EF4444]">{error}</div>}
+          {error && <Notice tone="danger">{error}</Notice>}
           <div className="flex items-center justify-end gap-2">
-            {blocker && <span className="mr-auto text-[12px] text-[#92400E]">{blocker}</span>}
+            {blocker && <span className="mr-auto text-[12px] text-warning">{blocker}</span>}
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
