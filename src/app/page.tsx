@@ -251,7 +251,7 @@ function EarlyAccessForm() {
         setState("idle");
       }
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError("Couldn't send your request. Try again.");
       setState("idle");
     }
   };

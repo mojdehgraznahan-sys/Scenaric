@@ -126,7 +126,7 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
       onOpenChange(false);
     } catch (err) {
       console.error("[signals] failed to add force", err);
-      setError("Couldn't add the force — try again.");
+      setError("Couldn't add the force. Try again.");
     } finally {
       setSubmitting(false);
     }

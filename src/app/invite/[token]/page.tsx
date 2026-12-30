@@ -64,11 +64,11 @@ export default function InvitePage({ params }: { params: { token: string } }) {
     try {
       const res = await fetch(`/api/invites/${encodeURIComponent(token)}/accept`, { method: "POST" });
       const body = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(body?.error || "Couldn't accept the invite — try again.");
+      if (!res.ok) throw new Error(body?.error || "Couldn't accept the invite. Try again.");
       // Full reload: the user's org changed, so every cached project/user value must be refetched.
       window.location.assign("/projects");
     } catch (err) {
-      setAcceptError(err instanceof Error ? err.message : "Couldn't accept the invite — try again.");
+      setAcceptError(err instanceof Error ? err.message : "Couldn't accept the invite. Try again.");
       setAccepting(false);
     }
   };

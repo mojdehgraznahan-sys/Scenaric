@@ -63,7 +63,7 @@ export async function connectSlack(projectId: string, webhookUrl: string): Promi
   try {
     await sendSlackAlert(webhookUrl, "✅ Scenaric is now connected to this channel.");
   } catch {
-    throw new ValidationError("Couldn't reach that Slack webhook — check the URL is still valid and try again.");
+    throw new ValidationError("Couldn't reach that Slack webhook. Check the URL is still valid and try again.");
   }
 
   const supabase = createClient();
@@ -93,11 +93,11 @@ export async function connectRss(projectId: string, feedUrl: string): Promise<vo
     await assertSafeExternalUrl(feedUrl);
     const feed = await new Parser().parseURL(feedUrl);
     if (!feed.items || feed.items.length === 0) {
-      throw new ValidationError("That URL didn't return any feed items — check it's a real RSS/Atom feed.");
+      throw new ValidationError("That URL didn't return any feed items. Check it's a real RSS or Atom feed.");
     }
   } catch (err) {
     if (err instanceof ValidationError) throw err;
-    throw new ValidationError("Couldn't parse that URL as an RSS/Atom feed — check the address and try again.");
+    throw new ValidationError("Couldn't read that URL as an RSS or Atom feed. Check the address and try again.");
   }
 
   const supabase = createClient();

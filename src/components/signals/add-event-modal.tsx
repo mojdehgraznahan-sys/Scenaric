@@ -174,7 +174,7 @@ export function AddEventModal({ open, onOpenChange, signals, preset, onSuggestFo
       onOpenChange(false);
     } catch (err) {
       console.error("[signals] failed to add event", err);
-      setError("Couldn't add the event — try again.");
+      setError("Couldn't add the event. Try again.");
     } finally {
       setSaving(false);
     }

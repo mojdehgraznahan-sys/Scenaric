@@ -615,7 +615,7 @@ export function AskAI({
       setStrategyResults((r) => [entry, ...r]);
     } catch (err) {
       console.error("[ask-ai] strategy task failed", err);
-      setStrategyResults((r) => [{ task: taskId, ts: Date.now(), ok: false, error: "Something went wrong running that task." }, ...r]);
+      setStrategyResults((r) => [{ task: taskId, ts: Date.now(), ok: false, error: "Couldn't run that task. Try again." }, ...r]);
     } finally {
       setRunningStrategyTask(null);
     }
@@ -701,7 +701,7 @@ export function AskAI({
       setStrategyChatMessages((m) => [...m, { role: "ai", text: data.answer, cites: data.cites, suggestedOption: data.suggestedOption, suggestedForProjectId: projectId }]);
     } catch (err) {
       console.error("[ask-ai] strategy chat failed", err);
-      setStrategyChatMessages((m) => [...m, { role: "ai", text: "Something went wrong answering that — try again." }]);
+      setStrategyChatMessages((m) => [...m, { role: "ai", text: "Couldn't answer that. Try again." }]);
     } finally {
       setStrategyChatThinking(false);
     }
@@ -775,7 +775,7 @@ export function AskAI({
       setMonitoringResults((r) => [entry, ...r]);
     } catch (err) {
       console.error("[ask-ai] monitoring task failed", err);
-      setMonitoringResults((r) => [{ task: taskId, ts: Date.now(), ok: false, error: "Something went wrong running that task." }, ...r]);
+      setMonitoringResults((r) => [{ task: taskId, ts: Date.now(), ok: false, error: "Couldn't run that task. Try again." }, ...r]);
     } finally {
       setRunningMonitoringTask(null);
     }
@@ -810,7 +810,7 @@ export function AskAI({
       setMonitoringChatMessages((m) => [...m, { role: "ai", text: data.answer, cites: data.cites, suggestedEvent: data.suggestedEvent, suggestedForProjectId: projectId }]);
     } catch (err) {
       console.error("[ask-ai] monitoring chat failed", err);
-      setMonitoringChatMessages((m) => [...m, { role: "ai", text: "Something went wrong answering that — try again." }]);
+      setMonitoringChatMessages((m) => [...m, { role: "ai", text: "Couldn't answer that. Try again." }]);
     } finally {
       setMonitoringChatThinking(false);
     }
@@ -914,7 +914,7 @@ export function AskAI({
       setSignalsResults((r) => [entry, ...r]);
     } catch (err) {
       console.error("[ask-ai] signals task failed", err);
-      setSignalsResults((r) => [{ task: taskId, ts: Date.now(), ok: false, error: "Something went wrong running that task." }, ...r]);
+      setSignalsResults((r) => [{ task: taskId, ts: Date.now(), ok: false, error: "Couldn't run that task. Try again." }, ...r]);
     } finally {
       setRunningSignalsTask(null);
     }
@@ -949,7 +949,7 @@ export function AskAI({
       const text =
         err instanceof AIGenerationFailedError
           ? "Couldn't get a grounded answer right now — try rephrasing or ask again in a moment."
-          : "Something went wrong answering that — try again.";
+          : "Couldn't answer that. Try again.";
       setSignalsChatMessages((m) => [...m, { role: "ai", text }]);
     } finally {
       setSignalsChatThinking(false);
@@ -1027,7 +1027,7 @@ export function AskAI({
       setMatrixResults((r) => [entry, ...r]);
     } catch (err) {
       console.error("[ask-ai] matrix task failed", err);
-      const message = err instanceof MatrixTaskError && err.userMessage ? err.userMessage : "Something went wrong running that task.";
+      const message = err instanceof MatrixTaskError && err.userMessage ? err.userMessage : "Couldn't run that task. Try again.";
       setMatrixResults((r) => [{ task: taskId, ts: Date.now(), ok: false, error: message }, ...r]);
     } finally {
       setRunningMatrixTask(null);
@@ -1061,7 +1061,7 @@ export function AskAI({
       setMatrixChatMessages((m) => [...m, { role: "ai", text: data.answer, cites: data.cites, suggestedReframe: data.suggestedReframe, suggestedForProjectId: projectId }]);
     } catch (err) {
       console.error("[ask-ai] matrix chat failed", err);
-      setMatrixChatMessages((m) => [...m, { role: "ai", text: "Something went wrong answering that — try again." }]);
+      setMatrixChatMessages((m) => [...m, { role: "ai", text: "Couldn't answer that. Try again." }]);
     } finally {
       setMatrixChatThinking(false);
     }
@@ -1259,7 +1259,7 @@ export function AskAI({
       window.dispatchEvent(new CustomEvent("fm:knowledge-updated", { detail: { projectId } }));
     } catch (err) {
       console.error("[ask-ai] knowledge task failed", err);
-      setKnowledgeResults((r) => [{ task: taskId, ts: Date.now(), ok: false, error: "Something went wrong running that task." }, ...r]);
+      setKnowledgeResults((r) => [{ task: taskId, ts: Date.now(), ok: false, error: "Couldn't run that task. Try again." }, ...r]);
     } finally {
       setRunningKnowledgeTask(null);
     }
@@ -1294,7 +1294,7 @@ export function AskAI({
       setKnowledgeChatMessages((m) => [...m, { role: "ai", text: data.answer, cites: data.cites, inference: data.inference }]);
     } catch (err) {
       console.error("[ask-ai] knowledge chat failed", err);
-      setKnowledgeChatMessages((m) => [...m, { role: "ai", text: "Something went wrong answering that — try again." }]);
+      setKnowledgeChatMessages((m) => [...m, { role: "ai", text: "Couldn't answer that. Try again." }]);
     } finally {
       setKnowledgeChatThinking(false);
     }
@@ -1326,7 +1326,7 @@ export function AskAI({
       setHomeResults((r) => [entry, ...r]);
     } catch (err) {
       console.error("[ask-ai] home task failed", err);
-      setHomeResults((r) => [{ task: taskId, ts: Date.now(), ok: false, error: "Something went wrong running that task." }, ...r]);
+      setHomeResults((r) => [{ task: taskId, ts: Date.now(), ok: false, error: "Couldn't run that task. Try again." }, ...r]);
     } finally {
       setRunningHomeTask(null);
     }
@@ -1361,7 +1361,7 @@ export function AskAI({
       setHomeChatMessages((m) => [...m, { role: "ai", text: data.answer, cites: data.cites, inference: data.inference }]);
     } catch (err) {
       console.error("[ask-ai] home chat failed", err);
-      setHomeChatMessages((m) => [...m, { role: "ai", text: "Something went wrong answering that — try again." }]);
+      setHomeChatMessages((m) => [...m, { role: "ai", text: "Couldn't answer that. Try again." }]);
     } finally {
       setHomeChatThinking(false);
     }
@@ -1396,7 +1396,7 @@ export function AskAI({
       setSettingsResults((r) => [entry, ...r]);
     } catch (err) {
       console.error("[ask-ai] settings task failed", err);
-      setSettingsResults((r) => [{ task: taskId, ts: Date.now(), ok: false, error: "Something went wrong running that task." }, ...r]);
+      setSettingsResults((r) => [{ task: taskId, ts: Date.now(), ok: false, error: "Couldn't run that task. Try again." }, ...r]);
     } finally {
       setRunningSettingsTask(null);
     }
@@ -1450,7 +1450,7 @@ export function AskAI({
       ]);
     } catch (err) {
       console.error("[ask-ai] settings chat failed", err);
-      setSettingsChatMessages((m) => [...m, { role: "ai", text: "Something went wrong answering that — try again." }]);
+      setSettingsChatMessages((m) => [...m, { role: "ai", text: "Couldn't answer that. Try again." }]);
     } finally {
       setSettingsChatThinking(false);
     }

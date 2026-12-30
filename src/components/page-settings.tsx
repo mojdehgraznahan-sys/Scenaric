@@ -106,7 +106,7 @@ export function PageSettings() {
     } catch (err) {
       console.error("[settings] failed to save AI setting", err);
       setAiSettings(previous); // revert
-      toast("Couldn't save that setting — try again.");
+      toast("Couldn't save that setting. Try again.");
     }
   };
 
@@ -163,7 +163,7 @@ export function PageSettings() {
     } catch (err) {
       console.error("[settings] failed to connect integration", err);
       const timedOut = err instanceof Error && err.name === "AbortError";
-      toast(timedOut ? "Connect timed out — check your connection and try again." : err instanceof Error ? err.message : "Couldn't connect — try again.");
+      toast(timedOut ? "Connecting timed out. Check your connection and try again." : err instanceof Error ? err.message : "Couldn't connect. Try again.");
     } finally {
       setSavingIntegration(false);
     }
@@ -179,7 +179,7 @@ export function PageSettings() {
       toast(`${name} disconnected.`);
     } catch (err) {
       console.error("[settings] failed to disconnect integration", err);
-      toast("Couldn't disconnect — try again.");
+      toast("Couldn't disconnect. Try again.");
     }
   };
 
@@ -283,7 +283,8 @@ export function PageSettings() {
 
           {tab === "Integrations" && (
             <div className="grid grid-cols-2 gap-3">
-              {integrations.map((intg) => {
+              {/* Only what can be connected today (CONNECTABLE) or already is; the rest stays hidden until it works. */}
+              {integrations.filter((intg) => intg.connected || !!CONNECTABLE[intg.name]).map((intg) => {
                 const connectable = !!CONNECTABLE[intg.name];
                 const isConnecting = connectingName === intg.name;
                 return (
@@ -293,10 +294,10 @@ export function PageSettings() {
                       <span
                         className={cn(
                           "inline-flex items-center rounded px-[7px] py-0.5 text-2xs font-semibold uppercase tracking-[0.04em]",
-                          intg.connected ? "bg-success-bg text-success" : "bg-warning-bg text-warning-strong"
+                          intg.connected ? "bg-success-bg text-success" : "bg-hairline text-text-2"
                         )}
                       >
-                        {intg.connected ? "Connected" : connectable ? "Available" : "Coming soon"}
+                        {intg.connected ? "Connected" : "Not connected"}
                       </span>
                     </div>
                     <div className="mb-3 text-ui leading-[1.5] text-muted-foreground">{intg.desc}</div>
@@ -354,15 +355,8 @@ export function PageSettings() {
                   {billing?.renewalDate ? ` · Renews ${billing.renewalDate}` : ""}
                 </div>
               </div>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => toast("Billing portal isn't connected yet — contact support to change your plan.")}
-              >
-                Manage subscription
-              </Button>
 
-              <div className="mt-6">
+              <div>
                 <WorkspaceAiUsagePanel usage={aiUsage} failed={aiUsageError} />
               </div>
               <div className="mt-4">

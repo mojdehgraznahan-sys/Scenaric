@@ -64,7 +64,7 @@ export function ChainCardBack({
   const commit = (list: ChainEventResult[]) => {
     save(sortSequence(list)).catch((err) => {
       console.error("[futures] failed to save chain", err);
-      setNote("Couldn't save that change — try again.");
+      setNote("Couldn't save that change. Try again.");
     });
   };
   const full = (y: number) => setNote(`${y} already has ${MAX_PER_YEAR} events. Move one out first.`);

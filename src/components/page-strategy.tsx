@@ -143,7 +143,7 @@ export function PageStrategy() {
       else if (result.warnings.length > 0) setGenerateNotice(result.warnings.map((w) => w.message).join(" "));
     } catch (err) {
       console.error("[strategy] generate failed", err);
-      setGenerateNotice("Something went wrong generating options — try again.");
+      setGenerateNotice("Couldn't generate options. Try again.");
     } finally {
       setGenerating(false);
     }
@@ -322,7 +322,7 @@ export function PageStrategy() {
       setDraftMoves(moves);
     } catch (err) {
       console.error("[strategy] draft route failed", err);
-      setDraftError("Something went wrong drafting a route — try again.");
+      setDraftError("Couldn't draft a route. Try again.");
     } finally {
       setDraftLoading(false);
     }

@@ -54,7 +54,7 @@ export async function updateProjectSettings(projectId: string, patch: ProjectSet
   const effectiveFocalQuestion = patch.focal_question !== undefined ? patch.focal_question : current.focal_question;
   const effectiveRefined = patch.refined_focal_question !== undefined ? patch.refined_focal_question : current.refined_focal_question;
   if (!effectiveFocalQuestion?.trim() && !effectiveRefined?.trim()) {
-    throw new ValidationError("Focal question can't be emptied without a refined replacement — Step 1 and every AI prompt in this project depend on it.");
+    throw new ValidationError("The focal question can't be left empty. Setup and every AI answer in this project depend on it.");
   }
 
   if (patch.name !== undefined) {

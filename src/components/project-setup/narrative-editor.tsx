@@ -89,7 +89,7 @@ export function NarrativeEditor({
         );
         setAsk("");
       } catch (err) {
-        setError(errorText(err, "Couldn't write the story — try again."));
+        setError(errorText(err, "Couldn't write the story. Try again."));
       } finally {
         setBusy(false);
       }
@@ -116,7 +116,7 @@ export function NarrativeEditor({
         onSaved?.(saved);
         setError(null);
       } catch (err) {
-        setError(errorText(err, "Couldn't save your last change — keep typing to try again."));
+        setError(errorText(err, "Couldn't save your last change. Keep typing to try again."));
       } finally {
         setSaving(false);
       }
@@ -140,7 +140,7 @@ export function NarrativeEditor({
       setCanUndo(false);
       onSaved?.(restored);
     } catch (err) {
-      setError(errorText(err, "Couldn't undo — try again."));
+      setError(errorText(err, "Couldn't undo. Try again."));
     } finally {
       setBusy(false);
     }

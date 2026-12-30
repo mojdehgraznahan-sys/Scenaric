@@ -128,7 +128,7 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
       // Sidebar, top bar and other pages read the project list.
       store.refreshProjects().catch(() => {});
     },
-    onError: (err) => toast(errorText(err, "Couldn't save that change — try again.")),
+    onError: (err) => toast(errorText(err, "Couldn't save that change. Try again.")),
   });
   const answersAutosave = useAnswersAutosave({
     projectId,

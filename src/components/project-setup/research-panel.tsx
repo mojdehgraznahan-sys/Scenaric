@@ -14,7 +14,7 @@ function messageFor(err: unknown): string {
   // Server actions surface the thrown message; ValidationError ones (rate limit, no industry) are
   // written for the user.
   const m = err instanceof Error ? err.message : "";
-  return m && m.length < 200 && !/^\[|internal|fetch/i.test(m) ? m : "Research didn't finish — try again in a moment.";
+  return m && m.length < 200 && !/^\[|internal|fetch/i.test(m) ? m : "Research didn't finish. Try again in a moment.";
 }
 
 export function ResearchPanel({

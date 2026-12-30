@@ -419,7 +419,7 @@ export function PageSignals() {
       await Promise.all([store.refreshSignals(store.activeProjectId), store.refreshEvents(store.activeProjectId), refreshEventProposals()]);
     } catch (err) {
       console.error("[signals] confirm force proposal failed", err);
-      showToast("Couldn't confirm that proposal — try again.");
+      showToast("Couldn't confirm that proposal. Try again.");
     } finally {
       setGroupWorkingId(null);
     }
@@ -460,7 +460,7 @@ export function PageSignals() {
       }
     } catch (err) {
       console.error("[signals] suggest forces failed", err);
-      showToast("Couldn't suggest forces — try again.");
+      showToast("Couldn't suggest forces. Try again.");
     } finally {
       setSuggestingForces(false);
       setStoryCheck((n) => n + 1);
@@ -478,7 +478,7 @@ export function PageSignals() {
       if (r.created === 0) showToast("Nothing new to suggest for this force right now.");
     } catch (err) {
       console.error("[signals] suggest events failed", err);
-      showToast("Couldn't suggest events — try again.");
+      showToast("Couldn't suggest events. Try again.");
     } finally {
       setSuggestingEventsFor(null);
     }
@@ -512,7 +512,7 @@ export function PageSignals() {
       }
     } catch (err) {
       console.error("[signals] generate for pole failed", err);
-      showToast("Couldn't suggest events — try again.");
+      showToast("Couldn't suggest events. Try again.");
     } finally {
       setBusyPole((b) => ({ ...b, [sig.id]: null }));
     }
@@ -526,7 +526,7 @@ export function PageSignals() {
       await store.refreshEvents(store.activeProjectId);
     } catch (err) {
       console.error("[signals] confirm event proposal failed", err);
-      showToast("Couldn't add that event — try again.");
+      showToast("Couldn't add that event. Try again.");
     }
   };
 
@@ -622,14 +622,14 @@ export function PageSignals() {
   const onLinkEvent = (eventId: string, signalId: string, side: "a" | "b") => {
     store.linkEvent(eventId, signalId, side).catch((err) => {
       console.error("[signals] failed to link event", err);
-      showToast("Couldn't update that link — try again.");
+      showToast("Couldn't update that link. Try again.");
     });
   };
 
   const onUnlinkEvent = (eventId: string, signalId: string) => {
     store.unlinkEvent(eventId, signalId).catch((err) => {
       console.error("[signals] failed to unlink event", err);
-      showToast("Couldn't unlink that event — try again.");
+      showToast("Couldn't unlink that event. Try again.");
     });
   };
 
@@ -638,7 +638,7 @@ export function PageSignals() {
       .updateEvent({ id: eventId, status: "observed", occurredOn: localToday(), likelihood: null })
       .catch((err) => {
         console.error("[signals] failed to mark event happened", err);
-        showToast("Couldn't update that event — try again.");
+        showToast("Couldn't update that event. Try again.");
       });
   };
 
@@ -657,7 +657,7 @@ export function PageSignals() {
       navigate(`/matrix?focus=${s.id}`);
     } catch (err) {
       console.error("[signals] failed to score signal for Place on matrix", err);
-      showToast("Couldn't add to Matrix — try again.");
+      showToast("Couldn't add to Matrix. Try again.");
     } finally {
       setAddingToMatrixId(null);
     }

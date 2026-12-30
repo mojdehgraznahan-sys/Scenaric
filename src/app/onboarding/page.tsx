@@ -179,7 +179,7 @@ function Onboarding() {
   });
   const answersAutosave = useAnswersAutosave({
     projectId,
-    onError: (err) => setError(errorText(err, "Couldn't save your last answer — it'll retry as you type.")),
+    onError: (err) => setError(errorText(err, "Couldn't save your last answer. It'll retry as you type.")),
   });
   const flush = answersAutosave.flush;
   const setAnswer = (id: AnswerKey, value: string) => {
@@ -197,7 +197,7 @@ function Onboarding() {
       const id = await ensureProject();
       if (id) setPhase("story");
     } catch (err) {
-      setError(errorText(err, "Couldn't create the project — try again."));
+      setError(errorText(err, "Couldn't create the project. Try again."));
     } finally {
       setWorking(false);
     }
@@ -250,7 +250,7 @@ function Onboarding() {
       }
       navigate("/signals");
     } catch (err) {
-      setError(errorText(err, "Couldn't finish setting up — try again."));
+      setError(errorText(err, "Couldn't finish setting up. Try again."));
       setWorking(false);
     }
   };
@@ -265,7 +265,7 @@ function Onboarding() {
       await finishSetup(projectId);
       navigate("/knowledge");
     } catch (err) {
-      setError(errorText(err, "Couldn't finish setting up — try again."));
+      setError(errorText(err, "Couldn't finish setting up. Try again."));
       setWorking(false);
     }
   };

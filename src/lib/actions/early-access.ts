@@ -36,14 +36,14 @@ export async function requestEarlyAccess(input: Record<string, string>): Promise
   const { data: existing, error: findError } = await supabase.from("early_access_requests").select("id").eq("email", v.email).maybeSingle();
   if (findError) {
     console.error("[early-access] lookup failed", findError);
-    return { ok: false, error: "Something went wrong. Please try again." };
+    return { ok: false, error: "Couldn't send your request. Try again." };
   }
   const { error } = existing
     ? await supabase.from("early_access_requests").update({ ...row, updated_at: new Date().toISOString() }).eq("id", existing.id)
     : await supabase.from("early_access_requests").insert(row);
   if (error) {
     console.error("[early-access] save failed", error);
-    return { ok: false, error: "Something went wrong. Please try again." };
+    return { ok: false, error: "Couldn't send your request. Try again." };
   }
   return { ok: true };
 }

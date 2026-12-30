@@ -112,7 +112,7 @@ export function SettingsTeamTab({
       setInviteResult(result);
       await load(projectId);
     } catch (err) {
-      setInviteError(err instanceof Error ? err.message : "Couldn't send the invite — try again.");
+      setInviteError(err instanceof Error ? err.message : "Couldn't send the invite. Try again.");
     } finally {
       setInviting(false);
     }
@@ -123,7 +123,7 @@ export function SettingsTeamTab({
       await navigator.clipboard.writeText(url);
       toast("Invite link copied.");
     } catch {
-      toast("Couldn't copy — select the link and copy it manually.");
+      toast("Couldn't copy. Select the link and copy it yourself.");
     }
   };
 
@@ -138,11 +138,11 @@ export function SettingsTeamTab({
         toast(`Invite re-sent to ${invite.email}.`);
       } else {
         await copyLink(result.inviteUrl);
-        toast(`Email couldn't be sent — a fresh invite link was copied instead.`);
+        toast(`The email couldn't be sent, so a fresh invite link was copied instead.`);
       }
       await load(projectId);
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Couldn't resend — try again.");
+      toast(err instanceof Error ? err.message : "Couldn't resend. Try again.");
     } finally {
       setBusyId(null);
     }
@@ -157,7 +157,7 @@ export function SettingsTeamTab({
       toast(`Invite to ${invite.email} cancelled.`);
       await load(projectId);
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Couldn't cancel — try again.");
+      toast(err instanceof Error ? err.message : "Couldn't cancel. Try again.");
     } finally {
       setBusyId(null);
     }
@@ -181,7 +181,7 @@ export function SettingsTeamTab({
       }
       await load(projectId);
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Couldn't change the role — try again.");
+      toast(err instanceof Error ? err.message : "Couldn't change the role. Try again.");
     } finally {
       setBusyId(null);
     }
@@ -203,7 +203,7 @@ export function SettingsTeamTab({
       toast(`${member.name || member.email} was removed from the workspace.`);
       await load(projectId);
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Couldn't remove — try again.");
+      toast(err instanceof Error ? err.message : "Couldn't remove. Try again.");
     } finally {
       setBusyId(null);
     }

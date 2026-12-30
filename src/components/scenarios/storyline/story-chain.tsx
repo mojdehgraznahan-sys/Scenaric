@@ -239,7 +239,7 @@ export function StoryChain({
     const ya = a === "now" ? startYear + 1 : evs[idx.get(a) ?? -1]?.year ?? startYear + 1;
     const yb = b === "end" ? targetYear : evs[idx.get(b) ?? -1]?.year ?? targetYear;
     const cand = years.filter((y) => y >= ya && y <= yb && count(y) < MAX_PER_YEAR);
-    if (!cand.length) return setNote(`No room between these two — every year in that stretch has ${MAX_PER_YEAR} events.`);
+    if (!cand.length) return setNote(`No room between these two: every year in that stretch has ${MAX_PER_YEAR} events.`);
     const mid = (ya + yb) / 2;
     const y = cand.slice().sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid))[0];
     setSel(null);

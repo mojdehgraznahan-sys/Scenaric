@@ -185,7 +185,7 @@ export function PageKnowledge() {
         await processSource(created.id);
       } catch (err) {
         console.error("[knowledge] failed to record or process source", err);
-        setUploadError(`Uploaded ${file.name} but failed to process it — try again.`);
+        setUploadError(`Uploaded ${file.name} but couldn't process it. Try again.`);
       }
     }
     await refresh();
@@ -198,13 +198,13 @@ export function PageKnowledge() {
     try {
       const source = await createWebSource({ projectId, url: webUrl.trim() });
       if (source.status === "failed") {
-        setUploadError(`Couldn't fetch ${webUrl.trim()} — check the URL and try again.`);
+        setUploadError(`Couldn't fetch ${webUrl.trim()} . Check the URL and try again.`);
       } else {
         setWebUrl("");
       }
     } catch (err) {
       console.error("[knowledge] failed to add web source", err);
-      setUploadError("Couldn't add that URL — try again.");
+      setUploadError("Couldn't add that URL. Try again.");
     } finally {
       setAddingWeb(false);
       await refresh();
@@ -234,7 +234,7 @@ export function PageKnowledge() {
       if (result.sourcesProcessed === 0) {
         setExtractResult("No new sources to extract from.");
       } else {
-        const failureNote = result.failures.length ? ` (${result.failures.length} source(s) failed — try again later)` : "";
+        const failureNote = result.failures.length ? ` (${result.failures.length} source(s) failed; try those again later)` : "";
         let message = `Extracted ${result.insightsCreated} insight(s) from ${result.sourcesProcessed} source(s)${failureNote}.`;
         if (result.insightsCreated > 0 && forcesDrafted === false) {
           // The hand-off banner drafts forces from the story and these insights in one pass.
@@ -253,7 +253,7 @@ export function PageKnowledge() {
       await refresh();
     } catch (err) {
       console.error("[knowledge] insight extraction failed", err);
-      setExtractResult("Couldn't extract insights right now — try again in a moment.");
+      setExtractResult("Couldn't extract insights right now. Try again in a moment.");
     } finally {
       setExtracting(false);
     }
@@ -295,7 +295,7 @@ export function PageKnowledge() {
       await refresh();
     } catch (err) {
       console.error("[knowledge] research industry failed", err);
-      setResearchIndustryResult("Couldn't research your industry right now — try again in a moment.");
+      setResearchIndustryResult("Couldn't research your industry right now. Try again in a moment.");
     } finally {
       setResearchingIndustry(false);
     }
@@ -363,7 +363,7 @@ export function PageKnowledge() {
       if (!result.emailSent) console.error("[knowledge] invite email failed", result.emailError);
     } catch (err) {
       console.error("[knowledge] failed to invite participant", err);
-      setInviteError("Couldn't save that — try again.");
+      setInviteError("Couldn't save that. Try again.");
     } finally {
       setInviteSubmitting(false);
     }
