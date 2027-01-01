@@ -27,13 +27,13 @@ const NAV_LINKS = [
 const FEATURES = [
   {
     icon: <Icons.Radio size={20} />,
-    title: "Find the forces",
-    body: "Collect the forces that could shape your future from your own documents, interviews and the news, and the events that pull each one either way.",
+    title: "Find the signals",
+    body: "Collect the signals that could shape your future from your own documents, interviews and the news, and the events that pull each one either way.",
   },
   {
     icon: <Icons.Layers size={20} />,
     title: "Build four futures",
-    body: "Pick the two most uncertain, most important forces. They give you four distinct futures, each written as a story from your target year.",
+    body: "Pick the two most uncertain, most important signals. They give you four distinct futures, each written as a story from your target year.",
   },
   {
     icon: <Icons.Eye size={20} />,

@@ -182,7 +182,7 @@ export async function generateStrategicOptions(projectId: string): Promise<Gener
   const predeterminedSignals = await loadPredeterminedElements(supabase, projectId);
 
   if (implicationRows.length === 0 && predeterminedSignals.length === 0) {
-    return noEvidence("None of your four futures have implications yet, and no forces are in \"Plan around it\" on the Matrix, so there's nothing to ground an option in. Add either first.");
+    return noEvidence("None of your four futures have implications yet, and no signals are in \"Plan around it\" on the Matrix, so there's nothing to ground an option in. Add either first.");
   }
 
   const implicationsByScenario = new Map<string, { id: string; text: string; category: string | null }[]>();

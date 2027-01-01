@@ -265,6 +265,6 @@ export async function assertAxisCandidates(projectId: string, signalIds: string[
   const ok = new Set(data.map((r) => r.signal_id));
   const invalid = signalIds.filter((id) => !ok.has(id));
   if (invalid.length > 0) {
-    throw new Error("Both forces must be in the top-right corner of the grid (they change your plans a lot and could go either way).");
+    throw new Error("Both signals must be in the top-right corner of the grid (they change your plans a lot and could go either way).");
   }
 }

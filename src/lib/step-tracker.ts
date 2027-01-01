@@ -82,18 +82,18 @@ export interface StepNeed {
 export const STEP_PAGE_COPY: Record<Exclude<StepPageId, "focal_question">, { title: string; does: string; needs: StepNeed | null }> = {
   knowledge: {
     title: "Knowledge Base",
-    does: "Upload your own material. The AI pulls out insights that later suggest forces and events.",
+    does: "Upload your own material. The AI pulls out insights that later suggest signals and events.",
     needs: null,
   },
   signals: {
     title: "Signals",
-    does: "Collect the forces that could shape your future, and the events that pull each one either way.",
+    does: "Collect the signals that could shape your future, and the events that pull each one either way.",
     needs: null,
   },
   matrix: {
     title: "Matrix",
-    does: "Place each force by how much it matters and how uncertain it is, then pick the two that shape your four futures.",
-    needs: { text: "At least two forces with both ends named. You add those on Signals.", route: "/signals", button: "Go to Signals" },
+    does: "Place each signal by how much it matters and how uncertain it is, then pick the two that shape your four futures.",
+    needs: { text: "At least two signals with both ends named. You add those on Signals.", route: "/signals", button: "Go to Signals" },
   },
   futures: {
     title: "Futures",

@@ -240,10 +240,10 @@ export function PageKnowledge() {
           // The hand-off banner drafts forces from the story and these insights in one pass.
           message = `${message} They'll be used when you find what could shape your future.`;
         } else if (result.insightsCreated > 0) {
-          setExtractResult(`${message} Building your forces…`);
+          setExtractResult(`${message} Building your signals…`);
           try {
             const derived = await deriveForcesFromInsights(projectId);
-            message = derived.proposalCount > 0 ? `${message} ${derived.proposalCount} force(s) ready in Signals.` : message;
+            message = derived.proposalCount > 0 ? `${message} ${derived.proposalCount} signal(s) ready to review on Signals.` : message;
           } catch (err) {
             console.error("[knowledge] force derivation failed", err);
           }

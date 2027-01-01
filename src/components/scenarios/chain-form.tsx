@@ -84,7 +84,7 @@ export function StoryForm({
         <input
           className={FIELD}
           value={f.forces.join(", ")}
-          placeholder="Forces, comma separated"
+          placeholder="Signals, comma separated"
           onChange={(e) => set({ forces: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })}
         />
         <input className={FIELD} value={f.indicator} placeholder="Early indicator to watch" onChange={(e) => set({ indicator: e.target.value })} />

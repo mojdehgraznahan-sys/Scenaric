@@ -104,7 +104,13 @@ Rules (violating any of these is a failure):
    node_id, grounded_in, cites, and the like) — those are for the app's
    internal use, never for a human reader. If you're given both an id
    and a title/name for the same item, the id is not something to
-   mention in prose under any circumstance.`;
+   mention in prose under any circumstance.
+7. The app's words for the user: what the method (and the task prompt
+   below) calls a "force" or "driving force" is a "signal" to the user.
+   In any free-text field a person reads, say "signal"/"signals", never
+   "force", "forces" or "driving force". "Event" stays "event". Only
+   enum values the schema fixes (e.g. a verdict of "force") keep their
+   exact spelling, since those are for the app, not the reader.`;
 
 interface RunStructuredOptions<T extends z.ZodTypeAny> {
   step: string;

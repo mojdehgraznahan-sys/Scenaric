@@ -100,7 +100,7 @@ export function TrackEventsPanel({
 
       {untracked.length === 0 ? (
         <div className="rounded-[10px] border border-dashed border-border p-4 text-body text-muted-foreground">
-          {events.length === 0 ? "This project has no events yet. Add events to your forces on the Signals page." : "Every event in this project is tracked."}
+          {events.length === 0 ? "This project has no events yet. Add events to your signals on the Signals page." : "Every event in this project is tracked."}
         </div>
       ) : scenarios.length === 0 ? (
         <div className="rounded-[10px] border border-dashed border-border p-4 text-body text-muted-foreground">

@@ -205,7 +205,7 @@ export function ReAxisModal({
         <div>
           <h2 className="text-lg font-semibold tracking-[-0.01em] text-brand-dark">Change the two that shape your futures</h2>
           <p className="mt-1 text-body leading-[1.5] text-muted-foreground">
-            Pick two forces from the top-right corner of the grid. Your four futures will be rebuilt from them.
+            Pick two signals from the top-right corner of the grid. Your four futures will be rebuilt from them.
           </p>
         </div>
 
@@ -224,7 +224,7 @@ export function ReAxisModal({
             <ol className="m-0 flex list-none flex-col gap-1.5 p-0 text-left text-ui">
               {(
                 [
-                  ["confirming", "Checking your two forces"],
+                  ["confirming", "Checking your two signals"],
                   ["building", "Writing the four futures"],
                   ["tidying", "Putting the previous four away"],
                 ] as const
@@ -268,7 +268,7 @@ export function ReAxisModal({
               </div>
               {candidates.length < 2 ? (
                 <p className="text-body text-muted-foreground">
-                  Fewer than two forces are in the top-right corner. Close this, drag at least two there, then come back.
+                  Fewer than two signals are in the top-right corner. Close this, drag at least two there, then come back.
                 </p>
               ) : (
                 <div className="flex flex-col gap-1.5">

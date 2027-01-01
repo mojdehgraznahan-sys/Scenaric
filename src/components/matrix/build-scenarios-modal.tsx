@@ -121,7 +121,7 @@ export function BuildScenariosModal({
     if (!canBuild || !store.activeProjectId) {
       setError(
         !axesValid
-          ? "Pick two different forces first."
+          ? "Pick two different signals first."
           : checkState === "checking"
             ? "Still checking these two. One moment."
             : checkState === "failed"
@@ -188,7 +188,7 @@ export function BuildScenariosModal({
     const m = axisMeta(sig);
     return (
       <div className="relative flex-1">
-        <div className="mb-1.5 font-mono text-meta uppercase tracking-[0.06em] text-muted-foreground">{slot === 0 ? "First force" : "Second force"}</div>
+        <div className="mb-1.5 font-mono text-meta uppercase tracking-[0.06em] text-muted-foreground">{slot === 0 ? "First signal" : "Second signal"}</div>
         <div className="flex items-center gap-2 rounded-[9px] border border-border px-3 py-2.5">
           <span className="h-[9px] w-[9px] flex-shrink-0 rounded-full" style={{ background: (sig && CAT_COLOR[sig.category]) || "#9CA3AF" }} />
           <div className="min-w-0 flex-1">
@@ -242,7 +242,7 @@ export function BuildScenariosModal({
 
         <div className="pr-8">
           <h2 className="text-lg font-semibold tracking-[-0.01em] text-brand-dark">Build your four futures</h2>
-          <div className="mt-1 text-body text-muted-foreground">Confirm the two forces that shape your futures, and the AI will build four futures from them.</div>
+          <div className="mt-1 text-body text-muted-foreground">Confirm the two signals that shape your futures, and the AI will build four futures from them.</div>
         </div>
 
         {/* Stepper */}

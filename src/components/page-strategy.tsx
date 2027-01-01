@@ -532,8 +532,8 @@ export function PageStrategy() {
           {sectionHeader(
             "Choices at stake",
             exposedChoiceCount > 0
-              ? `${exposedChoiceCount} of your ${choicesAtStake.length} strategic choices would change with forces you've placed. The most exposed come first.`
-              : "Your strategic choices, and which forces in the Matrix would change each one.",
+              ? `${exposedChoiceCount} of your ${choicesAtStake.length} strategic choices would change with signals you've placed. The most exposed come first.`
+              : "Your strategic choices, and which signals in the Matrix would change each one.",
             <Button variant="ghost" size="sm" onClick={() => navigate("/matrix")}>
               Open Matrix
             </Button>
@@ -554,7 +554,7 @@ export function PageStrategy() {
                       {choice.detail && <div className="text-[12px] text-muted-foreground">{choice.detail}</div>}
                     </div>
                     <span className={cn("whitespace-nowrap font-mono text-2xs", forces.length >= 3 ? "text-brand-orange700" : "text-text-3")}>
-                      {forces.length ? `${forces.length} ${forces.length === 1 ? "FORCE" : "FORCES"}` : "NONE YET"}
+                      {forces.length ? `${forces.length} ${forces.length === 1 ? "SIGNAL" : "SIGNALS"}` : "NONE YET"}
                     </span>
                   </div>
                   {forces.length > 0 && (
@@ -582,7 +582,7 @@ export function PageStrategy() {
               ))}
               {exposedChoiceCount === 0 && (
                 <button onClick={() => navigate("/matrix")} className="mt-2 self-start text-ui text-brand-orange underline">
-                  Place forces in the Matrix to see which choices are exposed →
+                  Place signals in the Matrix to see which choices are exposed →
                 </button>
               )}
             </div>

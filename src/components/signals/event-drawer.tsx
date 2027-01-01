@@ -100,7 +100,7 @@ export function EventDrawer({ ev, signals, onClose, onLink, onUnlink, onMarkHapp
               </div>
             );
           })}
-          {ev.links.length === 0 && <span className="text-ui text-muted-foreground">In the inbox. Attach it to a force:</span>}
+          {ev.links.length === 0 && <span className="text-ui text-muted-foreground">In the inbox. Attach it to a signal:</span>}
           {attachable.length > 0 && (
             <div className="flex flex-col gap-2 rounded-[10px] border border-dashed border-border p-[11px]">
               <Select value={attachTo} onValueChange={setAttachTo}>
@@ -138,7 +138,7 @@ export function EventDrawer({ ev, signals, onClose, onLink, onUnlink, onMarkHapp
                 disabled={!attachSig}
                 onClick={() => attachSig && onLink(ev.id, attachSig.id, attachSide)}
               >
-                {ev.links.length ? "Also pulls on this force" : "Attach"}
+                {ev.links.length ? "Also pulls on this signal" : "Attach"}
               </Button>
             </div>
           )}

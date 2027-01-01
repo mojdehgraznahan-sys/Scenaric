@@ -21,6 +21,6 @@ export function ratingStatus(futures: { desirability: number | null | undefined 
 
 /** The Matrix tray's heading: never "All forces placed" when there are no forces. */
 export function trayHeading(total: number, unplaced: number): string {
-  if (total === 0) return "No forces yet";
-  return unplaced > 0 ? `To place (${unplaced})` : "All forces placed";
+  if (total === 0) return "No signals yet";
+  return unplaced > 0 ? `To place (${unplaced})` : "All signals placed";
 }

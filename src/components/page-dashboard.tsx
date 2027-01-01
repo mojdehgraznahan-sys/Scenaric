@@ -94,7 +94,7 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
 
   const kpis = [
     {
-      label: "Forces",
+      label: "Signals",
       ...(dashboard?.kpis.signals ?? EMPTY_KPI),
       tone: "text-brand-orange",
       route: "/signals",

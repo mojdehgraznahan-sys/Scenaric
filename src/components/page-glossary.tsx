@@ -17,7 +17,7 @@ import { PAGE_TITLE } from "@/components/ui/page-header";
 const GROUP_SUB: Record<GlossaryGroup, string> = {
   Setup: "Where every project starts.",
   Signals: "What could shape your future, and what's pulling on it.",
-  Matrix: "How you sort forces to find the two that shape your futures.",
+  Matrix: "How you sort signals to find the two that shape your futures.",
   Futures: "The four worlds you plan for, and the one you aim for.",
   Monitoring: "How you can tell which future is arriving.",
   Strategy: "The moves you make, and how they hold up across the futures.",

@@ -320,7 +320,7 @@ async function raiseActionCards(
         triggerKind: "frame_check",
         targetScenarioName: targetIds.map((id) => nameOf(id)).filter(Boolean).join(" and ") || null,
         evidenceTitle: unfit[0].title,
-        evidenceDetail: `${unfit.length} recent discoveries fit no existing force.`,
+        evidenceDetail: `${unfit.length} recent discoveries fit no existing signal.`,
         affectedMoveTitle: null,
         affectedMoveNewStatus: null,
       },

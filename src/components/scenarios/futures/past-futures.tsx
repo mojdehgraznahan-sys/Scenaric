@@ -105,7 +105,7 @@ function PastFuturesPanel({ projectId, sets, onClose, onRestored }: { projectId:
                     Built {new Date(set.builtAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
                   </span>
                   <span className="text-[14px] font-semibold text-brand-dark">
-                    {set.yLabel ?? "A force since deleted"} <span className="font-normal text-muted-foreground">×</span> {set.xLabel ?? "a force since deleted"}
+                    {set.yLabel ?? "A signal since deleted"} <span className="font-normal text-muted-foreground">×</span> {set.xLabel ?? "a signal since deleted"}
                   </span>
                 </div>
                 {confirming === set.axesId ? (
@@ -133,7 +133,7 @@ function PastFuturesPanel({ projectId, sets, onClose, onRestored }: { projectId:
                     variant="soft"
                     size="sm"
                     disabled={!set.restorable || !!restoring}
-                    title={set.restorable ? undefined : "One of the two forces this set was built on has been deleted."}
+                    title={set.restorable ? undefined : "One of the two signals this set was built on has been deleted."}
                     onClick={() => setConfirming(set.axesId)}
                   >
                     Bring this set back

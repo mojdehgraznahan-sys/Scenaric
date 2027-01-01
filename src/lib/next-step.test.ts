@@ -18,8 +18,8 @@ describe("nextAction", () => {
   it("is the first step that isn't done, with its rule and progress", () => {
     const a = nextAction(through("focal_question", "knowledge"), { step: "signals", have: 3 }, null);
     expect(a.route).toBe("/signals");
-    expect(a.doneWhen).toContain("at least 4 forces");
-    expect(a.soFar).toBe("You have 3 forces.");
+    expect(a.doneWhen).toContain("at least 4 signals");
+    expect(a.soFar).toBe("You have 3 signals.");
   });
   it("ignores progress counted for a different step", () => {
     expect(nextAction(through("focal_question"), { step: "signals", have: 3 }, null).soFar).toBeNull();

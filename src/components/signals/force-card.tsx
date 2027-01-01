@@ -34,7 +34,7 @@ function ForceCheckBanner({ check, onUseWording, onKeep }: { check: ForceCheck; 
   };
   return (
     <div className="flex flex-col gap-2 rounded-[10px] border border-warning-border bg-warning-bg p-2.5 text-xs leading-[1.5] text-warning">
-      <span className="text-ui font-semibold">{check.verdict === "event" ? "This reads like an event, not a force." : "This may not be a force."}</span>
+      <span className="text-ui font-semibold">{check.verdict === "event" ? "This reads like an event, not a signal." : "This may not be a signal."}</span>
       <span>{check.reason}</span>
       {check.evidenceFor && (
         <span>
@@ -92,7 +92,7 @@ function WeakPoleEditor({ sig, onSave }: { sig: Signal; onSave: (poles: [string,
     <div className="flex flex-col gap-2 rounded-[10px] border border-warning-border bg-warning-bg p-2.5">
       <span className="text-[12px] font-semibold text-warning">Which way could this go? Name both ends</span>
       <span className="text-meta leading-[1.45] text-warning">
-        A force is a variable. Both ends are outcomes you could picture — never &ldquo;Doesn&apos;t happen&rdquo;.
+        A signal can go two ways. Both ends are outcomes you could picture — never &ldquo;Doesn&apos;t happen&rdquo;.
       </span>
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1">

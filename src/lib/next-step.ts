@@ -60,16 +60,16 @@ function stepAction(step: StepId, p: StepProgress | null): NextAction {
     case "signals":
       return {
         kind: "step",
-        title: "Collect the forces that could shape your future",
-        doneWhen: `Done when Signals has at least ${STEP_MINIMUMS.signals} forces.`,
-        soFar: have == null ? null : `You have ${plural(have, "force")}.`,
+        title: "Collect the signals that could shape your future",
+        doneWhen: `Done when Signals has at least ${STEP_MINIMUMS.signals} signals.`,
+        soFar: have == null ? null : `You have ${plural(have, "signal")}.`,
         route,
         button: "Go to Signals",
       };
     case "matrix":
       return {
         kind: "step",
-        title: "Choose the two forces that shape your futures",
+        title: "Choose the two signals that shape your futures",
         doneWhen: "Done when you've picked two axes on the Matrix and built your four futures from them.",
         soFar: null,
         route,

@@ -183,7 +183,7 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
     // Futures are built on the two axes: they may move within "Shapes your futures", not out of it.
     if (lockAxes && wasAxis && quad !== "critical") {
       setNotice({
-        text: `Your four futures are built on "${sigBy[id]?.title ?? "this force"}", so it stays in the top-right corner. To swap it out, change your axes.`,
+        text: `Your four futures are built on "${sigBy[id]?.title ?? "this signal"}", so it stays in the top-right corner. To swap it out, change your axes.`,
         actionLabel: onReaxis ? "Change axes…" : undefined,
         run: onReaxis ? () => onReaxis(id) : undefined,
       });
@@ -203,7 +203,7 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
       const prevAxes = axes;
       await Promise.resolve(api.setAxes(axes.filter((a) => a !== id)));
       setNotice({
-        text: `"${sigBy[id]?.title ?? "That force"}" is no longer one of the two that shape your futures.`,
+        text: `"${sigBy[id]?.title ?? "That signal"}" is no longer one of the two that shape your futures.`,
         actionLabel: "Undo",
         run: async () => {
           if (before) await api.placeDrag(id, before.x, before.y, before.x <= 50 && (before.plausible === "a" || before.plausible === "b") ? before.plausible : null);
@@ -517,9 +517,9 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
     <div className="mx-root" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0, maxWidth: 680 }}>
-          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Sort your forces</h2>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Sort your signals</h2>
           <div style={{ fontSize: 13, color: "#6B7280", marginTop: 3, textWrap: "pretty" }}>
-            Drag each force to where it belongs. The ones that would change your plans most, and that could go either way, shape your four futures.
+            Drag each signal to where it belongs. The ones that would change your plans most, and that could go either way, shape your four futures.
           </div>
         </div>
         {lockAxes && onReaxis && (
@@ -553,7 +553,7 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
         </div>
       )}
       {suggestionDismissed && axes.length < 2 && !lockAxes && (
-        <span style={{ fontSize: 12, color: "#6B7280" }}>Click a force in the top-right corner and choose &ldquo;Use as one of the two&rdquo;.</span>
+        <span style={{ fontSize: 12, color: "#6B7280" }}>Click a signal in the top-right corner and choose &ldquo;Use as one of the two&rdquo;.</span>
       )}
 
       {/* ── The grid ── */}
@@ -721,7 +721,7 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
         >
           <span>
             {gateOpen ? "Before building your four futures, say which way " : ""}
-            {missingDirection.length === 1 ? "1 force" : `${missingDirection.length} forces`} in Plan around it {gateOpen ? (missingDirection.length === 1 ? "goes" : "go") : missingDirection.length === 1 ? "still needs a direction" : "still need a direction"}:
+            {missingDirection.length === 1 ? "1 signal" : `${missingDirection.length} signals`} in Plan around it {gateOpen ? (missingDirection.length === 1 ? "goes" : "go") : missingDirection.length === 1 ? "still needs a direction" : "still need a direction"}:
           </span>
           {missingDirection.map((s, i) => (
             <span key={s.id}>
@@ -740,7 +740,7 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
           <span style={{ fontSize: 13.5, fontWeight: 600 }}>{trayHeading(signals.length, unplaced.length)}</span>
           <span style={{ fontSize: 12, color: "#6B7280" }}>
             {signals.length === 0
-              ? "Forces are added on Signals."
+              ? "Add signals on the Signals page."
               : unplaced.length
                 ? "Drag one onto the grid, or tap it and then tap where it belongs."
                 : critical.length < 2 && !lockAxes
@@ -757,7 +757,7 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
                 <button
                   key={s.id}
                   disabled={!ok}
-                  title={ok ? undefined : "Name both ends of this force on Signals first."}
+                  title={ok ? undefined : "Name both ends of this signal on Signals first."}
                   onPointerDown={(e) => ok && onPointerDown(e, s.id, true)}
                   onPointerMove={onPointerMove}
                   onPointerUp={onPointerUp}
@@ -793,7 +793,7 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
           <span style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 12, color: "#92400E" }}>
             {(() => {
               const n = unplaced.filter((s) => !hasPoles(s)).length;
-              return `${n} greyed-out ${n === 1 ? "force needs" : "forces need"} both ends named before ${n === 1 ? "it" : "they"} can be placed.`;
+              return `${n} greyed-out ${n === 1 ? "signal needs" : "signals need"} both ends named before ${n === 1 ? "it" : "they"} can be placed.`;
             })()}
             {onNavigate && (
               <button className="mx-link" onClick={() => onNavigate("/signals")}>

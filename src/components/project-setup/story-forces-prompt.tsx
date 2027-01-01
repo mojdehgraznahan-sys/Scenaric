@@ -48,14 +48,14 @@ export function StoryForcesPrompt({
   onFind: () => void;
 }) {
   if (!status?.available || !status.needed) return null;
-  const headline = status.neverSuggested ? "Your story hasn't been turned into forces yet." : `Your story changed on ${dateOf(status.storyUpdatedAt)}.`;
+  const headline = status.neverSuggested ? "Your story hasn't been turned into signals yet." : `Your story changed on ${dateOf(status.storyUpdatedAt)}.`;
   const label = busy ? "Finding…" : variant === "card" ? "Find what could shape my future" : "Find what's new";
 
   if (variant === "line") {
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-brand-orange100 bg-brand-orangeLight px-3.5 py-2.5 text-body text-brand-orange700">
         <span>
-          <b className="font-semibold">{headline}</b> The AI can suggest forces from what&apos;s new. You review each one; nothing you have changes.
+          <b className="font-semibold">{headline}</b> The AI can suggest signals from what&apos;s new. You review each one; nothing you have changes.
         </span>
         <Button variant="primary" size="sm" disabled={busy} onClick={onFind}>
           {busy ? <Icons.Loader size={12} className="animate-spin" /> : <Icons.Sparkle size={12} stroke="#fff" />} {label}

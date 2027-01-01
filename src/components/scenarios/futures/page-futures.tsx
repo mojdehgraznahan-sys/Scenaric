@@ -170,7 +170,7 @@ function PostcardCard({
 function GeneratingScreen({ xLabel, yLabel, targetYear, holding }: { xLabel: string; yLabel: string; targetYear: number; holding: boolean }) {
   const steps = [
     "Reading your knowledge base for grounded signals",
-    "Ranking driving forces by impact and uncertainty",
+    "Ranking signals by impact and uncertainty",
     `Confirming the two critical uncertainties: ${xLabel || "axis 1"} and ${yLabel || "axis 2"}`,
     `Writing four postcards from ${targetYear}`,
   ];

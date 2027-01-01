@@ -204,15 +204,15 @@ type SignalsTaskId =
 // doesn't, since finding signals is the point when the project has none yet.
 const SIGNALS_TASKS: { id: SignalsTaskId; label: string; group: "find" | "rank" | "sharpen" | "test" | null; requiresSignals?: boolean }[] = [
   { id: "suggest_signals", label: "Suggest signals", group: null },
-  { id: "scan_driving_forces", label: "Scan for driving forces (web)", group: null },
+  { id: "scan_driving_forces", label: "Scan the web for signals", group: null },
   { id: "research_supply_chain_geopolitics", label: "Research supply chain & geopolitics (web)", group: null },
   { id: "research_international_markets", label: "Research US & international markets (web)", group: null },
-  { id: "find_scan", label: "Scan for missing forces", group: "find" },
+  { id: "find_scan", label: "Scan for missing signals", group: "find" },
   { id: "find_oracle", label: "From my open questions", group: "find" },
   { id: "find_actors", label: "Profile my dependencies", group: "find" },
   { id: "find_worst_case", label: "Work back from my worst case", group: "find" },
   { id: "find_blind_spot", label: "Blind-spot sweep", group: "find" },
-  { id: "sharpen_force_or_event", label: "Force or event?", group: "sharpen", requiresSignals: true },
+  { id: "sharpen_force_or_event", label: "Signal or event?", group: "sharpen", requiresSignals: true },
   { id: "sharpen_split_compound", label: "Split compound signals", group: "sharpen", requiresSignals: true },
   { id: "sharpen_dedupe", label: "De-duplicate", group: "sharpen", requiresSignals: true },
   { id: "rank_impact", label: "Score impact", group: "rank", requiresSignals: true },
@@ -254,7 +254,7 @@ interface SignalsResultEntry {
 type MatrixTaskId = "explain_dot" | "check_independence" | "coverage_gaps" | "alternate_axis_pair" | "predetermined_elements" | "wildcards";
 
 const MATRIX_TASKS: { id: MatrixTaskId; label: string; needsDot: boolean; needsAxisPair: boolean }[] = [
-  { id: "explain_dot", label: "Why is this force where it is?", needsDot: true, needsAxisPair: false },
+  { id: "explain_dot", label: "Why is this signal where it is?", needsDot: true, needsAxisPair: false },
   { id: "check_independence", label: "Are my two selected axes truly independent?", needsDot: false, needsAxisPair: true },
   { id: "coverage_gaps", label: "What am I missing?", needsDot: false, needsAxisPair: false },
   { id: "alternate_axis_pair", label: "Suggest an alternate axis pair", needsDot: false, needsAxisPair: false },
@@ -538,7 +538,7 @@ function taskHint(label: string): string | undefined {
   if (l.includes("critical uncertaint")) return define("critical_uncertainty");
   if (l.includes("predetermined")) return define("predetermined");
   if (l.includes("wildcard")) return define("wildcard");
-  if (l.includes("driving force")) return define("force");
+  if (l.includes("signal")) return define("force");
   if (l.includes("robust")) return define("robust");
   if (l.includes("hedge")) return define("hedge");
   if (l.includes("focal question")) return define("focal_question");
@@ -2187,10 +2187,10 @@ export function AskAI({
                 <button
                   onClick={startWalk}
                   disabled={!walkForce || !!(walk && !walk.placed && walk.sigId === walkForce?.id)}
-                  title={!walkForce ? "Tap a force on the Matrix (on the grid or in the tray) first. Both its ends need names." : undefined}
+                  title={!walkForce ? "Tap a signal on the Matrix (on the grid or in the tray) first. Both its ends need names." : undefined}
                   className="mt-1 rounded-[10px] border border-brand-orange100 bg-brand-orangeLight px-3 py-2.5 text-left text-ui font-medium text-brand-orange700 transition-[border,background] duration-[120ms] hover:bg-[#FEEBD2] disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  {walkForce ? `Help me place "${walkForce.title}"` : "Help me place a force"}
+                  {walkForce ? `Help me place "${walkForce.title}"` : "Help me place a signal"}
                 </button>
 
                 <ScenarioChatPanel
@@ -2444,7 +2444,7 @@ export function AskAI({
               <Icons.Sparkle size={16} stroke="#F97316" />
               {sample
                 ? "Ask AI is off in the sample project. Use Make my own copy at the top of the page to get your own version, then ask the AI Analyst anything about it."
-                : "Open a project to ask the AI Analyst about it. Its answers are grounded in that project’s own forces, events and futures."}
+                : "Open a project to ask the AI Analyst about it. Its answers are grounded in that project’s own signals, events and futures."}
             </div>
               </>
             )}

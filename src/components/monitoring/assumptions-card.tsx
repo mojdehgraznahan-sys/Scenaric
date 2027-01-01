@@ -70,12 +70,12 @@ export function AssumptionsCard() {
         {pressured > 0 && <span className="rounded-full bg-danger-bg px-2 py-0.5 text-meta font-medium text-danger">{pressured} under pressure</span>}
       </div>
       <p className="mb-3 mt-0.5 text-ui leading-[1.5] text-muted-foreground">
-        Forces you expect to settle one way, so they hold in all four futures. If one starts going the other way, every future needs a second look.
+        Signals you expect to settle one way, so they hold in all four futures. If one starts going the other way, every future needs a second look.
       </p>
 
       {rows.length === 0 ? (
         <div className="rounded-[10px] border border-dashed border-border p-4 text-ui text-muted-foreground">
-          Nothing to watch yet. Forces you place in &ldquo;Plan around it&rdquo; (top-left of the{" "}
+          Nothing to watch yet. Signals you place in &ldquo;Plan around it&rdquo; (top-left of the{" "}
           <button className="border-none bg-transparent p-0 font-medium text-brand-orange700 hover:underline" onClick={() => navigate("/matrix")}>
             Matrix
           </button>

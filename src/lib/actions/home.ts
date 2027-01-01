@@ -80,7 +80,7 @@ async function sinceLastVisit(supabase: Supabase, projectId: string, userId: str
   if (c(scan)) items.push({ key: "scan", label: `${n(c(scan), "evidence change")} from the news scan`, route: "/monitoring" });
   if (c(found)) items.push({ key: "found", label: `${n(c(found), "new event")} found, waiting for review`, route: "/monitoring" });
   if (c(decisions)) items.push({ key: "decisions", label: `${n(c(decisions), "new decision")} waiting`, route: "/strategy" });
-  if (c(forces)) items.push({ key: "forces", label: `${n(c(forces), "force")} added`, route: "/signals" });
+  if (c(forces)) items.push({ key: "forces", label: `${n(c(forces), "signal")} added`, route: "/signals" });
   if (c(events)) items.push({ key: "events", label: `${n(c(events), "event")} added`, route: "/signals" });
   if (c(ratings)) items.push({ key: "ratings", label: `${n(c(ratings), "future")} re-rated, which can change the target`, route: "/futures" });
   return { since, items };

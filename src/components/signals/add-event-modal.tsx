@@ -261,15 +261,15 @@ export function AddEventModal({ open, onOpenChange, signals, preset, onSuggestFo
           </div>
 
           <div className="flex flex-col gap-2.5 rounded-[10px] border border-border bg-subtle p-3">
-            <span className="eyebrow">WHICH FORCE DOES IT PULL ON?</span>
-            {thinking && <span className="animate-pulse text-ui text-brand-orange700">✦ Finding the force this pulls on…</span>}
+            <span className="eyebrow">WHICH SIGNAL DOES IT PULL ON?</span>
+            {thinking && <span className="animate-pulse text-ui text-brand-orange700">✦ Finding the signal this pulls on…</span>}
             {!thinking && suggestion && !touched && sig && (
               <span className="text-ui leading-[1.5] text-[#7C2D12]">
                 ✦ Suggested: <b>{sig.title}</b>, toward <b>{slPole(sig, suggestion.side)}</b>. {suggestion.rationale}
               </span>
             )}
             {!thinking && !suggestion && !touched && title.trim().length >= 12 && (
-              <span className="text-xs text-muted-foreground">No clear match. Pick a force or leave it in the inbox to group later.</span>
+              <span className="text-xs text-muted-foreground">No clear match. Pick a signal or leave it in the inbox to group later.</span>
             )}
             <Select
               value={target?.sigId ?? "none"}

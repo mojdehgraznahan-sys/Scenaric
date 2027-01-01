@@ -56,10 +56,10 @@ export function Inbox({
     <section className="flex flex-col gap-3 rounded-xl border border-brand-orange100 bg-[#FFFBF5] p-3.5">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-sm font-semibold">{total > 0 ? `Not tied to a force yet · ${total}` : "Suggested forces to review"}</span>
+          <span className="text-sm font-semibold">{total > 0 ? `Not tied to a signal yet · ${total}` : "Suggested signals to review"}</span>
           {total > 0 && (
             <span className="text-xs text-[#7C2D12]">
-              {hasForces ? "Attach each event to a force it pulls on, or make a new force from it." : "Make a force from each event. Once you have forces, you can attach events to them too."}
+              {hasForces ? "Attach each event to a signal it pulls on, or make a new signal from it." : "Make a signal from each event. Once you have signals, you can attach events to them too."}
             </span>
           )}
         </div>
@@ -90,11 +90,11 @@ export function Inbox({
                       aria-expanded={attachingId === e.id}
                       onClick={() => setAttachingId((cur) => (cur === e.id ? null : e.id))}
                     >
-                      Attach to force
+                      Attach to signal
                     </Button>
                   )}
                   <Button variant={hasForces ? "ghost" : "soft"} size="sm" onClick={() => onNewForce(e)}>
-                    New force from this event
+                    New signal from this event
                   </Button>
                 </span>
               </div>
@@ -193,7 +193,7 @@ function AttachPanel({
     <div className="flex flex-col gap-2 rounded-[8px] border border-dashed border-border bg-bg p-2.5 text-ui leading-[1.45]">
       {!choosing && phase === "loading" && (
         <span className="text-text-3">
-          Finding the closest force…{" "}
+          Finding the closest signal…{" "}
           <button className={link} onClick={() => setChoosing(true)}>
             Choose one myself
           </button>
@@ -210,10 +210,10 @@ function AttachPanel({
               {saving ? "Attaching…" : "Attach"}
             </Button>
             <button className={link} onClick={() => setChoosing(true)}>
-              Choose another force
+              Choose another signal
             </button>
             <button className={link} onClick={onNewForce}>
-              New force instead
+              New signal instead
             </button>
           </span>
         </>
@@ -221,14 +221,14 @@ function AttachPanel({
       {!choosing && (phase === "none" || phase === "error") && (
         <>
           <span className={phase === "error" ? "text-warning" : undefined}>
-            {phase === "none" ? "None of your forces fits this event closely." : "Couldn't get a suggestion right now."} You can make a new force from it, or pick a force yourself.
+            {phase === "none" ? "None of your signals fits this event closely." : "Couldn't get a suggestion right now."} You can make a new signal from it, or pick a signal yourself.
           </span>
           <span className="flex flex-wrap items-center gap-2">
             <Button variant="primary" size="sm" onClick={onNewForce}>
-              New force from this event
+              New signal from this event
             </Button>
             <button className={link} onClick={() => setChoosing(true)}>
-              Choose a force myself
+              Choose a signal myself
             </button>
           </span>
         </>
@@ -319,7 +319,7 @@ export function GroupProposals({
         return (
           <div key={p.id} className={cn("flex flex-col gap-2.5 rounded-[10px] border border-brand-orange100 bg-white p-3", p.status === "dismissed" && "opacity-55")}>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-2xs text-brand-orange700">PROPOSED FORCE</span>
+              <span className="font-mono text-2xs text-brand-orange700">PROPOSED SIGNAL</span>
               {p.category && <Chip category={p.category} className="px-[7px] py-px text-2xs" />}
               {p.source && p.source !== "inbox" && (
                 <span
@@ -362,11 +362,11 @@ export function GroupProposals({
             <div className="text-xs leading-[1.5] text-muted-foreground">{p.rationale}</div>
             {one && <div className="text-meta text-warning">These only pull one way. Once it&apos;s created, use ✦ Suggest on the empty side.</div>}
             {p.status !== "proposed" ? (
-              stateLabel(p, "FORCE CREATED")
+              stateLabel(p, "SIGNAL CREATED")
             ) : (
               <div className="flex gap-1.5">
                 <Button variant="primary" size="sm" disabled={workingId === p.id} onClick={() => onConfirm(p)}>
-                  Create force
+                  Create signal
                 </Button>
                 <Button variant="ghost" size="sm" disabled={workingId === p.id} onClick={() => onDismiss(p)}>
                   Dismiss
@@ -383,7 +383,7 @@ export function GroupProposals({
         const poleLabel = p.target_side === "a" ? s.poleA : s.poleB;
         return (
           <div key={p.id} className={cn("flex flex-col gap-1.5 rounded-[10px] border border-border bg-white p-3", p.status === "dismissed" && "opacity-55")}>
-            <span className="font-mono text-2xs text-text-3">ATTACH TO EXISTING FORCE</span>
+            <span className="font-mono text-2xs text-text-3">ATTACH TO EXISTING SIGNAL</span>
             <span className="text-body font-semibold leading-[1.35]">{e.title}</span>
             <span className="text-xs text-muted-foreground">
               pulls <b className="font-semibold text-brand-dark">{s.title}</b> toward <b className="font-semibold text-brand-dark">{poleLabel}</b>
@@ -406,7 +406,7 @@ export function GroupProposals({
       })}
       {leftoverEventIds.length > 0 && (
         <div className="text-xs leading-[1.5] text-[#7C2D12]">
-          Couldn&apos;t place: {leftoverEventIds.map((id) => evById(id)?.title).filter(Boolean).join(" · ")}. Use Attach to force or New force from this event on each one above.
+          Couldn&apos;t place: {leftoverEventIds.map((id) => evById(id)?.title).filter(Boolean).join(" · ")}. Use Attach to signal or New signal from this event on each one above.
         </div>
       )}
     </div>

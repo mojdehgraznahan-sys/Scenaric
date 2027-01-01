@@ -253,7 +253,7 @@ export function PageMonitoring() {
 
   const resolveDiscoveryForce = (forceId: string, side: "a" | "b" | null) => {
     const signal = signalById.get(forceId);
-    if (!signal) return { forceTitle: "(unknown force)", poleText: "" };
+    if (!signal) return { forceTitle: "(deleted signal)", poleText: "" };
     return { forceTitle: signal.title, poleText: side ? slPole(signal, side) : signal.poleB };
   };
 
@@ -591,11 +591,11 @@ export function PageMonitoring() {
                 <div className="mb-2.5 rounded-[10px] border border-warning-border bg-warning-bg p-3">
                   <div className="text-ui font-semibold text-warning">Your frame may be missing something</div>
                   <div className="mt-[3px] text-ui leading-[1.5] text-[#78350F]">
-                    {unfitDiscoveries.length} new events fit no existing force. Add the force, then check in the Matrix whether it should become an axis.
+                    {unfitDiscoveries.length} new events fit no existing signal. Add the signal, then check in the Matrix whether it should become an axis.
                   </div>
                   <div className="mt-2 flex gap-1.5">
                     <Button variant="ghost" size="sm" className="bg-white" onClick={() => navigate("/signals")}>
-                      Add force
+                      Add signal
                     </Button>
                     <Button variant="ghost" size="sm" className="bg-white" onClick={() => navigate("/matrix")}>
                       Review axes
@@ -620,7 +620,7 @@ export function PageMonitoring() {
                           <DcScenarioDots scenarioIds={n.proposed_scenarios} targetId={target?.id ?? null} scenarios={scenariosLite} />
                         </>
                       ) : (
-                        <div className="text-[12px] text-warning">Fits no force. {n.proposal}</div>
+                        <div className="text-[12px] text-warning">Fits no signal. {n.proposal}</div>
                       )}
                       {n.dc_status === "pending" ? (
                         <div className="flex gap-1.5">

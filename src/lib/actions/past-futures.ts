@@ -78,7 +78,7 @@ export async function restorePastFutures(projectId: string, axesId: string): Pro
   if (axesError) throw axesError;
   if (!axes) throw new ValidationError("That set of futures isn't in this project.");
   if (!axes.x_signal_id || !axes.y_signal_id) {
-    throw new ValidationError("One of the two forces this set was built on has been deleted, so it can't be brought back.");
+    throw new ValidationError("One of the two signals this set was built on has been deleted, so it can't be brought back.");
   }
 
   // Order matters for a half-finished restore: archive the live set first, so a failure part-way

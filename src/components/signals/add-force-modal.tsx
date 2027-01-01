@@ -126,7 +126,7 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
       onOpenChange(false);
     } catch (err) {
       console.error("[signals] failed to add force", err);
-      setError("Couldn't add the force. Try again.");
+      setError("Couldn't add the signal. Try again.");
     } finally {
       setSubmitting(false);
     }
@@ -142,15 +142,15 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
     >
       <DialogContent className="max-w-[500px] p-6">
         <div className="mb-1">
-          <DialogTitle className="text-lg font-semibold tracking-[-0.01em]">{forEvent ? "New force from this event" : "Add a force"}</DialogTitle>
+          <DialogTitle className="text-lg font-semibold tracking-[-0.01em]">{forEvent ? "New signal from this event" : "Add a signal"}</DialogTitle>
           <div className="mt-1 text-ui text-muted-foreground">
-            A force can go two ways over your horizon. Name both, and events will pull toward one or the other.
+            A signal can go two ways over your horizon. Name both, and events will pull toward one or the other.
           </div>
           {forEvent && (
             <div className="mt-2.5 rounded-[8px] border border-border bg-bg px-3 py-2 text-ui leading-[1.45]">
               <span className="text-text-3">Event: </span>
               <span className="font-medium text-brand-dark">{forEvent.title}</span>
-              {draftState === "drafting" && <div className="mt-1 text-text-3">Drafting a force from this event… You can start typing your own.</div>}
+              {draftState === "drafting" && <div className="mt-1 text-text-3">Drafting a signal from this event… You can start typing your own.</div>}
               {draftState === "drafted" && <div className="mt-1 text-text-3">The AI drafted this. Check the wording before you save.</div>}
               {draftState === "failed" && <div className="mt-1 text-warning">Couldn&apos;t draft one. Fill it in yourself.</div>}
             </div>
@@ -159,7 +159,7 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
         <div className="flex flex-col gap-3.5">
           <div>
             <Label htmlFor="force-title" className="mb-1.5 block text-xs">
-              Force
+              Signal
             </Label>
             <Input
               id="force-title"
@@ -194,7 +194,7 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
           </div>
           <SteepPicker
             value={category}
-            label="Force category"
+            label="Signal category"
             onChange={(c) => {
               touch();
               setCategory(c);
@@ -246,7 +246,7 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
               Cancel
             </Button>
             <Button variant="primary" disabled={!ok} onClick={submit}>
-              {submitting ? "Adding…" : forEvent ? "Create force and link event" : "Add force"}
+              {submitting ? "Adding…" : forEvent ? "Create signal and link event" : "Add signal"}
             </Button>
           </div>
         </div>

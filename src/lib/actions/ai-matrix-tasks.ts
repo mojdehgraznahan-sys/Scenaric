@@ -73,7 +73,7 @@ export async function explainSelectedDot(projectId: string, signalId: string): P
   if (signalError) throw signalError;
   if (placementError) throw placementError;
   if (!placement || !placement.confirmed) {
-    throw new ValidationError("Place this force on the grid first (or confirm it by dragging it), then ask again.");
+    throw new ValidationError("Place this signal on the grid first (or confirm it by dragging it), then ask again.");
   }
 
   const choiceTitleById = new Map(choices.map((c) => [c.id, c.title]));
@@ -362,7 +362,7 @@ async function summarizePredetermined(projectId: string): Promise<BucketSummaryR
     listStrategicChoices(projectId, { includeArchived: true }),
   ]);
   if (placementsError) throw placementsError;
-  if (placements.length === 0) return { count: 0, summary: "No predetermined forces yet." };
+  if (placements.length === 0) return { count: 0, summary: "Nothing in Plan around it yet." };
 
   const { data: signals, error: signalsError } = await supabase
     .from("signals")

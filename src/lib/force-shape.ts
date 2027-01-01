@@ -56,8 +56,8 @@ export function forceShapeProblem(title: string, poleA: string, poleB: string): 
 // case, and saying it twice on one screen reads as two separate complaints about one problem.
 export const FORCE_SHAPE_REASON: Record<Exclude<ForceShapeProblem, "weak_poles">, string> = {
   direction:
-    "This already says which way things go, so there is nothing left to be uncertain about. A force names what varies — the direction is what you bet on afterwards.",
-  year: "This names a dated occasion rather than something that varies over your horizon. The date belongs to an event that would move a force, not to the force itself.",
+    "This already says which way things go, so there is nothing left to be uncertain about. A signal names what varies. The direction is what you bet on afterwards.",
+  year: "This names a dated occasion rather than something that varies over your horizon. The date belongs to an event that would move a signal, not to the signal itself.",
 };
 
 /* ───────────────────────── the cached verdict ───────────────────────── */

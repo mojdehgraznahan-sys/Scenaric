@@ -90,11 +90,11 @@ export async function getProjectDashboard(projectId: string): Promise<ProjectDas
     kpis: {
       signals: {
         value: signals.length,
-        sub: signals.length > 0 ? `+${signalsThisWeek} this week` : "Add your first force",
+        sub: signals.length > 0 ? `+${signalsThisWeek} this week` : "Add your first signal",
       },
       events: {
         value: events.length,
-        sub: events.length === 0 ? "Add your first event" : inboxCount > 0 ? `${inboxCount} not tied to a force yet` : "All tied to forces",
+        sub: events.length === 0 ? "Add your first event" : inboxCount > 0 ? `${inboxCount} not tied to a signal yet` : "All tied to signals",
       },
       scenarios: {
         value: scenarios.length,

@@ -217,7 +217,7 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
       navigate("/signals");
     } catch (err) {
       console.error("[settings] suggest forces failed", err);
-      toast("Couldn't suggest forces right now. Try again, or use Suggest forces on Signals.");
+      toast("Couldn't suggest signals right now. Try again, or use Suggest signals on the Signals page.");
       setFindingForces(false);
     }
   };

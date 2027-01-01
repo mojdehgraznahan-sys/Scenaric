@@ -453,14 +453,14 @@ export function PageSignals() {
     try {
       const r = await suggestForces(projectId);
       await refreshForceProposals();
-      if (r.created === 0) showToast("No new forces to suggest right now.");
+      if (r.created === 0) showToast("No new signals to suggest right now.");
       else {
         const parts = [r.fromStory && `${r.fromStory} from your story`, r.fromKnowledgeBase && `${r.fromKnowledgeBase} from your Knowledge Base`, r.widerView && `${r.widerView} wider view`].filter(Boolean);
-        showToast(`${r.created} suggested force${r.created === 1 ? "" : "s"} to review (${parts.join(", ")}).`);
+        showToast(`${r.created} suggested signal${r.created === 1 ? "" : "s"} to review (${parts.join(", ")}).`);
       }
     } catch (err) {
       console.error("[signals] suggest forces failed", err);
-      showToast("Couldn't suggest forces. Try again.");
+      showToast("Couldn't suggest signals. Try again.");
     } finally {
       setSuggestingForces(false);
       setStoryCheck((n) => n + 1);
@@ -475,7 +475,7 @@ export function PageSignals() {
     try {
       const r = await draftEventsForForce(projectId, sig.id);
       await refreshEventProposals();
-      if (r.created === 0) showToast("Nothing new to suggest for this force right now.");
+      if (r.created === 0) showToast("Nothing new to suggest for this signal right now.");
     } catch (err) {
       console.error("[signals] suggest events failed", err);
       showToast("Couldn't suggest events. Try again.");
@@ -585,7 +585,7 @@ export function PageSignals() {
       });
       setNewForceEvent(null);
       await Promise.all([store.refreshSignals(projectId), store.refreshEvents(projectId)]);
-      showToast("Force created and the event linked to it.");
+      showToast("Signal created and the event linked to it.");
       // Same background scoring every new force gets (store.createSignal).
       scoreOneSignal(projectId, signalId)
         .then(() => store.refreshSignals(projectId))
@@ -601,7 +601,7 @@ export function PageSignals() {
       poleB: input.poleB,
       body: input.body,
     });
-    showToast("Force added.");
+    showToast("Signal added.");
   };
 
   const onSuggestForInbox = React.useCallback(
@@ -673,16 +673,16 @@ export function PageSignals() {
           <div className="min-w-0">
             <h1 className={PAGE_TITLE}>Signals</h1>
             <div className={PAGE_SUBTITLE}>
-              Add what&apos;s happening, or what could. Each <Term id="event">event</Term> pulls on a <Term id="force">force</Term>, and every force can go{" "}
+              Add what&apos;s happening, or what could. Each <Term id="event">event</Term> pulls on a <Term id="force">signal</Term>, and every signal can go{" "}
               <Term id="poles">two ways</Term>.
             </div>
           </div>
           <div className="flex flex-shrink-0 gap-2">
             <Button variant="soft" size="sm" disabled={suggestingForces} className={cn(suggestingForces && "animate-pulse")} onClick={onSuggestForces}>
-              {suggestingForces ? "Suggesting…" : "✦ Suggest forces"}
+              {suggestingForces ? "Suggesting…" : "✦ Suggest signals"}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setAddingForce(true)}>
-              Add force
+              Add signal
             </Button>
             <Button
               variant="primary"
@@ -702,8 +702,8 @@ export function PageSignals() {
         {kbForceProposals.length > 0 && (
           <div className="rounded-[10px] border border-border bg-bg px-3.5 py-2.5 text-ui leading-[1.5] text-muted-foreground">
             <span className="font-medium text-brand-dark">From your Knowledge Base:</span>{" "}
-            {kbForceProposals.length} force{kbForceProposals.length === 1 ? "" : "s"} drawn from {kbGroundedInsightIds.size} of {totalInsightCount}{" "}
-            insights are waiting for review below. Confirm a force to see its suggested events. Check the wording before you place them on the matrix.
+            {kbForceProposals.length} signal{kbForceProposals.length === 1 ? "" : "s"} drawn from {kbGroundedInsightIds.size} of {totalInsightCount}{" "}
+            insights are waiting for review below. Confirm a signal to see its suggested events. Check the wording before you place them on the matrix.
             {totalInsightCount > kbGroundedInsightIds.size && (
               <>
                 {" "}
@@ -775,8 +775,8 @@ export function PageSignals() {
         )}
 
         <div className="flex flex-wrap items-baseline gap-2.5">
-          <span className="whitespace-nowrap text-sm font-semibold">Forces · {forces.length}</span>
-          <span className="text-xs text-text-3">Each force can go two ways. Events show which way it&apos;s being pulled.</span>
+          <span className="whitespace-nowrap text-sm font-semibold">Signals · {forces.length}</span>
+          <span className="text-xs text-text-3">Each signal can go two ways. Events show which way it&apos;s being pulled.</span>
         </div>
         <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
           {forces.map((s) => (
@@ -813,7 +813,7 @@ export function PageSignals() {
             />
           ))}
         </div>
-        {!initialLoading && forces.length === 0 && <div className="text-ui text-text-3">No forces in this category yet.</div>}
+        {!initialLoading && forces.length === 0 && <div className="text-ui text-text-3">No signals in this category yet.</div>}
 
         {/* Suggestions/Scores (Ask AI's Find/Rank review queues) sit below Forces, not above —
             they populate a beat after first paint (a separate fetch each), and rendering them
@@ -828,7 +828,7 @@ export function PageSignals() {
                   <div className="min-w-0 flex-1">
                     <div className="text-body font-semibold text-brand-dark">{s.title}</div>
                     <div className="eyebrow mt-0.5 flex items-center gap-1.5">
-                      <span className="rounded bg-subtle px-1.5 py-0.5 font-medium text-text-2">{s.category ? "Driving force" : "Key force"}</span>
+                      <span className="rounded bg-subtle px-1.5 py-0.5 font-medium text-text-2">{s.category ? "Broad signal" : "Local signal"}</span>
                       <span>{s.category ?? s.actor_type}</span>
                     </div>
                     <div className="mt-1 text-xs text-muted-foreground">{s.body}</div>

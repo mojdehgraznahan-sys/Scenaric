@@ -581,7 +581,7 @@ export async function generateForPole(projectId: string, signalId: string, side:
     return true;
   });
   if (drafts.length === 0) {
-    return { sufficientEvidence: false, gap: "Everything found is already on your Signals page, under this force or another one.", proposals: [] };
+    return { sufficientEvidence: false, gap: "Everything found is already on your Signals page, under this signal or another one.", proposals: [] };
   }
 
   const { data: inserted, error: insertError } = await supabase

@@ -21,10 +21,10 @@ describe("placeableForceCount", () => {
 
 describe("trayHeading", () => {
   it("says there are no forces instead of all placed", () => {
-    expect(trayHeading(0, 0)).toBe("No forces yet");
+    expect(trayHeading(0, 0)).toBe("No signals yet");
   });
   it("lists what's left to place, or that all are placed", () => {
     expect(trayHeading(5, 2)).toBe("To place (2)");
-    expect(trayHeading(5, 0)).toBe("All forces placed");
+    expect(trayHeading(5, 0)).toBe("All signals placed");
   });
 });
