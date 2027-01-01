@@ -17,6 +17,7 @@ import { runStructured } from "@/lib/ai/client";
 import { PERSONA_SCENARIO_STORYTELLER } from "@/lib/ai/personas";
 import { createClient } from "@/lib/supabase/server";
 import { chainSize, spread, yearOptions, MAX_PER_YEAR } from "@/lib/scenarios/backcast";
+import { checkChainSteps } from "@/lib/scenarios/chain-evidence";
 import { listChoicesByExposure } from "./choices";
 import type { Database } from "@/lib/supabase/types";
 
@@ -34,6 +35,9 @@ interface ScenarioContext {
   yLabel: string;
   xPole: string;
   yPole: string;
+  // Which end of each axis signal this future takes (a = pole_a, b = pole_b), so the chain can
+  // reuse the Signals events that push toward those ends (Phase 4 of the signals/events plan).
+  axisEnds: { signalId: string; side: "a" | "b"; pole: string }[];
 }
 
 // Every generate-* call needs this scenario's real axis-pole wording. No pole-label column
@@ -97,6 +101,10 @@ async function loadScenarioContext(scenarioId: string): Promise<ScenarioContext>
   const xPole = xSignal ? (xHi ? xSignal.pole_b : xSignal.pole_a) ?? "" : "";
   const yPole = ySignal ? (yHi ? ySignal.pole_b : ySignal.pole_a) ?? "" : "";
 
+  const axisEnds: ScenarioContext["axisEnds"] = [];
+  if (xSignal && xSignalId) axisEnds.push({ signalId: xSignalId, side: xHi ? "b" : "a", pole: xPole });
+  if (ySignal && ySignalId) axisEnds.push({ signalId: ySignalId, side: yHi ? "b" : "a", pole: yPole });
+
   return {
     scenario,
     project: { name: project.name, focalQuestion: project.refined_focal_question ?? project.focal_question, horizon: project.horizon },
@@ -105,6 +113,7 @@ async function loadScenarioContext(scenarioId: string): Promise<ScenarioContext>
     yLabel,
     xPole,
     yPole,
+    axisEnds,
   };
 }
 
@@ -370,8 +379,16 @@ const ChainEventSchema = z.object({
   indicator: z.string(),
   threshold: z.string(),
   influence: z.enum(["high", "some", "none"]),
+  basis: z.enum(["evidence", "new", "imagined"]),
+  from_event_id: z.string().nullable(),
 });
 const ChainSchema = z.object({ events: z.array(ChainEventSchema) });
+
+// At most this many "imagined" steps per chain — enough to widen the view, never so many that
+// the chain stops resting on what the team knows.
+const MAX_IMAGINED_STEPS = 2;
+// The evidence handed to the AI: the events that push toward this future's two axis ends.
+const MAX_EVIDENCE = 12;
 
 const CHAIN_TASK_PROMPT = `${PERSONA_SCENARIO_STORYTELLER}
 
@@ -384,7 +401,23 @@ happened, and use them to make each step plausible and concrete.
 Input: { focal_question: string, start_year: number, target_year: number, event_count: number,
   scenario: { name: string, end_state_story: string },
   strategic_choices: [{ title, detail, forces }] /* the choices at stake for this team, most
-    exposed first; "forces" is how many driving forces would change that choice. May be empty. */ }
+    exposed first; "forces" is how many driving forces would change that choice. May be empty. */,
+  evidence_events: [{ id, title, toward, window }] /* events the team already kept that push
+    toward THIS future's ends ("toward" names the end). May be empty. */,
+  already_happened: [{ title, toward }] /* developments that have already happened, pushing this
+    way — context for the first steps, never steps themselves */,
+  wildcards: [{ id, title }] /* unlikely, high-impact events the team named. May be empty. */ }
+
+Build on the evidence, then imagine the rest:
+- The chain grows out of the team's own evidence. Where an evidence_events item genuinely belongs
+  on this path, use it as a step: basis "evidence", from_event_id = its id, title copied EXACTLY.
+  Use each id at most once. Never force one in where it doesn't fit the causal path.
+- A wildcard may be a turning point if this future plausibly turns on it: basis "evidence",
+  from_event_id = its id, title copied exactly.
+- At most ${MAX_IMAGINED_STEPS} steps with basis "imagined": a development nobody on the team wrote
+  down and that appears nowhere in the input — the kind of thing a team misses because it's
+  outside their usual view. Still concrete and plausible, never fantasy; its analog matters most.
+- Every other step: basis "new", from_event_id null.
 
 Rules:
 - Produce exactly event_count events.
@@ -402,7 +435,8 @@ Rules:
   a chain this team can act on beats a chain that merely happens to them.
 
 Output schema: { events: [{ year: number, title: string, why: string, analog: string,
-  forces: string[1-2], indicator: string, threshold: string, influence: "high"|"some"|"none" }] }
+  forces: string[1-2], indicator: string, threshold: string, influence: "high"|"some"|"none",
+  basis: "evidence"|"new"|"imagined", from_event_id: string | null }] }
   (exactly event_count items)`;
 
 export interface ChainEventResult {
@@ -420,6 +454,10 @@ export interface ChainEventResult {
   impact: number | null;
   createdBy: "ai" | "user";
   links: string[];
+  /** What the step rests on (0081): an event kept on Signals, a new step, or an imagined one. */
+  basis: "evidence" | "new" | "imagined" | null;
+  /** For an evidence step, the Signals event it is (chain_events.promoted_event_id). */
+  fromEventId: string | null;
 }
 
 // Shared by generateChain and futures.ts's getChainEvents/saveChainEvents — chain_event_links
@@ -457,7 +495,70 @@ export async function attachLinks(supabase: ReturnType<typeof createClient>, row
       impact: r.impact,
       createdBy: r.created_by,
       links: linksByFrom.get(r.id) ?? [],
+      // Undefined until 0081 has run.
+      basis: r.basis ?? null,
+      fromEventId: r.basis === "evidence" ? r.promoted_event_id : null,
     }));
+}
+
+// The evidence a chain builds on (Phase 4): the events the team kept on Signals that push toward
+// THIS future's two axis ends — the Matrix headline for each end first, then the highest impact.
+// Events that already happened are context for the first steps, not steps (a step's year is
+// always after this year). Chain-made events are left out: they belong to some future's chain.
+interface ChainEvidence {
+  evidence: { id: string; title: string; toward: string; window: string | null }[];
+  alreadyHappened: { title: string; toward: string }[];
+  wildcards: { id: string; title: string }[];
+}
+
+async function loadChainEvidence(supabase: ReturnType<typeof createClient>, ctx: ScenarioContext): Promise<ChainEvidence> {
+  const projectId = ctx.scenario.project_id;
+  const none: ChainEvidence = { evidence: [], alreadyHappened: [], wildcards: [] };
+  const [linksRes, headlinesRes, wildcardsRes] = await Promise.all([
+    ctx.axisEnds.length
+      ? supabase.from("event_signal_links").select("event_id, signal_id, side").eq("project_id", projectId).in("signal_id", ctx.axisEnds.map((e) => e.signalId))
+      : Promise.resolve({ data: [] as { event_id: string; signal_id: string; side: "a" | "b" | null }[], error: null }),
+    supabase.from("axis_headlines").select("signal_id, side, event_id").eq("project_id", projectId),
+    supabase.from("events").select("id, title").eq("project_id", projectId).eq("is_wildcard", true).eq("status", "possible").neq("created_via", "chain").limit(6),
+  ]);
+  if (linksRes.error || headlinesRes.error || wildcardsRes.error) {
+    console.error("[futures] couldn't load the evidence for a chain", linksRes.error ?? headlinesRes.error ?? wildcardsRes.error);
+    return none;
+  }
+
+  // Only events pushing toward the end this future takes on each axis.
+  const poleFor = new Map(ctx.axisEnds.map((e) => [`${e.signalId}:${e.side}`, e.pole]));
+  const toward = new Map<string, string>();
+  for (const l of linksRes.data) {
+    const pole = l.side ? poleFor.get(`${l.signal_id}:${l.side}`) : undefined;
+    if (pole && !toward.has(l.event_id)) toward.set(l.event_id, pole);
+  }
+  const headlineIds = new Set(headlinesRes.data.filter((h) => poleFor.has(`${h.signal_id}:${h.side}`)).map((h) => h.event_id));
+
+  let events: { id: string; title: string; status: string; window_label: string | null; impact: number | null; created_via: string }[] = [];
+  if (toward.size > 0) {
+    const { data, error } = await supabase
+      .from("events")
+      .select("id, title, status, window_label, impact, created_via")
+      .eq("project_id", projectId)
+      .in("id", Array.from(toward.keys()));
+    if (error) {
+      console.error("[futures] couldn't load the evidence events for a chain", error);
+      return none;
+    }
+    events = data.filter((e) => e.created_via !== "chain");
+  }
+  const rank = (e: (typeof events)[number]) => (headlineIds.has(e.id) ? 100 : 0) + (e.impact ?? 0);
+  const possible = events.filter((e) => e.status === "possible").sort((x, y) => rank(y) - rank(x));
+  const happened = events.filter((e) => e.status === "observed").sort((x, y) => rank(y) - rank(x));
+
+  const evidence = possible.slice(0, MAX_EVIDENCE).map((e) => ({ id: e.id, title: e.title, toward: toward.get(e.id)!, window: e.window_label }));
+  const taken = new Set(evidence.map((e) => e.id));
+  return {
+    evidence,
+    alreadyHappened: happened.slice(0, 6).map((e) => ({ title: e.title, toward: toward.get(e.id)! })),
+    wildcards: wildcardsRes.data.filter((w) => !taken.has(w.id)).slice(0, 4),
+  };
 }
 
 export async function generateChain(scenarioId: string, targetYear: number): Promise<ChainEventResult[]> {
@@ -466,7 +567,10 @@ export async function generateChain(scenarioId: string, targetYear: number): Pro
   const startYear = new Date().getFullYear();
   const eventCount = chainSize(targetYear - startYear);
 
-  const { data: postcard } = await supabase.from("scenario_postcards").select("story").eq("scenario_id", scenarioId).maybeSingle();
+  const [{ data: postcard }, evidence] = await Promise.all([
+    supabase.from("scenario_postcards").select("story").eq("scenario_id", scenarioId).maybeSingle(),
+    loadChainEvidence(supabase, ctx),
+  ]);
 
   const output = await runStructured({
     step: "futures.generate_chain",
@@ -479,16 +583,21 @@ export async function generateChain(scenarioId: string, targetYear: number): Pro
       event_count: eventCount,
       scenario: { name: ctx.scenario.name, end_state_story: postcard?.story ?? ctx.scenario.summary ?? "" },
       strategic_choices: ctx.choices,
+      evidence_events: evidence.evidence,
+      already_happened: evidence.alreadyHappened,
+      wildcards: evidence.wildcards,
     },
     schema: ChainSchema,
     effort: "high",
     thinking: true,
   });
 
-  let events = output.events
-    .slice(0, eventCount)
-    .map((e) => ({ ...e, year: Math.max(startYear + 1, Math.min(targetYear, Math.round(e.year))) }))
-    .sort((a, b) => a.year - b.year);
+  // Never trust the ids or labels blindly (chain-evidence.ts): an evidence step must name an event
+  // that was offered, each at most once, and keeps that event's own wording; imagined steps are capped.
+  const offered = new Map([...evidence.evidence, ...evidence.wildcards].map((e) => [e.id, e.title]));
+  const checked = checkChainSteps(output.events.slice(0, eventCount), offered, MAX_IMAGINED_STEPS);
+
+  let events = checked.map((e) => ({ ...e, year: Math.max(startYear + 1, Math.min(targetYear, Math.round(e.year))) })).sort((a, b) => a.year - b.year);
 
   const counts = new Map<number, number>();
   events.forEach((e) => counts.set(e.year, (counts.get(e.year) ?? 0) + 1));
@@ -517,11 +626,51 @@ export async function generateChain(scenarioId: string, targetYear: number): Pro
   });
   if (error) throw error;
 
+  // save_chain returns the steps in the order sent (by year, then position), so row i is step i.
+  // Evidence steps point at their Signals event, so Monitoring tracks that event for this future
+  // instead of a copy; the sync never rewords an event the chain didn't make.
+  await markChainBasis(supabase, ctx.scenario.project_id, rows, events);
+
   // Monitoring tracks this future's chain (0070). Best-effort: never fails the generation.
   await syncChainQuietly(supabase, ctx.scenario.project_id, scenarioId, targetYear);
   revalidatePath("/storyline");
   revalidatePath("/monitoring");
-  return attachLinks(supabase, rows);
+  const { data: fresh, error: freshError } = await supabase
+    .from("chain_events")
+    .select("*")
+    .eq("scenario_id", scenarioId)
+    .eq("target_year", targetYear)
+    .order("year")
+    .order("sort");
+  return attachLinks(supabase, freshError ? rows : fresh);
+}
+
+async function markChainBasis(
+  supabase: ReturnType<typeof createClient>,
+  projectId: string,
+  rows: RawChainEventRow[],
+  steps: { basis: "evidence" | "new" | "imagined"; from_event_id: string | null }[]
+): Promise<void> {
+  if (rows.length !== steps.length) {
+    console.error("[futures] chain rows and steps don't line up; skipping the evidence links", rows.length, steps.length);
+    return;
+  }
+  for (let i = 0; i < rows.length; i++) {
+    const id = steps[i].from_event_id;
+    if (!id) continue;
+    const { error } = await supabase.from("chain_events").update({ promoted_event_id: id }).eq("id", rows[i].id).eq("project_id", projectId);
+    if (error) console.error("[futures] couldn't link a chain step to its Signals event", rows[i].id, error.message);
+  }
+  // The labels need 0081; before it runs they're simply missing.
+  for (const basis of ["evidence", "new", "imagined"] as const) {
+    const ids = rows.filter((_, i) => steps[i].basis === basis).map((r) => r.id);
+    if (ids.length === 0) continue;
+    const { error } = await supabase.from("chain_events").update({ basis }).eq("project_id", projectId).in("id", ids);
+    if (error) {
+      console.error("[futures] couldn't label chain steps (needs migration 0081)", error.message);
+      return;
+    }
+  }
 }
 
 // ─────────────────────── Orchestrator ───────────────────────

@@ -12,6 +12,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { chainEventScore, chainEventTier, LIKELIHOOD_LABELS, IMPACT_LABELS, MAX_PER_YEAR } from "@/lib/scenarios/backcast";
 import type { ChainEventResult } from "@/lib/actions/ai-futures";
+import { ChainStepBadge, chainBasisSummary } from "@/components/scenarios/chain-basis";
 import { StoryForm, INFLUENCE_LABELS, blankChainEvent, type StoryFormInit } from "@/components/scenarios/chain-form";
 import { applyEdit, insertNewEvent, removeEvent, sortSequence, swapWithNeighbour, toggleLink as toggleChainLink } from "@/lib/scenarios/chain-ops";
 
@@ -368,6 +369,7 @@ export function StoryChain({
           </span>
         </div>
         <div className="line-clamp-3 text-body font-semibold leading-[1.35] text-brand-dark">{e.title}</div>
+        <ChainStepBadge basis={e.basis} />
         {linked && (
           <span className="text-meta font-semibold" style={{ color }}>
             ✓ Linked
@@ -416,6 +418,7 @@ export function StoryChain({
               <span className="text-ui text-text-1">
                 <b>{evs.length}</b> events · {rankedN} rated
               </span>
+              {chainBasisSummary(evs) && <span className="text-meta text-muted-foreground">{chainBasisSummary(evs)}</span>}
               <span className="flex items-center gap-3 text-meta text-muted-foreground">
                 <span className="flex items-center gap-[5px]">
                   <svg width="22" height="8">
@@ -621,7 +624,7 @@ export function StoryChain({
                 suggestions={suggestions}
                 onCancel={() => setForm(null)}
                 onSave={(f) => {
-                  const fe: ChainEventResult = { ...f };
+                  const fe: ChainEventResult = { basis: null, fromEventId: null, ...f };
                   if (editing) {
                     const old = evs[idx.get(f.id) ?? -1];
                     if (old && old.year !== f.year && count(f.year, f.id) >= MAX_PER_YEAR) return full(f.year);
@@ -672,6 +675,14 @@ export function StoryChain({
                       </span>
                       <span className="text-body leading-[1.55] text-brand-dark">{selEv.why}</span>
                     </div>
+                  )}
+                  {selEv.basis === "evidence" && (
+                    <div className="text-meta leading-[1.45] text-info">
+                      An event you kept on Signals. Editing it here changes this chain only; Signals keeps your wording.
+                    </div>
+                  )}
+                  {selEv.basis === "imagined" && (
+                    <div className="text-meta leading-[1.45] text-[#6D28D9]">Nobody on your team wrote this down. It&apos;s here to widen the view.</div>
                   )}
                   {selEv.analog && (
                     <div className="flex flex-col gap-[3px] rounded-lg bg-subtle p-[9px_11px]">

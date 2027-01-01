@@ -11,7 +11,9 @@
 //   - new chain event        → new real event, tracked for this future
 //   - edited chain event     → its real event's wording, timing and early sign follow; likelihood
 //                              and status are left alone after creation, because Monitoring
-//                              re-scores those from the news
+//                              re-scores those from the news. Only for events the chain made:
+//                              a step that reuses an event kept on Signals (Phase 4 of the
+//                              signals/events plan) is tracked, never reworded.
 //   - removed chain event    → its real event stops being tracked for this future, but is kept
 //                              (with its likelihood history), as decided 2026-12-26
 //
@@ -62,8 +64,8 @@ export async function syncChainToMonitoring(supabase: Client, projectId: string,
 
   const promotedIds = rows.map((r) => r.promoted_event_id).filter((id): id is string => !!id);
   const { data: existing, error: existingError } = promotedIds.length
-    ? await supabase.from("events").select("id, title, description, window_label, precursor").eq("project_id", projectId).in("id", promotedIds)
-    : { data: [] as { id: string; title: string; description: string | null; window_label: string | null; precursor: string | null }[], error: null };
+    ? await supabase.from("events").select("id, title, description, window_label, precursor, created_via").eq("project_id", projectId).in("id", promotedIds)
+    : { data: [] as { id: string; title: string; description: string | null; window_label: string | null; precursor: string | null; created_via: string }[], error: null };
   if (existingError) throw existingError;
   const existingById = new Map(existing.map((e) => [e.id, e]));
 
@@ -80,7 +82,10 @@ export async function syncChainToMonitoring(supabase: Client, projectId: string,
 
     if (eventId) {
       const before = existingById.get(eventId)!;
-      if (before.title !== wording.title || before.description !== wording.description || before.window_label !== wording.window_label || before.precursor !== wording.precursor) {
+      const reworded = before.title !== wording.title || before.description !== wording.description || before.window_label !== wording.window_label || before.precursor !== wording.precursor;
+      // Only an event the chain made follows the chain's wording; the team's own Signals event
+      // that a step reuses is tracked below but never reworded.
+      if (before.created_via === "chain" && reworded) {
         const { error: updateError } = await supabase.from("events").update(wording).eq("id", eventId).eq("project_id", projectId);
         if (updateError) throw updateError;
         result.updated++;

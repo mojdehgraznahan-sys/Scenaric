@@ -28,6 +28,9 @@ export interface StoryFormInit {
   createdBy: "ai" | "user";
   links: string[];
   sort: number;
+  // Carried through an edit so a step keeps its "From your signals" / "AI idea" label (0081).
+  basis?: "evidence" | "new" | "imagined" | null;
+  fromEventId?: string | null;
 }
 
 export function StoryForm({

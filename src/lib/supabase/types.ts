@@ -1004,6 +1004,8 @@ export interface Database {
           sort: number;
           analog: string | null;
           promoted_event_id: string | null;
+          // 0081: what the step rests on — a Signals event, a new step, or an imagined one.
+          basis: "evidence" | "new" | "imagined" | null;
           created_at: string;
         };
         Insert: {
@@ -1026,6 +1028,7 @@ export interface Database {
           sort?: number;
           analog?: string | null;
           promoted_event_id?: string | null;
+          basis?: "evidence" | "new" | "imagined" | null;
           created_at?: string;
         };
         Update: {
@@ -1048,6 +1051,7 @@ export interface Database {
           sort?: number;
           analog?: string | null;
           promoted_event_id?: string | null;
+          basis?: "evidence" | "new" | "imagined" | null;
           created_at?: string;
         };
         Relationships: [];

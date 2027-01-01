@@ -13,6 +13,7 @@ import { StoryForm, blankChainEvent, type StoryFormInit } from "@/components/sce
 import { applyEdit, canLink, insertNewEvent, removeEvent, sortSequence, swapWithNeighbour, toggleLink, yearIsFull } from "@/lib/scenarios/chain-ops";
 import { MAX_PER_YEAR } from "@/lib/scenarios/backcast";
 import type { ChainEventResult } from "@/lib/actions/ai-futures";
+import { ChainStepBadge } from "@/components/scenarios/chain-basis";
 
 export function ChainCardBack({
   scenario,
@@ -79,7 +80,7 @@ export function ChainCardBack({
   };
 
   const onFormSave = (f: StoryFormInit) => {
-    const fe: ChainEventResult = { ...f };
+    const fe: ChainEventResult = { basis: null, fromEventId: null, ...f };
     if (form?.mode === "edit") {
       const old = evs.find((e) => e.id === f.id);
       if (old && old.year !== f.year && yearIsFull(evs, f.year, f.id)) return full(f.year);
@@ -186,7 +187,10 @@ export function ChainCardBack({
                   <span className="mt-px inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-2xs font-bold text-white" style={{ background: color }}>
                     {i + 1}
                   </span>
-                  <span className="flex-1 text-body font-semibold leading-[1.35] text-brand-dark">{e.title}</span>
+                  <span className="flex flex-1 flex-col gap-1">
+                    <span className="text-body font-semibold leading-[1.35] text-brand-dark">{e.title}</span>
+                    <ChainStepBadge basis={e.basis} />
+                  </span>
                   {linking && linkable && (
                     <span className="flex-shrink-0 text-meta font-semibold" style={{ color: linked ? color : "#9CA3AF" }}>
                       {linked ? "✓ Linked" : "Link"}
