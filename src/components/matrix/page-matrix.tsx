@@ -49,7 +49,7 @@ export function PageMatrix({ navigate }: { navigate: Navigate }) {
   const focusId = searchParams.get("focus");
 
   const signals: MxForce[] = React.useMemo(
-    () => store.signals.map((s) => ({ id: s.id, title: s.title, body: s.body, category: s.category, poles: [s.poleA, s.poleB] as [string, string] })),
+    () => store.signals.map((s) => ({ id: s.id, title: s.title, question: s.question, body: s.body, category: s.category, poles: [s.poleA, s.poleB] as [string, string] })),
     [store.signals]
   );
   const events: MxEvent[] = React.useMemo(

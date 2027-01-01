@@ -1,6 +1,6 @@
 # Signals and events: a simpler flow for people new to the method
 
-**Written:** 2027-01-01 · **Updated:** 2027-01-01 (events' two jobs; Phase 4 redirected to the walk back) · **Status:** Phases 1–5 shipped, Phase 6 built · **Trigger:** beta feedback
+**Written:** 2027-01-01 · **Updated:** 2027-01-01 (events' two jobs; Phase 4 redirected to the walk back) · **Status:** Phases 1–6 shipped, Phase 7 built · **Trigger:** beta feedback
 
 ## Why
 
@@ -185,7 +185,9 @@ As built:
 
 ## Phase 7: show events on the Matrix while placing
 
-**Size:** 1 session · **Migration:** none · **Risk:** low
+**Status:** built 2027-01-01 · **Migration:** none · **Risk:** low
+
+As built: one rule, `strongestEvent` (`src/lib/strongest-event.ts`, with tests), is used by the Matrix (`mxStrongestEvent`), by "Help me place" (client-side, no AI), and by "Why is this signal where it is?" (server-side, as `example_event`). All three name the same event. Matrix circles, tips and the "still needs a direction" list use the question when there is one (`mxLabel`). The tip also shows on keyboard focus.
 
 **What users see:** while placing, each signal shows its question and its strongest event:
 
@@ -212,7 +214,7 @@ As built:
 | 4 | Walk back builds on the evidence and imagines the rest | 2 sessions | 0081 | built |
 | 5 | "What are you missing?" on Signals (gaps only) | 1 session | none | built |
 | 6 | One "+ Add" box and one-click fixes | 1–2 sessions | none | built |
-| 7 | Events on the Matrix | 1 session | none | |
+| 7 | Events on the Matrix | 1 session | none | built |
 
 ## Decisions
 

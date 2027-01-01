@@ -6,10 +6,13 @@
 // shown by a real event) and the four futures.
 import * as React from "react";
 import type { SteepCategory } from "@/lib/types";
+import { strongestEvent } from "@/lib/strongest-event";
 
 export interface MxForce {
   id: string;
   title: string;
+  /** The signal as a plain question (0080), shown instead of the title when set. */
+  question?: string | null;
   body: string;
   category: SteepCategory;
   poles: [string, string];
@@ -97,6 +100,25 @@ function mxSide(sig: MxForce, link: MxEventLink): "a" | "b" {
 export function mxEvents(sig: MxForce, events: MxEvent[], side?: "a" | "b"): MxEvent[] {
   const out = events.filter((e) => !e.wildcard && (e.links || []).some((l) => l.sigId === sig.id && (!side || mxSide(sig, l) === side)));
   return out.sort((x, y) => (y.impact || 0) - (x.impact || 0) || (x.status === "possible" ? -1 : 1));
+}
+
+/** What a signal is called on the Matrix: its question when it has one, else its title. */
+export const mxLabel = (sig: Pick<MxForce, "title" | "question">): string => sig.question || sig.title;
+
+/**
+ * The one event that makes this signal concrete while placing it (Phase 7 of the signals/events
+ * plan): an end's chosen headline, else the highest impact, else one that happened. Null when it
+ * has no events yet.
+ */
+export function mxStrongestEvent(sig: MxForce, events: MxEvent[], headlines: Record<string, string>): { ev: MxEvent; side: "a" | "b" } | null {
+  const candidates = events.flatMap((e) =>
+    (e.links || [])
+      .filter((l) => l.sigId === sig.id)
+      .slice(0, 1)
+      .map((l) => ({ id: e.id, title: e.title, status: e.status, impact: e.impact, wildcard: e.wildcard, side: mxSide(sig, l), ev: e }))
+  );
+  const picked = strongestEvent(candidates, new Set([headlines[sig.id + ":a"], headlines[sig.id + ":b"]].filter(Boolean)));
+  return picked ? { ev: picked.ev, side: picked.side } : null;
 }
 
 export function MXChip({ cat, small }: { cat: SteepCategory; small?: boolean }) {

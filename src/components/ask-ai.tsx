@@ -69,6 +69,7 @@ import type { IndependenceResult } from "@/lib/actions/ai-matrix";
 import { MX4_QUADRANT_LABELS, fallbackPosition, mxQuadrantOf, type DirectionAnswer, type PlansAnswer } from "@/lib/matrix-v4-mapping";
 import type { MatrixChatResult } from "@/lib/actions/ai-matrix-chat";
 import { arePolesWeak } from "@/lib/poles";
+import { strongestEvent } from "@/lib/strongest-event";
 import { FieldError } from "@/components/ui/notice";
 
 interface ChatMsg {
@@ -1111,10 +1112,24 @@ export function AskAI({
     const projectId = store.activeProjectId;
     if (!walkForce || !projectId) return;
     setWalk({ projectId, sigId: walkForce.id, title: walkForce.title, poles: [walkForce.poleA, walkForce.poleB], plans: null, direction: null, placing: false, placed: false, error: null });
+    // The same concrete event the Matrix shows for this signal (Phase 7), so the question is
+    // about something real rather than an abstract variable.
+    const example = strongestEvent(
+      store.events.flatMap((e) =>
+        e.links.filter((l) => l.signalId === walkForce.id).slice(0, 1).map((l) => ({ id: e.id, title: e.title, status: e.status, impact: e.impact, wildcard: e.wildcard, side: l.side }))
+      ),
+      new Set([store.axisHeadlines[walkForce.id + ":a"], store.axisHeadlines[walkForce.id + ":b"]].filter(Boolean))
+    );
     setMatrixChatMessages((m) => [
       ...m,
-      { role: "user", text: `Help me place "${walkForce.title}".` },
-      { role: "ai", text: "If this went one way or the other, how much would it change your plans?", walkStep: "q1" },
+      { role: "user", text: `Help me place "${walkForce.question ?? walkForce.title}".` },
+      {
+        role: "ai",
+        text: example
+          ? `Picture it going one way or the other, for example "${example.title}". How much would that change your plans?`
+          : "If this went one way or the other, how much would it change your plans?",
+        walkStep: "q1",
+      },
     ]);
   };
   const advanceWalk = (step: "q2" | "result") => {

@@ -24,7 +24,7 @@ import type { TermId } from "@/lib/glossary";
 import * as React from "react";
 import { MX4_QUADRANT_LABELS, mxQuadrantOf, needsDirection, suggestAxes, type MxQuadrant } from "@/lib/matrix-v4-mapping";
 import { trayHeading } from "@/lib/step-readiness";
-import { MX_CAT, MXAxisCard, MXChip, MXWorlds, mxPole, mxUseCss, type MxEvent, type MxForce } from "./matrix-parts";
+import { MX_CAT, MXAxisCard, MXChip, MXWorlds, mxLabel, mxPole, mxStrongestEvent, mxUseCss, type MxEvent, type MxForce } from "./matrix-parts";
 
 export interface Mx4Placement {
   sigId: string;
@@ -107,6 +107,9 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
   mxUseCss();
   const pBy = React.useMemo(() => Object.fromEntries(placements.map((p) => [p.sigId, p])), [placements]);
   const sigBy = React.useMemo(() => Object.fromEntries(signals.map((s) => [s.id, s])), [signals]);
+  // Each signal's one concrete event, shown while placing so people judge something real
+  // (Phase 7 of the signals/events plan). Null for a signal with no events yet.
+  const strongestBy = React.useMemo(() => Object.fromEntries(signals.map((s) => [s.id, mxStrongestEvent(s, events, headlines)])), [signals, events, headlines]);
   const unplaced = signals.filter((s) => !pBy[s.id]);
   const placedSignals = signals.filter((s) => pBy[s.id]);
 
@@ -387,11 +390,22 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
           ×
         </button>
       </span>
-      <span style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.35 }}>{sel.title}</span>
+      <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <span style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.35 }}>{mxLabel(sel)}</span>
+        {sel.question && <span style={{ fontSize: 11.5, color: "#9CA3AF", lineHeight: 1.35 }}>{sel.title}</span>}
+      </span>
       <span style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: 12, color: "#4B5563", lineHeight: 1.4 }}>
         <span>← {mxPole(sel, "a")}</span>
         <span>{mxPole(sel, "b")} →</span>
       </span>
+      {strongestBy[sel.id] && (
+        <span style={{ fontSize: 12, lineHeight: 1.45, background: "#F9FAFB", borderRadius: 8, padding: "7px 9px", color: "#374151" }}>
+          <span style={{ display: "block", fontSize: 10.5, color: "#9CA3AF", marginBottom: 2 }}>
+            {strongestBy[sel.id]!.ev.status === "observed" ? "HAPPENED" : "COULD HAPPEN"} · PUSHES TOWARD {mxPole(sel, strongestBy[sel.id]!.side).toUpperCase()}
+          </span>
+          e.g. {strongestBy[sel.id]!.ev.title}
+        </span>
+      )}
       {(() => {
         const q = mxQuadrantOf(selP);
         const st = QUAD_STYLE[q];
@@ -493,7 +507,7 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
         boxShadow: "0 6px 18px rgba(0,0,0,.2)",
       }}
     >
-      {tipFor.title}
+      {mxLabel(tipFor)}
       <span style={{ display: "block", color: "#D1D5DB", fontSize: 11, marginTop: 3 }}>
         ← {mxPole(tipFor, "a")} · {mxPole(tipFor, "b")} →
       </span>
@@ -612,7 +626,10 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
                   onKeyDown={(e) => onCircleKey(e, s.id)}
                   onMouseEnter={() => setHover(s.id)}
                   onMouseLeave={() => setHover(null)}
-                  aria-label={`${s.title}. ${MX4_QUADRANT_LABELS[mxQuadrantOf(pl)]}.${locked ? " Your futures are built on it, so it stays in this corner." : ""} Arrow keys move it, Enter saves.`}
+                  // Keyboard users get the same tip (the signal's question) as mouse users.
+                  onFocus={() => setHover(s.id)}
+                  onBlur={() => setHover((h) => (h === s.id ? null : h))}
+                  aria-label={`${mxLabel(s)}. ${MX4_QUADRANT_LABELS[mxQuadrantOf(pl)]}.${locked ? " Your futures are built on it, so it stays in this corner." : ""} Arrow keys move it, Enter saves.`}
                   style={{
                     position: "absolute",
                     left: `calc(${pos.x}% - 16px)`,
@@ -726,7 +743,7 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
           {missingDirection.map((s, i) => (
             <span key={s.id}>
               <button className="mx-link" style={{ fontSize: 12.5, color: "#6D28D9" }} onClick={() => setSelected(s.id)}>
-                {s.title}
+                {mxLabel(s)}
               </button>
               {i < missingDirection.length - 1 ? "," : ""}
             </span>
@@ -767,10 +784,12 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
                   aria-pressed={on}
                   style={{
                     display: "inline-flex",
-                    alignItems: "center",
+                    alignItems: strongestBy[s.id] ? "flex-start" : "center",
                     gap: 7,
-                    padding: "6px 11px",
-                    borderRadius: 999,
+                    padding: strongestBy[s.id] ? "7px 12px" : "6px 11px",
+                    borderRadius: strongestBy[s.id] ? 12 : 999,
+                    maxWidth: 340,
+                    textAlign: "left",
                     fontFamily: "inherit",
                     fontSize: 12.5,
                     cursor: ok ? "grab" : "not-allowed",
@@ -782,8 +801,13 @@ export function MatrixV4({ signals, events, placements, axes, headlines, focal, 
                     userSelect: "none",
                   }}
                 >
-                  <span style={{ width: 9, height: 9, borderRadius: 999, background: catColor(s), flexShrink: 0 }}></span>
-                  {s.title}
+                  <span style={{ width: 9, height: 9, borderRadius: 999, background: catColor(s), flexShrink: 0, marginTop: strongestBy[s.id] ? 4 : 0 }}></span>
+                  <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+                    <span style={{ lineHeight: 1.35 }}>{mxLabel(s)}</span>
+                    {strongestBy[s.id] && (
+                      <span style={{ fontSize: 11, lineHeight: 1.35, color: on ? "#D1D5DB" : "#6B7280" }}>e.g. {strongestBy[s.id]!.ev.title}</span>
+                    )}
+                  </span>
                 </button>
               );
             })}

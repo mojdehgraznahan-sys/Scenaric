@@ -12,6 +12,7 @@ import { PERSONA_UNCERTAINTY_CARTOGRAPHER } from "@/lib/ai/personas";
 import { createClient } from "@/lib/supabase/server";
 import { listStrategicChoices } from "./choices";
 import { ValidationError } from "@/lib/ai/errors";
+import { strongestEvent } from "@/lib/strongest-event";
 import type { MxQuadrant } from "@/lib/matrix-v3-mapping";
 
 const STEEP_CATEGORIES = ["Social", "Technology", "Economic", "Ecological", "Political"] as const;
@@ -41,13 +42,16 @@ How to read the grid (the team placed it by hand):
 
 Input: { force: { title, body, category, pole_a, pole_b }, quadrant: "critical"|"predetermined"|
   "monitor"|"background", impact: "a lot"|"somewhat"|"hardly", settled_pole: string | null,
-  choices_it_would_change: string[] /* may be empty; older placements only */ }
+  choices_it_would_change: string[] /* may be empty; older placements only */,
+  example_event: { title, toward, happened: boolean } | null /* the event the Matrix shows for it */ }
 
 Rules:
 - Use the plain quadrant name, never "critical uncertainty" or "predetermined".
 - If quadrant is "predetermined": name settled_pole as what they expect in every future; if
   settled_pole is null, say they haven't said which way yet and that the Matrix asks for it.
 - Mention choices_it_would_change only when it isn't empty.
+- When example_event is given, quote it once, briefly, to make the force concrete (e.g. "an event
+  like \"...\" would push it toward ..."). Never invent another event.
 - Never mention methodology, a book, or how the grid was built.
 
 Output schema: { explanation: string }`;
@@ -77,6 +81,7 @@ export async function explainSelectedDot(projectId: string, signalId: string): P
   }
 
   const choiceTitleById = new Map(choices.map((c) => [c.id, c.title]));
+  const example = await loadStrongestEvent(supabase, projectId, signalId);
   const output = await runStructured({
     step: "matrix_ask_ai.explain_dot",
     projectId,
@@ -87,12 +92,37 @@ export async function explainSelectedDot(projectId: string, signalId: string): P
       impact: placement.impact_answer === "completely" ? "a lot" : placement.impact_answer === "somewhat" ? "somewhat" : "hardly",
       settled_pole: placement.settled_pole,
       choices_it_would_change: (placement.choice_ids ?? []).map((id) => choiceTitleById.get(id)).filter((t): t is string => !!t),
+      example_event: example
+        ? { title: example.title, toward: (example.side === "a" ? signal.pole_a : signal.pole_b) ?? "", happened: example.status === "observed" }
+        : null,
     },
     schema: ExplainDotSchema,
     effort: "low",
   });
 
   return { quadrant: placement.quadrant, explanation: output.explanation };
+}
+
+// The same event the Matrix shows for this signal (strongest-event.ts), read server-side.
+// Best-effort: without it the explanation simply doesn't quote one.
+async function loadStrongestEvent(supabase: ReturnType<typeof createClient>, projectId: string, signalId: string) {
+  const [linksRes, headlinesRes] = await Promise.all([
+    supabase.from("event_signal_links").select("event_id, side").eq("project_id", projectId).eq("signal_id", signalId),
+    supabase.from("axis_headlines").select("event_id").eq("project_id", projectId).eq("signal_id", signalId),
+  ]);
+  if (linksRes.error || headlinesRes.error || linksRes.data.length === 0) return null;
+  const sideById = new Map(linksRes.data.filter((l) => l.side).map((l) => [l.event_id, l.side as "a" | "b"]));
+  if (sideById.size === 0) return null;
+  const { data: events, error } = await supabase
+    .from("events")
+    .select("id, title, status, impact, is_wildcard")
+    .eq("project_id", projectId)
+    .in("id", Array.from(sideById.keys()));
+  if (error) return null;
+  return strongestEvent(
+    events.map((e) => ({ id: e.id, title: e.title, status: e.status as "observed" | "possible", impact: e.impact, wildcard: e.is_wildcard, side: sideById.get(e.id)! })),
+    new Set(headlinesRes.data.map((h) => h.event_id))
+  );
 }
 
 // ─────────────────────── "What am I missing?" ───────────────────────
