@@ -260,6 +260,7 @@ export interface Store {
     category: SteepCategory;
     source: string;
     title: string;
+    question?: string | null;
     poleA: string;
     poleB: string;
     body?: string;
@@ -942,6 +943,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       category: SteepCategory;
       source: string;
       title: string;
+      question?: string | null;
       body?: string;
       poleA: string;
       poleB: string;

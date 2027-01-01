@@ -30,6 +30,19 @@ export interface AddForceInput {
   body: string;
   // Set when the force is made from an event: which pole that event pulls toward.
   side?: "a" | "b";
+  // The AI's question wording, when the signal came from the "+ Add" box's draft (Phase 6).
+  // Dropped as soon as the title or ends are edited, since it may no longer match.
+  question?: string | null;
+}
+
+/** Filled in by the "+ Add" box when the AI sorted the entry as a signal (Phase 6). */
+export interface AddForcePreset {
+  title?: string;
+  poleA?: string;
+  poleB?: string;
+  category?: SteepCategory | null;
+  body?: string;
+  question?: string | null;
 }
 
 export interface ForceDraftLike {
@@ -49,9 +62,10 @@ export interface AddForceModalProps {
   onDraft?: (eventId: string) => Promise<ForceDraftLike>;
   // The project's industry: picks the examples in the placeholders (src/lib/examples.ts).
   industry?: string | null;
+  preset?: AddForcePreset | null;
 }
 
-export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDraft, industry = null }: AddForceModalProps) {
+export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDraft, industry = null, preset = null }: AddForceModalProps) {
   const example = examplesFor(industry).force;
   const [title, setTitle] = React.useState("");
   const [poleA, setPoleA] = React.useState("");
@@ -62,6 +76,7 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [side, setSide] = React.useState<"a" | "b">("b");
+  const [question, setQuestion] = React.useState<string | null>(null);
   const [draftState, setDraftState] = React.useState<"idle" | "drafting" | "drafted" | "failed">("idle");
   // Once the user types, a draft that arrives late must not overwrite their words.
   const touchedRef = React.useRef(false);
@@ -77,9 +92,22 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
     setBody("");
     setError(null);
     setSide("b");
+    setQuestion(null);
     setDraftState("idle");
     touchedRef.current = false;
   };
+
+  // The "+ Add" box's draft: filled in once per open.
+  React.useEffect(() => {
+    if (!open || forEvent || !preset) return;
+    setTitle(preset.title ?? "");
+    setPoleA(preset.poleA ?? "");
+    setPoleB(preset.poleB ?? "");
+    setCategory(preset.category ?? null);
+    setBody(preset.body ?? "");
+    setQuestion(preset.question ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, preset]);
 
   const eventId = forEvent?.id ?? null;
   const eventCategory = forEvent?.category ?? null;
@@ -121,7 +149,7 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
     setSubmitting(true);
     setError(null);
     try {
-      await onAdd({ title: title.trim(), category, poleA: poleA.trim(), poleB: poleB.trim(), body: body.trim(), ...(forEvent ? { side } : {}) });
+      await onAdd({ title: title.trim(), category, poleA: poleA.trim(), poleB: poleB.trim(), body: body.trim(), ...(forEvent ? { side } : { question }) });
       reset();
       onOpenChange(false);
     } catch (err) {
@@ -168,9 +196,11 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
               onChange={(e) => {
                 touch();
                 setTitle(e.target.value);
+                setQuestion(null);
               }}
               placeholder={eg(example.title)}
             />
+            {question && <div className="mt-1.5 text-xs text-muted-foreground">As a question: <span className="font-medium text-brand-dark">{question}</span></div>}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -180,6 +210,7 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
               <Input id="force-pole-a" value={poleA} onChange={(e) => {
                   touch();
                   setPoleA(e.target.value);
+                  setQuestion(null);
                 }} placeholder={eg(example.poleA)} />
             </div>
             <div>
@@ -189,6 +220,7 @@ export function AddForceModal({ open, onOpenChange, onAdd, forEvent = null, onDr
               <Input id="force-pole-b" value={poleB} onChange={(e) => {
                   touch();
                   setPoleB(e.target.value);
+                  setQuestion(null);
                 }} placeholder={eg(example.poleB)} />
             </div>
           </div>

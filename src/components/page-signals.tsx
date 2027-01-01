@@ -56,7 +56,10 @@ import { wordSignalsAsQuestions } from "@/lib/actions/ai-signal-questions";
 import { suggestForces } from "@/lib/actions/ai-suggest-forces";
 import { draftEventsForForce } from "@/lib/actions/ai-draft-events";
 import { AddEventModal, type AddEventModalPreset, type AddEventInput } from "@/components/signals/add-event-modal";
-import { AddForceModal, type AddForceInput } from "@/components/signals/add-force-modal";
+import { AddForceModal, type AddForceInput, type AddForcePreset } from "@/components/signals/add-force-modal";
+import { AddEntryModal } from "@/components/signals/add-entry-modal";
+import { sortEntry } from "@/lib/actions/ai-sort-entry";
+import { moveSignalUnderAsEvent, rewordSignalKeepingEvent } from "@/lib/actions/signal-fixes";
 import { scoreOneSignal } from "@/lib/actions/ai-signals";
 import { EventDrawer } from "@/components/signals/event-drawer";
 import { isForceCheckStale, type ForceCheck } from "@/lib/force-shape";
@@ -101,6 +104,9 @@ export function PageSignals() {
   const [addingEvent, setAddingEvent] = React.useState<AddEventModalPreset | null>(null);
   const [addEventOpen, setAddEventOpen] = React.useState(false);
   const [addingForce, setAddingForce] = React.useState(false);
+  // "+ Add" (Phase 6): one box, sorted by the AI, handing off to the add-event or add-signal form.
+  const [addEntryOpen, setAddEntryOpen] = React.useState(false);
+  const [forcePreset, setForcePreset] = React.useState<AddForcePreset | null>(null);
   // "New force from this event" (inbox, or Monitoring's Send to Signals): the event the Add
   // force modal is drafting from and will link on save.
   const [newForceEvent, setNewForceEvent] = React.useState<EventItem | null>(null);
@@ -124,6 +130,13 @@ export function PageSignals() {
     }
     return out;
   }, [store.forceChecks, signals]);
+
+  // The signal a check says this one is really evidence for (named by exact title), if it's
+  // still here: "Move it there as an event" needs it (Phase 6).
+  const evidenceSignalFor = (sig: Signal) => {
+    const title = currentChecks[sig.id]?.evidenceFor;
+    return title ? signals.find((x) => x.id !== sig.id && x.title === title) : undefined;
+  };
 
   // Form missing verdicts quietly, one force at a time. Rules first, then one low-effort AI call,
   // cached per wording (force-qualify-core.ts), so each force costs at most one call per real
@@ -728,6 +741,7 @@ export function PageSignals() {
       category: input.category,
       source: "Manual",
       title: input.title,
+      question: input.question ?? null,
       poleA: input.poleA,
       poleB: input.poleB,
       body: input.body,
@@ -812,18 +826,20 @@ export function PageSignals() {
             <Button variant="soft" size="sm" disabled={suggestingForces} className={cn(suggestingForces && "animate-pulse")} onClick={onSuggestForces}>
               {suggestingForces ? "Suggesting…" : "✦ Suggest signals"}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setAddingForce(true)}>
-              Add signal
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
+            {/* One way in (Phase 6): the AI sorts signal from event. Experienced users can still
+                add a signal directly. */}
+            <button
+              type="button"
               onClick={() => {
-                setAddingEvent({});
-                setAddEventOpen(true);
+                setForcePreset(null);
+                setAddingForce(true);
               }}
+              className="self-center border-0 bg-transparent px-1 text-xs text-muted-foreground underline-offset-2 hover:text-brand-dark hover:underline"
             >
-              + Add event
+              Add a signal directly
+            </button>
+            <Button variant="primary" size="sm" onClick={() => setAddEntryOpen(true)}>
+              + Add
             </Button>
           </div>
         </div>
@@ -957,6 +973,29 @@ export function PageSignals() {
               }}
               onKeepForce={async () => {
                 if (store.activeProjectId) await store.dismissForceCheck(store.activeProjectId, s.id);
+              }}
+              evidenceSignal={evidenceSignalFor(s)}
+              onMoveUnder={async (side) => {
+                const target = evidenceSignalFor(s);
+                const projectId = store.activeProjectId;
+                if (!target || !projectId) return;
+                const r = await moveSignalUnderAsEvent(projectId, s.id, target.id, side);
+                if (!r.ok) return showToast(r.error);
+                await Promise.all([store.refreshSignals(projectId), store.refreshEvents(projectId)]);
+                showToast(
+                  `Moved under "${target.question ?? target.title}" as an event.` +
+                    (r.inboxed > 0 ? ` ${r.inboxed} of its events ${r.inboxed === 1 ? "is" : "are"} in the inbox to tie to a signal.` : "")
+                );
+              }}
+              onRewordKeeping={async (side) => {
+                const c = currentChecks[s.id];
+                const projectId = store.activeProjectId;
+                if (!c?.proposed || !projectId) return;
+                const r = await rewordSignalKeepingEvent(projectId, s.id, c.proposed, side);
+                if (!r.ok) return showToast(r.error);
+                await Promise.all([store.refreshSignals(projectId), store.refreshEvents(projectId)]);
+                await store.qualifyForce(projectId, s.id);
+                showToast("Reworded. Your original wording is now its first event.");
               }}
             />
           ))}
@@ -1092,12 +1131,35 @@ export function PageSignals() {
         onAdded={(ev) => showToast(ev.links.length > 0 ? "Event added." : "Added to the inbox.")}
         industry={store.project.industry}
       />
+      <AddEntryModal
+        open={addEntryOpen}
+        onOpenChange={setAddEntryOpen}
+        signals={signals}
+        industry={store.project.industry || null}
+        onSort={(entry) => {
+          const projectId = store.activeProjectId;
+          if (!projectId) return Promise.resolve({ ok: false as const, error: "Open a project first." });
+          return sortEntry(projectId, entry);
+        }}
+        onAsEvent={(e) => {
+          setAddingEvent({ title: e.title, body: e.body || undefined, ...(e.sigId && e.side ? { sigId: e.sigId, side: e.side } : {}) });
+          setAddEventOpen(true);
+        }}
+        onAsSignal={(preset) => {
+          setForcePreset(preset);
+          setAddingForce(true);
+        }}
+      />
       <AddForceModal
         open={addingForce || !!newForceEvent}
         onOpenChange={(o) => {
           setAddingForce(o && !newForceEvent);
-          if (!o) setNewForceEvent(null);
+          if (!o) {
+            setNewForceEvent(null);
+            setForcePreset(null);
+          }
         }}
+        preset={newForceEvent ? null : forcePreset}
         onAdd={onAddForce}
         forEvent={newForceEvent ? { id: newForceEvent.id, title: newForceEvent.title, category: newForceEvent.category } : null}
         onDraft={onDraftForce}

@@ -20,10 +20,34 @@ import type { ForceCheck } from "@/lib/force-shape";
 
 // "Is this really a driving force?" (force_checks, 0055) — moved here from the Matrix's old side
 // panel (Matrix v4, 2026-12-26), since Signals is where forces are written and edited. Shown only
-// for a current, undismissed verdict that isn't "force". "Use this wording" is an ordinary edit;
-// "Keep as is" dismisses it until the force's wording changes.
-function ForceCheckBanner({ check, onUseWording, onKeep }: { check: ForceCheck; onUseWording?: () => Promise<void>; onKeep?: () => Promise<void> }) {
+// for a current, undismissed verdict that isn't "force". "Keep as is" dismisses it until the
+// force's wording changes. The fixes (Phase 6 of design/2027-01-01-signals-events-flow) each ask
+// which way the event pushes first: "Move it there as an event" (signal-fixes.ts's
+// moveSignalUnderAsEvent) and "Use this wording", which keeps the old wording as the signal's
+// first event (rewordSignalKeepingEvent) unless the user picks "Just reword it".
+function ForceCheckBanner({
+  check,
+  sigTitle,
+  evidenceSignal,
+  onUseWording,
+  onKeep,
+  onMoveUnder,
+  onRewordKeeping,
+}: {
+  check: ForceCheck;
+  sigTitle: string;
+  /** The signal it reads as evidence for (check.evidenceFor), when it's still on the page. */
+  evidenceSignal?: Pick<Signal, "title" | "question" | "poleA" | "poleB">;
+  onUseWording?: () => Promise<void>;
+  onKeep?: () => Promise<void>;
+  /** Phase 6: make it an event under evidenceSignal, pushing toward `side`; this signal goes. */
+  onMoveUnder?: (side: "a" | "b") => Promise<void>;
+  /** Phase 6: use the proposed wording and keep the old wording as its first event. */
+  onRewordKeeping?: (side: "a" | "b") => Promise<void>;
+}) {
   const [busy, setBusy] = React.useState(false);
+  // Each fix first asks which way the event pushes; nothing guesses it.
+  const [step, setStep] = React.useState<null | "move" | "reword">(null);
   const run = (fn?: () => Promise<void>) => async () => {
     if (!fn) return;
     setBusy(true);
@@ -33,34 +57,88 @@ function ForceCheckBanner({ check, onUseWording, onKeep }: { check: ForceCheck; 
       setBusy(false);
     }
   };
+  const sideButtons = (poles: { poleA: string; poleB: string }, act: (side: "a" | "b") => Promise<void>) => (
+    <span className="flex flex-wrap gap-1.5">
+      {(["a", "b"] as const).map((side) => (
+        <Button key={side} variant="ghost" size="sm" className="bg-white px-2.5 py-1" disabled={busy} onClick={run(() => act(side))}>
+          {side === "a" ? `← ${poles.poleA}` : `${poles.poleB} →`}
+        </Button>
+      ))}
+    </span>
+  );
+
   return (
     <div className="flex flex-col gap-2 rounded-[10px] border border-warning-border bg-warning-bg p-2.5 text-xs leading-[1.5] text-warning">
       <span className="text-ui font-semibold">{check.verdict === "event" ? "This reads like an event, not a signal." : "This may not be a signal."}</span>
       <span>{check.reason}</span>
-      {check.evidenceFor && (
-        <span>
-          It reads as evidence for <b className="font-semibold">{check.evidenceFor}</b>, which you already have. It would do more there, as an event.
-        </span>
-      )}
-      {check.proposed && (
-        <div className="flex flex-col gap-0.5 rounded-md border border-warning-border bg-white px-2.5 py-2">
-          <span className="text-ui font-semibold text-brand-dark">{check.proposed.title}</span>
-          <span className="text-muted-foreground">← {check.proposed.poleA}</span>
-          <span className="text-muted-foreground">{check.proposed.poleB} →</span>
-        </div>
-      )}
-      <span className="flex flex-wrap gap-1.5">
-        {check.proposed && onUseWording && (
-          <Button variant="primary" size="sm" className="px-2.5 py-1" disabled={busy} onClick={run(onUseWording)}>
-            Use this wording
+
+      {step === "move" && evidenceSignal && onMoveUnder ? (
+        <>
+          <span>
+            Which way does it push <b className="font-semibold">{evidenceSignal.question ?? evidenceSignal.title}</b>?
+          </span>
+          {sideButtons(evidenceSignal, onMoveUnder)}
+          <span className="text-muted-foreground">This signal is removed, with its place on the Matrix, and added as an event under that one.</span>
+          <Button variant="ghost" size="sm" className="self-start px-2 py-1" disabled={busy} onClick={() => setStep(null)}>
+            Cancel
           </Button>
-        )}
-        {onKeep && (
-          <Button variant="ghost" size="sm" className="px-2.5 py-1" disabled={busy} onClick={run(onKeep)}>
-            Keep as is
-          </Button>
-        )}
-      </span>
+        </>
+      ) : step === "reword" && check.proposed && onRewordKeeping ? (
+        <>
+          <span>
+            Keep <b className="font-semibold">&ldquo;{sigTitle}&rdquo;</b> as its first event? Which way does it push?
+          </span>
+          {sideButtons(check.proposed, onRewordKeeping)}
+          <span className="flex flex-wrap gap-1.5">
+            {onUseWording && (
+              <Button variant="ghost" size="sm" className="px-2.5 py-1" disabled={busy} onClick={run(onUseWording)}>
+                Just reword it
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" className="px-2 py-1" disabled={busy} onClick={() => setStep(null)}>
+              Cancel
+            </Button>
+          </span>
+        </>
+      ) : (
+        <>
+          {check.evidenceFor && (
+            <span>
+              It reads as evidence for <b className="font-semibold">{check.evidenceFor}</b>, which you already have. It would do more there, as an event.
+            </span>
+          )}
+          {check.proposed && (
+            <div className="flex flex-col gap-0.5 rounded-md border border-warning-border bg-white px-2.5 py-2">
+              <span className="text-ui font-semibold text-brand-dark">{check.proposed.title}</span>
+              <span className="text-muted-foreground">← {check.proposed.poleA}</span>
+              <span className="text-muted-foreground">{check.proposed.poleB} →</span>
+            </div>
+          )}
+          <span className="flex flex-wrap gap-1.5">
+            {evidenceSignal && onMoveUnder && (
+              <Button variant="primary" size="sm" className="px-2.5 py-1" disabled={busy} onClick={() => setStep("move")}>
+                Move it there as an event
+              </Button>
+            )}
+            {check.proposed && (onRewordKeeping || onUseWording) && (
+              <Button
+                variant={evidenceSignal && onMoveUnder ? "ghost" : "primary"}
+                size="sm"
+                className="px-2.5 py-1"
+                disabled={busy}
+                onClick={onRewordKeeping ? () => setStep("reword") : run(onUseWording)}
+              >
+                Use this wording
+              </Button>
+            )}
+            {onKeep && (
+              <Button variant="ghost" size="sm" className="px-2.5 py-1" disabled={busy} onClick={run(onKeep)}>
+                Keep as is
+              </Button>
+            )}
+          </span>
+        </>
+      )}
     </div>
   );
 }
@@ -176,9 +254,12 @@ export interface ForceCardProps {
   forceCheck?: ForceCheck;
   onUseReframe?: () => Promise<void>;
   onKeepForce?: () => Promise<void>;
+  evidenceSignal?: Pick<Signal, "title" | "question" | "poleA" | "poleB">;
+  onMoveUnder?: (side: "a" | "b") => Promise<void>;
+  onRewordKeeping?: (side: "a" | "b") => Promise<void>;
 }
 
-export function ForceCard({ sig, events, proposals, busySide, onOpen, onAdd, onGenerate, onAcceptProposal, onDismissProposal, onMatrix, onSavePoles, onSuggestEvents, suggestingEvents, forceCheck, onUseReframe, onKeepForce }: ForceCardProps) {
+export function ForceCard({ sig, events, proposals, busySide, onOpen, onAdd, onGenerate, onAcceptProposal, onDismissProposal, onMatrix, onSavePoles, onSuggestEvents, suggestingEvents, forceCheck, onUseReframe, onKeepForce, evidenceSignal, onMoveUnder, onRewordKeeping }: ForceCardProps) {
   const [more, setMore] = React.useState(false);
   const mine = events.filter((e) => e.links.some((l) => l.signalId === sig.id));
   const order = (list: EventItem[]) => [...list.filter((e) => e.status === "observed"), ...list.filter((e) => e.status !== "observed")];
@@ -210,7 +291,17 @@ export function ForceCard({ sig, events, proposals, busySide, onOpen, onAdd, onG
         </div>
         {sig.question && <div className="text-meta text-text-3">{sig.title}</div>}
       </div>
-      {forceCheck && <ForceCheckBanner check={forceCheck} onUseWording={onUseReframe} onKeep={onKeepForce} />}
+      {forceCheck && (
+        <ForceCheckBanner
+          check={forceCheck}
+          sigTitle={sig.title}
+          evidenceSignal={evidenceSignal}
+          onUseWording={onUseReframe}
+          onKeep={onKeepForce}
+          onMoveUnder={onMoveUnder}
+          onRewordKeeping={onRewordKeeping}
+        />
+      )}
       {arePolesWeak(sig.title, [sig.poleA, sig.poleB]) ? <WeakPoleEditor sig={sig} onSave={onSavePoles} /> : <Spectrum sig={sig} a={sides.a} b={sides.b} onOpen={onOpen} />}
       <div className="grid grid-cols-2 gap-2.5">
         {(["a", "b"] as const).map((side) => {

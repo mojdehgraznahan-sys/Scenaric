@@ -1,6 +1,6 @@
 # Signals and events: a simpler flow for people new to the method
 
-**Written:** 2027-01-01 · **Updated:** 2027-01-01 (events' two jobs; Phase 4 redirected to the walk back) · **Status:** Phases 1–4 shipped, Phase 5 built · **Trigger:** beta feedback
+**Written:** 2027-01-01 · **Updated:** 2027-01-01 (events' two jobs; Phase 4 redirected to the walk back) · **Status:** Phases 1–5 shipped, Phase 6 built · **Trigger:** beta feedback
 
 ## Why
 
@@ -155,7 +155,12 @@ Narrowed from the original Phase 4: imagining events now belongs to the walk bac
 
 ## Phase 6: one "+ Add" box, and the AI sorts it
 
-**Size:** 1–2 sessions · **Migration:** none · **Risk:** low to medium
+**Status:** built 2027-01-01 · **Migration:** none · **Risk:** low to medium
+
+As built:
+- `sortEntry` (`ai-sort-entry.ts`) and the "+ Add" pop-up (`signals/add-entry-modal.tsx`) hand the entry to the existing add-event or add-signal pop-up, already filled in. The add-signal pop-up now takes a preset, including the question.
+- The fixes are in `signal-fixes.ts`. **Change from the plan:** moving a signal under another asks which way it pushes and says what will happen, **instead of an Undo**. Deleting a signal cascades to its Matrix place, headlines, links and checks, so a faithful Undo would have to rebuild all of them.
+- Events that were only under the moved signal go to the inbox to be re-tied, since their direction was relative to the old ends.
 
 **What users see:** one **"+ Add"** button on Signals: *"What have you noticed, or what could happen?"* They never have to choose between "signal" and "event".
 
@@ -206,7 +211,7 @@ Narrowed from the original Phase 4: imagining events now belongs to the walk bac
 | 3 | Lead with events (review screen) | 2–3 sessions | 0080 | ✅ `15c5bc5` |
 | 4 | Walk back builds on the evidence and imagines the rest | 2 sessions | 0081 | built |
 | 5 | "What are you missing?" on Signals (gaps only) | 1 session | none | built |
-| 6 | One "+ Add" box and one-click fixes | 1–2 sessions | none | |
+| 6 | One "+ Add" box and one-click fixes | 1–2 sessions | none | built |
 | 7 | Events on the Matrix | 1 session | none | |
 
 ## Decisions
@@ -219,7 +224,7 @@ Narrowed from the original Phase 4: imagining events now belongs to the walk bac
 5. **Events stay on Signals as light evidence; the walk back reuses them and imagines the rest** (this update). Signals events: at most 1 imagined per end; the "2 per end" idea is dropped.
 
 **Still open:**
-6. One "+ Add" box, with "Add a signal directly" as a small link? Recommend **yes**. (Phase 6)
+6. One "+ Add" box, with "Add a signal directly" as a small link: **yes** (built).
 7. How many "💡 imagined" steps per chain: **up to 2** (built as recommended; `MAX_IMAGINED_STEPS`).
 8. Reuse evidence only from the future's two axis signals (plus wildcards): **yes, to start** (built as recommended).
 
