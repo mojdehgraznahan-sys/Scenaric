@@ -46,6 +46,8 @@ export const RESEARCH_MODE_ALLOWED_STEPS: readonly string[] = [
   "signals.find.actors", // 1.3 Profile the actors I don't control
   "signals.find.worst_case", // 1.4 What would make my worst case happen?
   "signals.find.blind_spot", // 1.5 Blind-spot sweep
+  "signals.whats_missing", // Signals "What are you missing?" (ai-whats-missing.ts): up to 3 signals
+  // for empty areas or real recent news, staged as suggested signals for the user to keep or remove
   "news_feed.pull", // Step 8 — daily ingestion job (ai-news-feed.ts's searchNewsItems), also
   // reused by Knowledge Base's manual "Pull recent news" button and the Dashboard's News Feed
   // pull (both pre-existing, same underlying call)

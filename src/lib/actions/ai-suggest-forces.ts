@@ -14,7 +14,6 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import type { Database } from "@/lib/supabase/types";
 import { runStructured } from "@/lib/ai/client";
 import { PERSONA_MACRO_SCOUT } from "@/lib/ai/personas";
 import { FORCE_FRAMING_RULES } from "./force-writing-rules";
@@ -23,6 +22,7 @@ import { getOnboardingAnswers } from "./projects";
 import { getNarrative } from "./narrative";
 import { horizonLabel } from "@/lib/onboarding/config";
 import { loadLatestResearchFindings, researchCitationTitle, waitForRunningResearch } from "@/lib/research-context";
+import { cleanQuestion, insertProposals, type ProposalInsert } from "@/lib/force-proposal-insert";
 
 const STEEP = ["Social", "Technology", "Economic", "Ecological", "Political"] as const;
 const MAX_FORCES = 8;
@@ -220,49 +220,6 @@ export async function suggestForces(projectId: string): Promise<SuggestForcesRes
   revalidatePath("/signals");
   const count = (b: string) => saved.filter((r) => r.source === b).length;
   return { created: saved.length, fromStory: count("story"), fromKnowledgeBase: count("knowledge_base"), fromResearch: count("research"), widerView: count("wider_view") };
-}
-
-type ProposalInsert = Database["public"]["Tables"]["force_proposals"]["Insert"];
-
-// Until migration 0079 runs, force_proposals has no citation columns and rejects source
-// 'research'. Then the research-based suggestions are left out and the rest are saved, so
-// suggesting never breaks on a database that's one migration behind.
-// Until the migrations run, force_proposals is missing columns: 0080 adds `question`, 0079 adds
-// the citation columns and the 'research' source. Each retry drops what the database can't take
-// yet (research-based suggestions need 0079), so suggesting never breaks on a database that's a
-// migration or two behind.
-async function insertProposals(supabase: ReturnType<typeof createClient>, rows: ProposalInsert[]): Promise<ProposalInsert[]> {
-  const attempts: ((r: ProposalInsert[]) => ProposalInsert[])[] = [
-    (r) => r,
-    (r) => r.map((row) => without(row, ["question"])),
-    (r) => r.filter((row) => row.source !== "research").map((row) => without(row, ["question", "citation_title", "citation_url"])),
-  ];
-  let lastError: unknown = null;
-  for (const shape of attempts) {
-    const batch = shape(rows);
-    if (batch.length === 0) return [];
-    const { error } = await supabase.from("force_proposals").insert(batch);
-    if (!error) {
-      if (lastError) console.error("[suggest-forces] saved without columns the database doesn't have yet (migrations 0079/0080)");
-      return batch;
-    }
-    const behind = error.code === "23514" || error.code === "42703" || error.code === "PGRST204";
-    if (!behind) throw error;
-    lastError = error;
-  }
-  throw lastError;
-}
-
-function without(row: ProposalInsert, keys: (keyof ProposalInsert)[]): ProposalInsert {
-  const copy = { ...row };
-  for (const k of keys) delete copy[k];
-  return copy;
-}
-
-// A question that doesn't read as one is left out; the card then shows the title.
-function cleanQuestion(q: string): string | null {
-  const t = q.trim();
-  return t.endsWith("?") && t.length <= 140 ? t : null;
 }
 
 /**

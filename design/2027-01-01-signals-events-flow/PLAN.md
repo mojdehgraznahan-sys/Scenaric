@@ -1,6 +1,6 @@
 # Signals and events: a simpler flow for people new to the method
 
-**Written:** 2027-01-01 · **Updated:** 2027-01-01 (events' two jobs; Phase 4 redirected to the walk back) · **Status:** Phases 1–3 shipped, Phase 4 built · **Trigger:** beta feedback
+**Written:** 2027-01-01 · **Updated:** 2027-01-01 (events' two jobs; Phase 4 redirected to the walk back) · **Status:** Phases 1–4 shipped, Phase 5 built · **Trigger:** beta feedback
 
 ## Why
 
@@ -134,7 +134,9 @@ Why events stay on Signals (the alternative was to make events only in chains):
 
 ## Phase 5: "What are you missing?" on Signals (gaps only)
 
-**Size:** 1 session · **Migration:** none · **Risk:** low
+**Status:** built 2027-01-01 · **Migration:** none · **Risk:** low
+
+As built: a new step, `findWhatsMissing` (`ai-whats-missing.ts`, web search allowed), called through `POST /api/projects/:id/whats-missing`. It suggests up to 3 signals. Empty-area ones are saved as source `wider_view`; recent-news ones as `research`, with their link. `runFindScan` still feeds the separate "Suggestions" box, as before. Its `ai_runs` rows record that the check ran, so the automatic run happens once per project. A manual re-check is refused within 10 minutes of the last one.
 
 Narrowed from the original Phase 4: imagining events now belongs to the walk back (Phase 4). On Signals, the AI's job is to spot **signals** the team hasn't considered.
 
@@ -203,7 +205,7 @@ Narrowed from the original Phase 4: imagining events now belongs to the walk bac
 | 2 | Research feeds drafting | 1 session | 0079 | ✅ `2663487` |
 | 3 | Lead with events (review screen) | 2–3 sessions | 0080 | ✅ `15c5bc5` |
 | 4 | Walk back builds on the evidence and imagines the rest | 2 sessions | 0081 | built |
-| 5 | "What are you missing?" on Signals (gaps only) | 1 session | none | |
+| 5 | "What are you missing?" on Signals (gaps only) | 1 session | none | built |
 | 6 | One "+ Add" box and one-click fixes | 1–2 sessions | none | |
 | 7 | Events on the Matrix | 1 session | none | |
 

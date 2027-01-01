@@ -51,6 +51,7 @@ import { EventDot } from "@/components/signals/spectrum";
 import { ForceCard } from "@/components/signals/force-card";
 import { Inbox, GroupProposals } from "@/components/signals/inbox";
 import { SuggestedReview, type DraftState } from "@/components/signals/suggested-review";
+import { WhatsMissing } from "@/components/signals/whats-missing";
 import { wordSignalsAsQuestions } from "@/lib/actions/ai-signal-questions";
 import { suggestForces } from "@/lib/actions/ai-suggest-forces";
 import { draftEventsForForce } from "@/lib/actions/ai-draft-events";
@@ -550,6 +551,41 @@ export function PageSignals() {
     void Promise.all([worker(), worker(), worker()]);
   }, [reviewProposals, store.activeProjectId, readOnly]);
 
+  /* ─────────────── "What are you missing?" (design/2027-01-01, Phase 5) ─────────────── */
+  // Through an API route: it searches the web for up to a minute, and server actions would hold
+  // up keeping and removing suggestions meanwhile. `auto` is the one automatic run after the
+  // first signals are kept; the server does nothing if it already ran for this project.
+  const [checkingMissing, setCheckingMissing] = React.useState(false);
+  const [missingNote, setMissingNote] = React.useState<string | null>(null);
+  const runWhatsMissing = async (auto: boolean) => {
+    const projectId = store.activeProjectId;
+    if (!projectId || readOnly) return;
+    setCheckingMissing(true);
+    setMissingNote(null);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/whats-missing`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ auto }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body) throw new Error(typeof body?.error === "string" ? body.error : "");
+      if (activeProjectIdRef.current !== projectId || body.skipped) return;
+      if (body.created > 0) {
+        await refreshForceProposals();
+        const found = `Found ${body.created} thing${body.created === 1 ? "" : "s"} you might be missing. ${body.created === 1 ? "It's" : "They're"} in the review at the top.`;
+        setMissingNote(found);
+        showToast(found);
+      } else if (!auto) setMissingNote("Nothing obvious is missing right now.");
+    } catch (err) {
+      console.error("[signals] what's missing check failed", err);
+      const m = err instanceof Error ? err.message : "";
+      if (!auto) setMissingNote(m && m.length < 200 ? m : "Couldn't check what's missing. Try again.");
+    } finally {
+      setCheckingMissing(false);
+    }
+  };
+
   const [keepingIds, setKeepingIds] = React.useState<Set<string>>(new Set());
   const onKeepSuggested = async (ids: string[]) => {
     const projectId = store.activeProjectId;
@@ -563,6 +599,8 @@ export function PageSignals() {
         showToast(r.failed > 0 ? `${kept} ${r.failed} couldn't be kept. Try those again.` : kept);
       }
       await Promise.all([refreshForceProposals(), refreshEventProposals(), store.refreshSignals(projectId), store.refreshEvents(projectId)]);
+      // The first review is done: look once for what's missing (the server skips it if it ran).
+      if (r.ok && r.kept > 0 && reviewProposals.every((p) => ids.includes(p.id))) void runWhatsMissing(true);
     } catch (err) {
       console.error("[signals] keep suggested signals failed", err);
       showToast("Couldn't keep those signals. Try again.");
@@ -924,6 +962,16 @@ export function PageSignals() {
           ))}
         </div>
         {!initialLoading && forces.length === 0 && <div className="text-ui text-text-3">No signals in this category yet.</div>}
+
+        {!initialLoading && signals.length > 0 && (
+          <WhatsMissing
+            covered={new Set([...signals.map((s) => s.category), ...reviewProposals.map((p) => p.category).filter((c): c is SteepCategory => !!c)])}
+            checking={checkingMissing}
+            note={missingNote}
+            readOnly={readOnly}
+            onCheck={() => void runWhatsMissing(false)}
+          />
+        )}
 
         {/* Suggestions/Scores (Ask AI's Find/Rank review queues) sit below Forces, not above —
             they populate a beat after first paint (a separate fetch each), and rendering them
