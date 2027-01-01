@@ -93,6 +93,8 @@ function Onboarding() {
   const [touched, setTouched] = React.useState(false);
   const [working, setWorking] = React.useState(false);
   const [draftingForces, setDraftingForces] = React.useState(false);
+  // Industry research running beside the steps (started by itself once the project exists).
+  const [researching, setResearching] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   // The signed-in user may load after the first render: fill the company in once it arrives,
@@ -462,7 +464,7 @@ function Onboarding() {
                     label: "Find what could shape my future",
                     body: "Next, the AI picks out the big unknowns in your story: things that could go one way or another, and would change how your future turns out. You decide which ones matter most, and they become the building blocks of your possible futures.",
                     busy: working,
-                    busyLabel: draftingForces ? "Finding what could shape your future…" : undefined,
+                    busyLabel: draftingForces ? (researching ? "Finishing your industry research…" : "Finding what could shape your future…") : undefined,
                     onBuild: draftForces,
                     secondary: {
                       label: "Add my material first",
@@ -484,7 +486,15 @@ function Onboarding() {
             )}
           </div>
 
-          <ResearchPanel projectId={projectId} industry={industry} research={research} onResearch={setResearch} ensureProject={ensureProject} />
+          <ResearchPanel
+            projectId={projectId}
+            industry={industry}
+            research={research}
+            onResearch={setResearch}
+            ensureProject={ensureProject}
+            autoStart={!loading && phase !== "project"}
+            onBusyChange={setResearching}
+          />
         </div>
       </div>
     </div>

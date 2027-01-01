@@ -439,7 +439,7 @@ export function PageSignals() {
   };
 
   /* ─────────────── "✦ Suggest forces" + per-force "✦ Suggest events" (onboarding v3, Stage 4) ─────────────── */
-  // Forces from the team's story and Knowledge Base together (plus at most two labelled
+  // Forces from the team's story, Knowledge Base and industry research together (plus at most two labelled
   // "wider view" ones), and events for a force — grounded or imagined, every one labelled. All
   // land as proposals below; nothing is ranked or placed.
   const [suggestingForces, setSuggestingForces] = React.useState(false);
@@ -455,7 +455,7 @@ export function PageSignals() {
       await refreshForceProposals();
       if (r.created === 0) showToast("No new signals to suggest right now.");
       else {
-        const parts = [r.fromStory && `${r.fromStory} from your story`, r.fromKnowledgeBase && `${r.fromKnowledgeBase} from your Knowledge Base`, r.widerView && `${r.widerView} wider view`].filter(Boolean);
+        const parts = [r.fromStory && `${r.fromStory} from your story`, r.fromKnowledgeBase && `${r.fromKnowledgeBase} from your Knowledge Base`, r.fromResearch && `${r.fromResearch} from research`, r.widerView && `${r.widerView} wider view`].filter(Boolean);
         showToast(`${r.created} suggested signal${r.created === 1 ? "" : "s"} to review (${parts.join(", ")}).`);
       }
     } catch (err) {

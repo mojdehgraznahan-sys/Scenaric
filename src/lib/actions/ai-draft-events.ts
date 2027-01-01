@@ -6,11 +6,14 @@
 //   - knowledge_base: grounded in one of the force's own Knowledge Base insights (cited by id)
 //   - story: grounded in the team's own onboarding answers / story (endings, what's in motion,
 //     the actors they named)
+//   - source: grounded in one of the project's latest industry research findings, carrying that
+//     finding's link (research-context.ts; design/2027-01-01-signals-events-flow, Phase 2)
 //   - imagined: a plausible but unexpected development nobody wrote down — a prompt to think
 //     wider, with the early sign to watch for. Always labelled, before and after confirmation.
 // At most one grounded and one imagined event per end, so imagined events never outnumber
-// evidence. Closed-book: web-cited events ("source") stay on the per-end "✦ Suggest" button
-// (generateForPole), so confirming a force never fires web searches by itself.
+// evidence. No web search here: research comes in as stored findings, and fresh web-cited events
+// stay on the per-end "✦ Suggest" button (generateForPole), so confirming a force never fires web
+// searches by itself.
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -21,16 +24,18 @@ import { getNarrative } from "./narrative";
 import { horizonLabel, horizonYears } from "@/lib/onboarding/config";
 import { eventTitleProblem, findNearDuplicate } from "@/lib/event-shape";
 import { loadProjectEventTitles } from "@/lib/project-event-titles";
+import { loadLatestResearchFindings, researchCitationTitle } from "@/lib/research-context";
 
 const DraftSchema = z.object({
   events: z
     .array(
       z.object({
         side: z.enum(["a", "b"]),
-        basis: z.enum(["knowledge_base", "story", "imagined"]),
+        basis: z.enum(["knowledge_base", "source", "story", "imagined"]),
         title: z.string(),
         body: z.string(),
         from_insight_id: z.string().nullable(),
+        from_research_id: z.string().nullable(),
         window_label: z.string(),
         likelihood: z.enum(["Low", "Medium", "High"]),
         impact: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
@@ -50,6 +55,7 @@ who does what. Someone reading the news must later be able to say "that happened
 
 Input: { focal_question, horizon, horizon_end_year, force: { title, body, pole_a, pole_b },
   insights: [{ id, text }] /* this force's own Knowledge Base evidence (may be empty) */,
+  research: [{ id, category, text }] /* recent industry developments found on the web (may be empty) */,
   story: { awake, decision, uncert, given, actors, good, bad, motion, hope } /* the team's own words */,
   existing_event_titles: string[] /* already under THIS force */,
   other_forces: [{ title, pole_a, pole_b }] /* the project's other forces */,
@@ -70,13 +76,16 @@ For EACH end (side "a" = toward pole_a, side "b" = toward pole_b) draft up to tw
 1. At most ONE grounded event:
    - basis "knowledge_base" if it extrapolates from one of the insights — set from_insight_id to
      that insight's id; or
+   - basis "source" if it extrapolates from one of the research findings that bears on THIS
+     force — set from_research_id to that finding's id. The event is what that development
+     could lead to within the horizon, not the finding restated; or
    - basis "story" if it extrapolates from the team's own answers (their endings, what's already
-     in motion, the actors they named); from_insight_id null.
+     in motion, the actors they named); from_insight_id and from_research_id null.
    If nothing in the input genuinely supports an event toward that end, draft no grounded event
    for it — never pretend.
 2. At most ONE "imagined" event: a plausible but unexpected development nobody has written down
    — the kind of thing a team misses because it's outside their usual view. Still concrete and
-   specific, never fantasy. from_insight_id null. Set wildcard:true only if it would break the
+   specific, never fantasy. from_insight_id and from_research_id null. Set wildcard:true only if it would break the
    whole frame of the decision.
 
 Every event:
@@ -90,7 +99,8 @@ Every event:
   why it's worth considering). Never a raw id.
 - Never mention a methodology or book.
 
-Output: { events: [{ side, basis, title, body, from_insight_id, window_label, likelihood, impact,
+Output: { events: [{ side, basis, title, body, from_insight_id, from_research_id, window_label,
+  likelihood, impact,
   precursor, wildcard, rationale }] }`;
 
 export interface DraftEventsResult {
@@ -100,13 +110,17 @@ export interface DraftEventsResult {
 export async function draftEventsForForce(projectId: string, signalId: string): Promise<DraftEventsResult> {
   const supabase = createClient();
 
-  const [projectRes, signalRes, linkRes, answers, narrative, proposedRes] = await Promise.all([
+  const [projectRes, signalRes, linkRes, answers, narrative, proposedRes, research] = await Promise.all([
     supabase.from("projects").select("focal_question, refined_focal_question, horizon").eq("id", projectId).single(),
     supabase.from("signals").select("id, title, body, pole_a, pole_b").eq("id", signalId).eq("project_id", projectId).single(),
     supabase.from("signal_insight_links").select("insight_id").eq("signal_id", signalId),
     getOnboardingAnswers(projectId),
     getNarrative(projectId),
     supabase.from("event_proposals").select("title").eq("project_id", projectId).eq("signal_id", signalId).eq("status", "proposed"),
+    loadLatestResearchFindings(supabase, projectId).catch((err) => {
+      console.error("[draft-events] couldn't read research findings", err);
+      return [];
+    }),
   ]);
   if (projectRes.error) throw projectRes.error;
   if (signalRes.error) throw signalRes.error;
@@ -139,6 +153,7 @@ export async function draftEventsForForce(projectId: string, signalId: string): 
       horizon_end_year: horizonYears(project.horizon).end,
       force: { title: signal.title, body: signal.body, pole_a: signal.pole_a, pole_b: signal.pole_b },
       insights,
+      research: research.map((f) => ({ id: f.id, category: f.category, text: f.text })),
       story: {
         awake: answers?.awake ?? null,
         decision: answers?.decision ?? null,
@@ -163,11 +178,13 @@ export async function draftEventsForForce(projectId: string, signalId: string): 
   // knowledge_base drafts must cite one of THIS force's insights; every title must name an
   // occurrence and not repeat (or reword) any event already on the project, under any force.
   const validInsight = new Set(insights.map((i) => i.id));
+  const findingById = new Map(research.map((f) => [f.id, f]));
   const taken = [...existingTitles, ...titles.others];
   const slots = new Set<string>();
   const kept = output.events.filter((e) => {
     if (eventTitleProblem(e.title)) return false;
     if (e.basis === "knowledge_base" && !(e.from_insight_id && validInsight.has(e.from_insight_id))) return false;
+    if (e.basis === "source" && !(e.from_research_id && findingById.has(e.from_research_id))) return false;
     const slot = `${e.side}:${e.basis === "imagined" ? "imagined" : "grounded"}`;
     if (slots.has(slot)) return false;
     if (findNearDuplicate(e.title, taken)) return false;
@@ -178,22 +195,27 @@ export async function draftEventsForForce(projectId: string, signalId: string): 
   if (kept.length === 0) return { created: 0 };
 
   const { error } = await supabase.from("event_proposals").insert(
-    kept.map((e) => ({
-      project_id: projectId,
-      signal_id: signalId,
-      side: e.side,
-      title: e.title.trim(),
-      body: e.body,
-      window_label: e.window_label,
-      likelihood: e.likelihood,
-      impact: e.impact,
-      precursor: e.precursor,
-      insight_id: e.basis === "knowledge_base" ? e.from_insight_id : null,
-      wildcard: e.wildcard,
-      event_status: "possible" as const,
-      basis: e.basis,
-      rationale: e.rationale,
-    }))
+    kept.map((e) => {
+      const finding = e.basis === "source" && e.from_research_id ? findingById.get(e.from_research_id) : undefined;
+      return {
+        project_id: projectId,
+        signal_id: signalId,
+        side: e.side,
+        title: e.title.trim(),
+        body: e.body,
+        window_label: e.window_label,
+        likelihood: e.likelihood,
+        impact: e.impact,
+        precursor: e.precursor,
+        insight_id: e.basis === "knowledge_base" ? e.from_insight_id : null,
+        wildcard: e.wildcard,
+        event_status: "possible" as const,
+        basis: e.basis,
+        rationale: e.rationale,
+        citation_title: finding ? researchCitationTitle(finding) : null,
+        citation_url: finding ? finding.sourceUrl : null,
+      };
+    })
   );
   if (error) throw error;
 

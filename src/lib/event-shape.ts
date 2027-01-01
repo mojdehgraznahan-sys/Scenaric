@@ -22,7 +22,7 @@ export function eventTitleProblem(title: string): string | null {
 export type EventBasis = "source" | "knowledge_base" | "story" | "imagined";
 
 export const EVENT_BASIS_LABELS: Record<EventBasis, string> = {
-  source: "Source",
+  source: "Research",
   knowledge_base: "Knowledge Base",
   story: "Your story",
   imagined: "Imagined",

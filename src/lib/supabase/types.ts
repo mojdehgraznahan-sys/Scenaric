@@ -354,7 +354,10 @@ export interface Database {
           grounded_insight_ids: string[];
           // 0060: where the proposal came from; wider_view = not from the team's answers or sources.
           wider_view: boolean;
-          source: "inbox" | "knowledge_base" | "story" | "wider_view" | null;
+          source: "inbox" | "knowledge_base" | "story" | "wider_view" | "research" | null;
+          // 0079: the research finding a research-based suggestion rests on.
+          citation_title: string | null;
+          citation_url: string | null;
           created_at: string;
         };
         Insert: {
@@ -375,7 +378,9 @@ export interface Database {
           created_signal_id?: string | null;
           grounded_insight_ids?: string[];
           wider_view?: boolean;
-          source?: "inbox" | "knowledge_base" | "story" | "wider_view" | null;
+          source?: "inbox" | "knowledge_base" | "story" | "wider_view" | "research" | null;
+          citation_title?: string | null;
+          citation_url?: string | null;
           created_at?: string;
         };
         Update: {
@@ -396,7 +401,9 @@ export interface Database {
           created_signal_id?: string | null;
           grounded_insight_ids?: string[];
           wider_view?: boolean;
-          source?: "inbox" | "knowledge_base" | "story" | "wider_view" | null;
+          source?: "inbox" | "knowledge_base" | "story" | "wider_view" | "research" | null;
+          citation_title?: string | null;
+          citation_url?: string | null;
           created_at?: string;
         };
         Relationships: [];

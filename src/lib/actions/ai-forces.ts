@@ -393,6 +393,7 @@ export async function confirmForceProposal(projectId: string, id: string): Promi
       knowledge_base: { source: "Knowledge Base", origin: "insight" },
       story: { source: "Your onboarding story", origin: "user" },
       wider_view: { source: "AI wider view: not from your answers or sources", origin: "ai" },
+      research: { source: proposal.citation_title ? `Industry research: ${proposal.citation_title}` : "Industry research", origin: "ai" },
       inbox: { source: "Grouped from inbox", origin: "ai" },
     };
     const signal = await createSignal({

@@ -15,6 +15,7 @@ import { EVENT_BASIS_LABELS, type EventBasis } from "@/lib/event-shape";
 import { isPoleOk, arePolesWeak } from "@/lib/poles";
 import { slPole } from "./pole";
 import { Spectrum, EventRow } from "./spectrum";
+import { SourceLink } from "./source-link";
 import type { ForceCheck } from "@/lib/force-shape";
 
 // "Is this really a driving force?" (force_checks, 0055) — moved here from the Matrix's old side
@@ -140,6 +141,7 @@ function DraftRow({ d, onAccept, onDismiss }: { d: EventProposalRow; onAccept: (
       </span>
       <span className="text-ui font-medium leading-[1.35]">{d.title}</span>
       {imagined && <span className="text-meta leading-[1.4] text-[#6D28D9]">No source: a prompt to think wider.</span>}
+      {d.citation_url && <SourceLink url={d.citation_url} title={d.citation_title} />}
       {d.rationale && <span className="text-meta leading-[1.4] text-muted-foreground">{d.rationale}</span>}
       {imagined && d.precursor && <span className="text-meta leading-[1.4] text-muted-foreground">Watch for: {d.precursor}</span>}
       <span className="flex items-center gap-1.5">

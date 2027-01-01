@@ -20,6 +20,7 @@ import type { EventItem, Signal } from "@/lib/types";
 import type { ForceProposalRow, SuggestForceResult } from "@/lib/actions/ai-forces";
 import { EventDot } from "./spectrum";
 import { slPole } from "./pole";
+import { SourceLink } from "./source-link";
 
 // Group into forces only earns its place once there's a backlog to sort.
 const GROUP_THRESHOLD = 5;
@@ -325,16 +326,23 @@ export function GroupProposals({
                 <span
                   className={cn(
                     "rounded px-1.5 py-px text-[9.5px] font-semibold uppercase tracking-[0.04em]",
-                    p.source === "wider_view" ? "bg-[#F5F3FF] text-[#6D28D9]" : p.source === "story" ? "bg-brand-orangeLight text-brand-orange700" : "bg-success-bg text-success"
+                    p.source === "wider_view"
+                      ? "bg-[#F5F3FF] text-[#6D28D9]"
+                      : p.source === "story"
+                        ? "bg-brand-orangeLight text-brand-orange700"
+                        : p.source === "research"
+                          ? "bg-info-bg text-info"
+                          : "bg-success-bg text-success"
                   )}
                 >
-                  {p.source === "wider_view" ? "Wider view" : p.source === "story" ? "From your story" : "From your Knowledge Base"}
+                  {p.source === "wider_view" ? "Wider view" : p.source === "story" ? "From your story" : p.source === "research" ? "From research" : "From your Knowledge Base"}
                 </span>
               )}
             </div>
             {p.source === "wider_view" && (
               <div className="text-meta leading-[1.45] text-[#6D28D9]">Not from your answers or sources: something you might be missing. Why it matters is below.</div>
             )}
+            {p.citation_url && <SourceLink url={p.citation_url} title={p.citation_title} />}
             <div className="text-title-sm font-semibold leading-[1.3]">{p.title}</div>
             <div className="flex items-center justify-between gap-2.5 text-xs font-semibold">
               <span>← {p.pole_a}</span>
