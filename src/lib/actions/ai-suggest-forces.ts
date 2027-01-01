@@ -34,6 +34,7 @@ const SuggestSchema = z.object({
     .array(
       z.object({
         title: z.string(),
+        question: z.string(),
         pole_a: z.string(),
         pole_b: z.string(),
         category: z.enum(STEEP),
@@ -77,6 +78,10 @@ Any other basis may also list supporting ids in from_insight_ids / from_research
 
 ${FORCE_FRAMING_RULES}
 
+- question: the same force as ONE plain question a CEO would ask, whose two answers are pole_a
+  and pole_b, e.g. "Will customers pay more for speed, or less?". 15 words or fewer, ends with
+  "?", no jargon, no year. It must not lean toward either answer.
+
 Rules:
 - ${MAX_FORCES} forces at most in total, most decision-relevant first. Prefer the team's own
   uncertainties.
@@ -85,7 +90,7 @@ Rules:
   research finding briefly) — never a raw id.
 - Never mention a methodology or book.
 
-Output: { forces: [{ title, pole_a, pole_b, category, basis, from_insight_ids, from_research_ids,
+Output: { forces: [{ title, question, pole_a, pole_b, category, basis, from_insight_ids, from_research_ids,
   rationale }] }`;
 
 export interface SuggestForcesResult {
@@ -195,6 +200,7 @@ export async function suggestForces(projectId: string): Promise<SuggestForcesRes
       project_id: projectId,
       kind: "new_force" as const,
       title: f.title,
+      question: cleanQuestion(f.question),
       category: f.category,
       pole_a: f.pole_a,
       pole_b: f.pole_b,
@@ -221,25 +227,42 @@ type ProposalInsert = Database["public"]["Tables"]["force_proposals"]["Insert"];
 // Until migration 0079 runs, force_proposals has no citation columns and rejects source
 // 'research'. Then the research-based suggestions are left out and the rest are saved, so
 // suggesting never breaks on a database that's one migration behind.
+// Until the migrations run, force_proposals is missing columns: 0080 adds `question`, 0079 adds
+// the citation columns and the 'research' source. Each retry drops what the database can't take
+// yet (research-based suggestions need 0079), so suggesting never breaks on a database that's a
+// migration or two behind.
 async function insertProposals(supabase: ReturnType<typeof createClient>, rows: ProposalInsert[]): Promise<ProposalInsert[]> {
-  const { error } = await supabase.from("force_proposals").insert(rows);
-  if (!error) return rows;
-  const behind = error.code === "23514" || error.code === "42703" || error.code === "PGRST204";
-  const usesNewColumns = rows.some((r) => r.source === "research" || r.citation_url !== undefined);
-  if (!behind || !usesNewColumns) throw error;
-  console.error("[suggest-forces] research-based suggestions need migration 0079; saving the rest", error.message);
-  const rest = rows
-    .filter((r) => r.source !== "research")
-    .map((r) => {
-      const copy = { ...r };
-      delete copy.citation_title;
-      delete copy.citation_url;
-      return copy;
-    });
-  if (rest.length === 0) return [];
-  const { error: retryError } = await supabase.from("force_proposals").insert(rest);
-  if (retryError) throw retryError;
-  return rest;
+  const attempts: ((r: ProposalInsert[]) => ProposalInsert[])[] = [
+    (r) => r,
+    (r) => r.map((row) => without(row, ["question"])),
+    (r) => r.filter((row) => row.source !== "research").map((row) => without(row, ["question", "citation_title", "citation_url"])),
+  ];
+  let lastError: unknown = null;
+  for (const shape of attempts) {
+    const batch = shape(rows);
+    if (batch.length === 0) return [];
+    const { error } = await supabase.from("force_proposals").insert(batch);
+    if (!error) {
+      if (lastError) console.error("[suggest-forces] saved without columns the database doesn't have yet (migrations 0079/0080)");
+      return batch;
+    }
+    const behind = error.code === "23514" || error.code === "42703" || error.code === "PGRST204";
+    if (!behind) throw error;
+    lastError = error;
+  }
+  throw lastError;
+}
+
+function without(row: ProposalInsert, keys: (keyof ProposalInsert)[]): ProposalInsert {
+  const copy = { ...row };
+  for (const k of keys) delete copy[k];
+  return copy;
+}
+
+// A question that doesn't read as one is left out; the card then shows the title.
+function cleanQuestion(q: string): string | null {
+  const t = q.trim();
+  return t.endsWith("?") && t.length <= 140 ? t : null;
 }
 
 /**

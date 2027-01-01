@@ -18,6 +18,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { runStructured } from "@/lib/ai/client";
+import { NotFoundError } from "@/lib/ai/errors";
 import { PERSONA_EVIDENCE_DRAFTER } from "@/lib/ai/personas";
 import { getOnboardingAnswers } from "./projects";
 import { getNarrative } from "./narrative";
@@ -107,41 +108,92 @@ export interface DraftEventsResult {
   created: number;
 }
 
+// Who the drafted events belong to: a real signal, or a suggested one the user hasn't kept yet
+// (0080; design/2027-01-01-signals-events-flow Phase 3 drafts events before the review).
+interface DraftTarget {
+  force: { title: string; body: string; pole_a: string | null; pole_b: string | null };
+  insightIds: string[];
+  owner: { signalId: string } | { proposalId: string };
+  /** The project's other signals and suggested signals, so drafts stay specific to this one. */
+  otherForces: { title: string; pole_a: string | null; pole_b: string | null }[];
+}
+
 export async function draftEventsForForce(projectId: string, signalId: string): Promise<DraftEventsResult> {
   const supabase = createClient();
-
-  const [projectRes, signalRes, linkRes, answers, narrative, proposedRes, research] = await Promise.all([
-    supabase.from("projects").select("focal_question, refined_focal_question, horizon").eq("id", projectId).single(),
+  const [signalRes, linkRes, othersRes] = await Promise.all([
     supabase.from("signals").select("id, title, body, pole_a, pole_b").eq("id", signalId).eq("project_id", projectId).single(),
     supabase.from("signal_insight_links").select("insight_id").eq("signal_id", signalId),
+    supabase.from("signals").select("title, pole_a, pole_b").eq("project_id", projectId).neq("id", signalId),
+  ]);
+  if (signalRes.error) throw signalRes.error;
+  if (linkRes.error) throw linkRes.error;
+  if (othersRes.error) throw othersRes.error;
+  const signal = signalRes.data;
+  return draftEvents(supabase, projectId, {
+    force: { title: signal.title, body: signal.body, pole_a: signal.pole_a, pole_b: signal.pole_b },
+    insightIds: linkRes.data.map((l) => l.insight_id),
+    owner: { signalId },
+    otherForces: othersRes.data,
+  });
+}
+
+/**
+ * Events for a SUGGESTED signal, before the user decides to keep it (0080), so the review shows
+ * concrete things that could happen under each answer. Runs once per suggestion:
+ * events_drafted_at is stamped even when nothing was found, and a suggestion that already has it,
+ * or was kept or removed meanwhile, is left alone.
+ */
+export async function draftEventsForProposal(projectId: string, proposalId: string): Promise<DraftEventsResult & { draftedAt: string | null }> {
+  const supabase = createClient();
+  const { data: proposal, error } = await supabase.from("force_proposals").select("*").eq("id", proposalId).eq("project_id", projectId).maybeSingle();
+  if (error) throw error;
+  if (!proposal) throw new NotFoundError("That suggested signal no longer exists.");
+  if (proposal.status !== "proposed" || proposal.kind !== "new_force" || proposal.events_drafted_at) return { created: 0, draftedAt: proposal.events_drafted_at ?? null };
+
+  const [signalsRes, pendingRes] = await Promise.all([
+    supabase.from("signals").select("title, pole_a, pole_b").eq("project_id", projectId),
+    supabase.from("force_proposals").select("title, pole_a, pole_b").eq("project_id", projectId).eq("status", "proposed").eq("kind", "new_force").neq("id", proposalId),
+  ]);
+  if (signalsRes.error) throw signalsRes.error;
+  if (pendingRes.error) throw pendingRes.error;
+
+  const result = await draftEvents(supabase, projectId, {
+    // A suggestion has no body; its one-line rationale says what it's about.
+    force: { title: proposal.title, body: proposal.rationale, pole_a: proposal.pole_a, pole_b: proposal.pole_b },
+    insightIds: proposal.grounded_insight_ids,
+    owner: { proposalId },
+    otherForces: [...signalsRes.data, ...pendingRes.data],
+  });
+
+  const draftedAt = new Date().toISOString();
+  const { error: stampError } = await supabase.from("force_proposals").update({ events_drafted_at: draftedAt }).eq("id", proposalId).eq("project_id", projectId);
+  if (stampError) throw stampError;
+  return { ...result, draftedAt };
+}
+
+async function draftEvents(supabase: ReturnType<typeof createClient>, projectId: string, target: DraftTarget): Promise<DraftEventsResult> {
+  const [projectRes, answers, narrative, research, titles] = await Promise.all([
+    supabase.from("projects").select("focal_question, refined_focal_question, horizon").eq("id", projectId).single(),
     getOnboardingAnswers(projectId),
     getNarrative(projectId),
-    supabase.from("event_proposals").select("title").eq("project_id", projectId).eq("signal_id", signalId).eq("status", "proposed"),
     loadLatestResearchFindings(supabase, projectId).catch((err) => {
       console.error("[draft-events] couldn't read research findings", err);
       return [];
     }),
+    // Every event already on the project, this force's and the others' (events and suggestions).
+    loadProjectEventTitles(supabase, projectId, target.owner),
   ]);
   if (projectRes.error) throw projectRes.error;
-  if (signalRes.error) throw signalRes.error;
-  if (linkRes.error) throw linkRes.error;
-  if (proposedRes.error) throw proposedRes.error;
   const project = projectRes.data;
-  const signal = signalRes.data;
 
-  const insightIds = linkRes.data.map((l) => l.insight_id);
   let insights: { id: string; text: string }[] = [];
-  if (insightIds.length > 0) {
-    const { data, error } = await supabase.from("insights").select("id, text").in("id", insightIds);
+  if (target.insightIds.length > 0) {
+    const { data, error } = await supabase.from("insights").select("id, text").in("id", target.insightIds);
     if (error) throw error;
     insights = data;
   }
 
-  // Every event already on the project, this force's and the others' (events and suggestions).
-  const titles = await loadProjectEventTitles(supabase, projectId, signalId);
-  const existingTitles = Array.from(new Set([...proposedRes.data.map((p) => p.title), ...titles.thisForce]));
-  const { data: otherForces, error: otherForcesError } = await supabase.from("signals").select("title, pole_a, pole_b").eq("project_id", projectId).neq("id", signalId);
-  if (otherForcesError) throw otherForcesError;
+  const existingTitles = Array.from(new Set(titles.thisForce));
 
   const output = await runStructured({
     step: "events.draft_for_force",
@@ -151,7 +203,7 @@ export async function draftEventsForForce(projectId: string, signalId: string): 
       focal_question: project.refined_focal_question ?? project.focal_question,
       horizon: horizonLabel(project.horizon),
       horizon_end_year: horizonYears(project.horizon).end,
-      force: { title: signal.title, body: signal.body, pole_a: signal.pole_a, pole_b: signal.pole_b },
+      force: target.force,
       insights,
       research: research.map((f) => ({ id: f.id, category: f.category, text: f.text })),
       story: {
@@ -166,7 +218,7 @@ export async function draftEventsForForce(projectId: string, signalId: string): 
         hope: narrative?.sections.hope ?? null,
       },
       existing_event_titles: existingTitles,
-      other_forces: otherForces,
+      other_forces: target.otherForces,
       other_event_titles: titles.others,
     },
     schema: DraftSchema,
@@ -194,12 +246,13 @@ export async function draftEventsForForce(projectId: string, signalId: string): 
   });
   if (kept.length === 0) return { created: 0 };
 
+  const owner = "signalId" in target.owner ? { signal_id: target.owner.signalId } : { force_proposal_id: target.owner.proposalId };
   const { error } = await supabase.from("event_proposals").insert(
     kept.map((e) => {
       const finding = e.basis === "source" && e.from_research_id ? findingById.get(e.from_research_id) : undefined;
       return {
         project_id: projectId,
-        signal_id: signalId,
+        ...owner,
         side: e.side,
         title: e.title.trim(),
         body: e.body,

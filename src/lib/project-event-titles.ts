@@ -12,11 +12,17 @@ export interface ProjectEventTitles {
   others: string[];
 }
 
-export async function loadProjectEventTitles(supabase: ReturnType<typeof createClient>, projectId: string, signalId: string): Promise<ProjectEventTitles> {
+/** Whose events count as "this force's": a real signal, or a suggested one not yet kept (0080). */
+export type EventOwner = { signalId: string } | { proposalId: string };
+
+export async function loadProjectEventTitles(supabase: ReturnType<typeof createClient>, projectId: string, owner: string | EventOwner): Promise<ProjectEventTitles> {
+  const who: EventOwner = typeof owner === "string" ? { signalId: owner } : owner;
+  const signalId = "signalId" in who ? who.signalId : null;
+  const proposalId = "proposalId" in who ? who.proposalId : null;
   const [eventsRes, linksRes, proposalsRes] = await Promise.all([
     supabase.from("events").select("id, title").eq("project_id", projectId),
-    supabase.from("event_signal_links").select("event_id").eq("signal_id", signalId),
-    supabase.from("event_proposals").select("title, signal_id").eq("project_id", projectId).eq("status", "proposed"),
+    signalId ? supabase.from("event_signal_links").select("event_id").eq("signal_id", signalId) : Promise.resolve({ data: [] as { event_id: string }[], error: null }),
+    supabase.from("event_proposals").select("*").eq("project_id", projectId).eq("status", "proposed"),
   ]);
   if (eventsRes.error) throw eventsRes.error;
   if (linksRes.error) throw linksRes.error;
@@ -26,6 +32,10 @@ export async function loadProjectEventTitles(supabase: ReturnType<typeof createC
   const thisForce: string[] = [];
   const others: string[] = [];
   for (const e of eventsRes.data) (linked.has(e.id) ? thisForce : others).push(e.title);
-  for (const p of proposalsRes.data) (p.signal_id === signalId ? thisForce : others).push(p.title);
+  // select("*"): force_proposal_id only exists once 0080 has run.
+  for (const p of proposalsRes.data) {
+    const mine = signalId ? p.signal_id === signalId : p.force_proposal_id === proposalId;
+    (mine ? thisForce : others).push(p.title);
+  }
   return { thisForce, others };
 }

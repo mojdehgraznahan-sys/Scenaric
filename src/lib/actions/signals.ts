@@ -42,6 +42,8 @@ export async function createSignal(input: {
   category: SteepCategory;
   source: string;
   title: string;
+  // The signal as a plain question whose answers are its two ends (0080). Optional.
+  question?: string | null;
   // A force can go two ways over the horizon — every new signal names both from creation
   // (Signals Library v2's Add Force modal collects them; AI-proposed forces from "Group into
   // forces" name them too). See src/lib/types.ts's Signal.poleA/poleB.
@@ -58,23 +60,29 @@ export async function createSignal(input: {
   groundedInsightIds?: string[];
 }): Promise<SignalRow> {
   const supabase = createClient();
-  const { data, error } = await supabase
+  const row: Database["public"]["Tables"]["signals"]["Insert"] = {
+    project_id: input.projectId,
+    category: input.category,
+    source: input.source,
+    title: input.title,
+    pole_a: input.poleA,
+    pole_b: input.poleB,
+    body: input.body ?? "",
+    impact: input.impact ?? null,
+    uncertainty: input.uncertainty ?? null,
+    origin: input.origin ?? "user",
+  };
+  let { data, error } = await supabase
     .from("signals")
-    .insert({
-      project_id: input.projectId,
-      category: input.category,
-      source: input.source,
-      title: input.title,
-      pole_a: input.poleA,
-      pole_b: input.poleB,
-      body: input.body ?? "",
-      impact: input.impact ?? null,
-      uncertainty: input.uncertainty ?? null,
-      origin: input.origin ?? "user",
-    })
+    .insert(input.question ? { ...row, question: input.question } : row)
     .select()
     .single();
+  // Before 0080 there's no question column: keep the signal, lose only the wording.
+  if (error && input.question && (error.code === "PGRST204" || error.code === "42703")) {
+    ({ data, error } = await supabase.from("signals").insert(row).select().single());
+  }
   if (error) throw error;
+  if (!data) throw new Error("The new signal couldn't be read back.");
 
   if (input.groundedInsightIds && input.groundedInsightIds.length > 0) {
     const { error: linkError } = await supabase.from("signal_insight_links").insert(
@@ -113,6 +121,13 @@ export async function updateSignal(input: {
     .select()
     .single();
   if (error) throw error;
+  // A question worded for the old title or ends no longer matches: clear it, so the card shows
+  // the title until it's worded again. Best-effort: before 0080 there's no column to clear.
+  if (input.title !== undefined || poleA !== undefined || poleB !== undefined) {
+    const { error: clearError } = await supabase.from("signals").update({ question: null }).eq("id", id).eq("project_id", projectId);
+    if (clearError) console.error("[signals] couldn't clear an out-of-date question", clearError.message);
+    else data.question = null;
+  }
   revalidatePath("/signals");
   return data;
 }

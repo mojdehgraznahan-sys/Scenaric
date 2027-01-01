@@ -146,6 +146,8 @@ function toSignal(row: SignalRow): Signal {
     category: row.category,
     source: row.source,
     title: row.title,
+    // Undefined (not just null) until 0080 has run.
+    question: row.question ?? null,
     // Pre-migration rows haven't been visited yet — the migration backfills a placeholder
     // (pole_a "Doesn't happen", pole_b = title), but a freshly-inserted row that skipped the
     // Add Force form for some reason falls back the same honest way here rather than crashing.

@@ -13,7 +13,7 @@ import { loadProjectEventTitles } from "@/lib/project-event-titles";
 import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { runStructured } from "@/lib/ai/client";
-import { AIWebSearchError, NotFoundError } from "@/lib/ai/errors";
+import { AIWebSearchError, NotFoundError, ValidationError } from "@/lib/ai/errors";
 import { createClient } from "@/lib/supabase/server";
 import { arePolesWeak } from "@/lib/poles";
 import { FORCE_FRAMING_RULES } from "./force-writing-rules";
@@ -384,51 +384,7 @@ export async function confirmForceProposal(projectId: string, id: string): Promi
   const proposal = await getOwnForceProposal(projectId, id);
   if (proposal.status === "confirmed") return { proposal, createdSignalId: proposal.created_signal_id };
 
-  if (proposal.kind === "new_force") {
-    // Where the proposal came from: `source` (0060) when set — suggestForces' story /
-    // knowledge_base / wider_view — else the older rule: grounded insights mean the Knowledge
-    // Base (deriveForcesFromInsights), none means "Group into forces" from the inbox.
-    const origin = proposal.source ?? (proposal.grounded_insight_ids.length > 0 ? "knowledge_base" : "inbox");
-    const SIGNAL_SOURCE: Record<typeof origin, { source: string; origin: "insight" | "user" | "ai" }> = {
-      knowledge_base: { source: "Knowledge Base", origin: "insight" },
-      story: { source: "Your onboarding story", origin: "user" },
-      wider_view: { source: "AI wider view: not from your answers or sources", origin: "ai" },
-      research: { source: proposal.citation_title ? `Industry research: ${proposal.citation_title}` : "Industry research", origin: "ai" },
-      inbox: { source: "Grouped from inbox", origin: "ai" },
-    };
-    const signal = await createSignal({
-      projectId,
-      category: proposal.category ?? "Social",
-      source: SIGNAL_SOURCE[origin].source,
-      title: proposal.title,
-      poleA: proposal.pole_a ?? "Doesn't happen",
-      poleB: proposal.pole_b ?? proposal.title,
-      origin: SIGNAL_SOURCE[origin].origin,
-      groundedInsightIds: proposal.grounded_insight_ids,
-    });
-    await scoreOneSignal(projectId, signal.id);
-    for (const link of proposal.member_links) {
-      await linkEvent({ projectId, eventId: link.event_id, signalId: signal.id, side: link.side });
-    }
-    // Every confirmed force gets suggested events (onboarding v3, Stage 4) — grounded in its
-    // insights or the team's story, plus at most one imagined event per end, all labelled.
-    // It needs the real signal_id (event_proposals.signal_id is a required FK), so it runs here.
-    // Best-effort: a draft failure shouldn't block confirming the force.
-    try {
-      await draftEventsForForce(projectId, signal.id);
-    } catch (err) {
-      console.error("[forces] failed to draft events for confirmed force", signal.id, err);
-    }
-    const { data: updated, error } = await supabase
-      .from("force_proposals")
-      .update({ status: "confirmed", created_signal_id: signal.id })
-      .eq("id", id)
-      .select()
-      .single();
-    if (error) throw error;
-    revalidatePath("/signals");
-    return { proposal: updated, createdSignalId: signal.id };
-  }
+  if (proposal.kind === "new_force") return keepNewForce(projectId, proposal);
 
   if (!proposal.event_id || !proposal.target_signal_id || !proposal.target_side) {
     throw new Error(`Attach proposal ${id} is missing its event/target fields.`);
@@ -440,11 +396,134 @@ export async function confirmForceProposal(projectId: string, id: string): Promi
   return { proposal: updated, createdSignalId: null };
 }
 
+// A suggested signal becomes a real one: the signal, its score, any inbox events it grouped and
+// — once its events were drafted before the review (0080) — those events, minus any the user
+// removed. A suggestion whose events weren't drafted yet gets them drafted now, as suggestions
+// on its card (the older flow).
+async function keepNewForce(projectId: string, proposal: ForceProposalRow): Promise<ConfirmForceProposalResult> {
+  const supabase = createClient();
+  // Where the proposal came from: `source` (0060) when set — suggestForces' story /
+  // knowledge_base / research / wider_view — else the older rule: grounded insights mean the
+  // Knowledge Base (deriveForcesFromInsights), none means "Group into forces" from the inbox.
+  const origin = proposal.source ?? (proposal.grounded_insight_ids.length > 0 ? "knowledge_base" : "inbox");
+  const SIGNAL_SOURCE: Record<typeof origin, { source: string; origin: "insight" | "user" | "ai" }> = {
+    knowledge_base: { source: "Knowledge Base", origin: "insight" },
+    story: { source: "Your onboarding story", origin: "user" },
+    wider_view: { source: "AI wider view: not from your answers or sources", origin: "ai" },
+    research: { source: proposal.citation_title ? `Industry research: ${proposal.citation_title}` : "Industry research", origin: "ai" },
+    inbox: { source: "Grouped from inbox", origin: "ai" },
+  };
+  const signal = await createSignal({
+    projectId,
+    category: proposal.category ?? "Social",
+    source: SIGNAL_SOURCE[origin].source,
+    title: proposal.title,
+    question: proposal.question ?? null,
+    poleA: proposal.pole_a ?? "Doesn't happen",
+    poleB: proposal.pole_b ?? proposal.title,
+    origin: SIGNAL_SOURCE[origin].origin,
+    groundedInsightIds: proposal.grounded_insight_ids,
+  });
+  // Best-effort: the signal already exists, so a scoring failure mustn't leave the suggestion
+  // open (keeping it again would make a duplicate). "Place on matrix" scores an unscored signal.
+  try {
+    await scoreOneSignal(projectId, signal.id);
+  } catch (err) {
+    console.error("[forces] couldn't score a kept signal", signal.id, err);
+  }
+  for (const link of proposal.member_links) {
+    await linkEvent({ projectId, eventId: link.event_id, signalId: signal.id, side: link.side });
+  }
+
+  if (proposal.events_drafted_at) {
+    // Its events were on the review card: move the ones still there onto the new signal and add
+    // them. (Removed ones were dismissed when the user removed them.)
+    const { data: moved, error: moveError } = await supabase
+      .from("event_proposals")
+      .update({ signal_id: signal.id })
+      .eq("project_id", projectId)
+      .eq("force_proposal_id", proposal.id)
+      .eq("status", "proposed")
+      .select("id");
+    if (moveError) throw moveError;
+    for (const ev of moved) {
+      try {
+        await confirmEventProposal(projectId, ev.id);
+      } catch (err) {
+        // Left as a suggestion on the signal's card, where it can still be added.
+        console.error("[forces] couldn't add a kept event", ev.id, err);
+      }
+    }
+  } else {
+    // Every kept signal gets suggested events (onboarding v3, Stage 4). Best-effort: a draft
+    // failure shouldn't block keeping the signal.
+    try {
+      await draftEventsForForce(projectId, signal.id);
+    } catch (err) {
+      console.error("[forces] failed to draft events for confirmed force", signal.id, err);
+    }
+  }
+
+  const { data: updated, error } = await supabase
+    .from("force_proposals")
+    .update({ status: "confirmed", created_signal_id: signal.id })
+    .eq("id", proposal.id)
+    .select()
+    .single();
+  if (error) throw error;
+  revalidatePath("/signals");
+  return { proposal: updated, createdSignalId: signal.id };
+}
+
+export type KeepSuggestedSignalsResult = { ok: true; kept: number; failed: number } | { ok: false; error: string };
+
+/**
+ * "Keep" / "Keep all" on the review (design/2027-01-01-signals-events-flow Phase 3): each
+ * suggested signal becomes a real one, with its events. Runs a few at a time, since each is
+ * scored by the AI. Some may fail while others succeed; the caller reloads and shows what's left.
+ */
+export async function keepSuggestedSignals(projectId: string, ids: string[]): Promise<KeepSuggestedSignalsResult> {
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase.from("force_proposals").select("*").eq("project_id", projectId).in("id", ids);
+    if (error) throw error;
+    const waiting = data.filter((p) => p.status === "proposed" && p.kind === "new_force");
+    let kept = 0;
+    let failed = 0;
+    const queue = [...waiting];
+    const worker = async () => {
+      for (let p = queue.shift(); p; p = queue.shift()) {
+        try {
+          await keepNewForce(projectId, p);
+          kept++;
+        } catch (err) {
+          console.error("[forces] couldn't keep suggested signal", p.id, err);
+          failed++;
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    if (kept === 0 && failed > 0) return { ok: false, error: "Couldn't keep those signals. Try again." };
+    return { ok: true, kept, failed };
+  } catch (err) {
+    console.error("[forces] keep suggested signals failed", err);
+    return { ok: false, error: "Couldn't keep those signals. Try again." };
+  }
+}
+
 export async function dismissForceProposal(projectId: string, id: string): Promise<void> {
   const supabase = createClient();
   await getOwnForceProposal(projectId, id);
   const { error } = await supabase.from("force_proposals").update({ status: "dismissed" }).eq("id", id).eq("project_id", projectId);
   if (error) throw error;
+  // Its drafted events go with it (0080). Best-effort: before that migration there are none.
+  const { error: eventsError } = await supabase
+    .from("event_proposals")
+    .update({ status: "dismissed" })
+    .eq("project_id", projectId)
+    .eq("force_proposal_id", id)
+    .eq("status", "proposed");
+  if (eventsError) console.error("[forces] couldn't dismiss a removed suggestion's events", eventsError.message);
   revalidatePath("/signals");
 }
 
@@ -641,7 +720,11 @@ export async function confirmEventProposal(projectId: string, id: string): Promi
     return { proposal, createdEventId: proposal.created_event_id };
   }
 
-  const { data: signal, error: signalError } = await supabase.from("signals").select("category").eq("id", proposal.signal_id).single();
+  // An event suggested under a suggested signal (0080) becomes real only with its signal:
+  // keepSuggestedSignals moves it onto the new signal first.
+  const signalId = proposal.signal_id;
+  if (!signalId) throw new ValidationError("Keep the suggested signal first. Its events come with it.");
+  const { data: signal, error: signalError } = await supabase.from("signals").select("category").eq("id", signalId).single();
   if (signalError) throw signalError;
 
   const event =
@@ -657,7 +740,7 @@ export async function confirmEventProposal(projectId: string, id: string): Promi
           source: eventSourceText(proposal.basis, { title: proposal.citation_title, url: proposal.citation_url }),
           createdVia: "insight",
           insightId: proposal.insight_id,
-          links: [{ signalId: proposal.signal_id, side: proposal.side }],
+          links: [{ signalId, side: proposal.side }],
         })
       : await createEvent({
           projectId,
@@ -674,7 +757,7 @@ export async function confirmEventProposal(projectId: string, id: string): Promi
           source: eventSourceText(proposal.basis, { title: proposal.citation_title, url: proposal.citation_url }),
           createdVia: proposal.insight_id ? "insight" : "ai",
           insightId: proposal.insight_id,
-          links: [{ signalId: proposal.signal_id, side: proposal.side }],
+          links: [{ signalId, side: proposal.side }],
         });
 
   const { data: updated, error } = await supabase

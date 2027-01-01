@@ -37,6 +37,7 @@ import {
   listForceProposals,
   confirmForceProposal,
   dismissForceProposal,
+  keepSuggestedSignals,
   generateForPole,
   listEventProposals,
   confirmEventProposal,
@@ -49,6 +50,8 @@ import { eventCategory, slPole } from "@/components/signals/pole";
 import { EventDot } from "@/components/signals/spectrum";
 import { ForceCard } from "@/components/signals/force-card";
 import { Inbox, GroupProposals } from "@/components/signals/inbox";
+import { SuggestedReview, type DraftState } from "@/components/signals/suggested-review";
+import { wordSignalsAsQuestions } from "@/lib/actions/ai-signal-questions";
 import { suggestForces } from "@/lib/actions/ai-suggest-forces";
 import { draftEventsForForce } from "@/lib/actions/ai-draft-events";
 import { AddEventModal, type AddEventModalPreset, type AddEventInput } from "@/components/signals/add-event-modal";
@@ -392,6 +395,14 @@ export function PageSignals() {
     refreshForceProposals();
   }, [refreshForceProposals]);
 
+  // Suggested signals (story, Knowledge Base, research, wider view) go to the review at the top;
+  // "Group them all" proposals from the inbox, which carry their events, stay in the inbox.
+  const reviewProposals = React.useMemo(
+    () => forceProposals.filter((p) => p.kind === "new_force" && p.source !== "inbox" && p.member_links.length === 0),
+    [forceProposals]
+  );
+  const groupProposals = React.useMemo(() => forceProposals.filter((p) => !reviewProposals.includes(p)), [forceProposals, reviewProposals]);
+
   const onGroupInbox = async () => {
     if (!store.activeProjectId || inbox.length === 0) return;
     setGrouping(true);
@@ -499,6 +510,88 @@ export function PageSignals() {
   React.useEffect(() => {
     refreshEventProposals();
   }, [refreshEventProposals]);
+
+  /* ─────────────── Review of suggested signals: events first (design/2027-01-01, Phase 3) ─────────────── */
+  const readOnly = store.user.orgRole === "viewer";
+  // Events are drafted for each suggested signal as soon as it appears, a few at a time, through
+  // an API route (server actions would run one after another). Cards fill in as they're ready.
+  // `events_drafted_at === null` only once 0080 has run; undefined means "not possible yet".
+  const [draftState, setDraftState] = React.useState<Record<string, DraftState>>({});
+  const draftStarted = React.useRef(new Set<string>());
+  React.useEffect(() => {
+    const projectId = store.activeProjectId;
+    if (!projectId || readOnly) return;
+    const todo = reviewProposals.filter((p) => p.events_drafted_at === null && !draftStarted.current.has(p.id));
+    if (todo.length === 0) return;
+    for (const p of todo) draftStarted.current.add(p.id);
+    setDraftState((prev) => ({ ...prev, ...Object.fromEntries(todo.map((p) => [p.id, "drafting" as const])) }));
+    const queue = [...todo];
+    const worker = async () => {
+      for (let p = queue.shift(); p; p = queue.shift()) {
+        const id = p.id;
+        try {
+          const res = await fetch(`/api/projects/${projectId}/force-proposals/${id}/draft-events`, { method: "POST" });
+          const body = await res.json().catch(() => null);
+          if (!res.ok || !body) throw new Error(body?.error ?? `HTTP ${res.status}`);
+          if (activeProjectIdRef.current !== projectId) return;
+          setEventProposals((prev) => [...prev.filter((x) => x.force_proposal_id !== id), ...(body.proposals as EventProposalRow[])]);
+          setForceProposals((prev) => prev.map((x) => (x.id === id ? { ...x, events_drafted_at: body.draftedAt ?? new Date().toISOString() } : x)));
+          setDraftState((prev) => {
+            const next = { ...prev };
+            delete next[id];
+            return next;
+          });
+        } catch (err) {
+          console.error("[signals] drafting events for a suggested signal failed", id, err);
+          setDraftState((prev) => ({ ...prev, [id]: "failed" }));
+        }
+      }
+    };
+    void Promise.all([worker(), worker(), worker()]);
+  }, [reviewProposals, store.activeProjectId, readOnly]);
+
+  const [keepingIds, setKeepingIds] = React.useState<Set<string>>(new Set());
+  const onKeepSuggested = async (ids: string[]) => {
+    const projectId = store.activeProjectId;
+    if (!projectId || ids.length === 0) return;
+    setKeepingIds((prev) => new Set(Array.from(prev).concat(ids)));
+    try {
+      const r = await keepSuggestedSignals(projectId, ids);
+      if (!r.ok) showToast(r.error);
+      else if (r.kept > 0) {
+        const kept = r.kept === 1 ? "Signal kept, with its events." : `${r.kept} signals kept, with their events.`;
+        showToast(r.failed > 0 ? `${kept} ${r.failed} couldn't be kept. Try those again.` : kept);
+      }
+      await Promise.all([refreshForceProposals(), refreshEventProposals(), store.refreshSignals(projectId), store.refreshEvents(projectId)]);
+    } catch (err) {
+      console.error("[signals] keep suggested signals failed", err);
+      showToast("Couldn't keep those signals. Try again.");
+    } finally {
+      setKeepingIds((prev) => new Set(Array.from(prev).filter((id) => !ids.includes(id))));
+    }
+  };
+  const onRemoveSuggested = async (p: ForceProposalRow) => {
+    await onDismissForceProposal(p);
+    setEventProposals((prev) => prev.filter((x) => x.force_proposal_id !== p.id));
+  };
+
+  const [wording, setWording] = React.useState(false);
+  const unworded = signals.filter((s) => !s.question).length;
+  const onWordAsQuestions = async () => {
+    const projectId = store.activeProjectId;
+    if (!projectId) return;
+    setWording(true);
+    try {
+      const r = await wordSignalsAsQuestions(projectId);
+      if (!r.ok) showToast(r.error);
+      else {
+        await store.refreshSignals(projectId);
+        if (r.worded === 0) showToast("Nothing to word right now.");
+      }
+    } finally {
+      setWording(false);
+    }
+  };
 
   const onGenerateForPole = async (sig: Signal, side: "a" | "b") => {
     if (!store.activeProjectId) return;
@@ -703,7 +796,7 @@ export function PageSignals() {
           <div className="rounded-[10px] border border-border bg-bg px-3.5 py-2.5 text-ui leading-[1.5] text-muted-foreground">
             <span className="font-medium text-brand-dark">From your Knowledge Base:</span>{" "}
             {kbForceProposals.length} signal{kbForceProposals.length === 1 ? "" : "s"} drawn from {kbGroundedInsightIds.size} of {totalInsightCount}{" "}
-            insights are waiting for review below. Confirm a signal to see its suggested events. Check the wording before you place them on the matrix.
+            insights are waiting for review below. Check the wording before you place them on the matrix.
             {totalInsightCount > kbGroundedInsightIds.size && (
               <>
                 {" "}
@@ -714,6 +807,18 @@ export function PageSignals() {
             )}
           </div>
         )}
+
+        <SuggestedReview
+          proposals={reviewProposals}
+          events={eventProposals.filter((e) => e.force_proposal_id)}
+          drafting={draftState}
+          horizon={store.project.horizon || null}
+          readOnly={readOnly}
+          keepingIds={keepingIds}
+          onKeep={(ids) => void onKeepSuggested(ids)}
+          onRemove={(p) => void onRemoveSuggested(p)}
+          onRemoveEvent={(e) => void onDismissEventProposal(e)}
+        />
 
         <div className="flex flex-wrap items-center gap-2">
           {CATEGORIES.map((c) => {
@@ -760,9 +865,9 @@ export function PageSignals() {
           onGroup={onGroupInbox}
           grouping={grouping}
         >
-          {(forceProposals.length > 0 || lastLeftoverIds.length > 0) && (
+          {(groupProposals.length > 0 || lastLeftoverIds.length > 0) && (
             <GroupProposals
-              proposals={forceProposals}
+              proposals={groupProposals}
               signals={signals}
               events={events}
               leftoverEventIds={lastLeftoverIds}
@@ -777,6 +882,11 @@ export function PageSignals() {
         <div className="flex flex-wrap items-baseline gap-2.5">
           <span className="whitespace-nowrap text-sm font-semibold">Signals · {forces.length}</span>
           <span className="text-xs text-text-3">Each signal can go two ways. Events show which way it&apos;s being pulled.</span>
+          {!readOnly && unworded > 0 && (
+            <Button variant="ghost" size="sm" className={cn("ml-auto", wording && "animate-pulse")} disabled={wording} onClick={() => void onWordAsQuestions()}>
+              {wording ? "Wording…" : `✦ Word ${unworded === 1 ? "it" : `${unworded}`} as ${unworded === 1 ? "a question" : "questions"}`}
+            </Button>
+          )}
         </div>
         <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
           {forces.map((s) => (

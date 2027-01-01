@@ -120,7 +120,7 @@ const LIKELIHOOD_BADGE: Record<"Low" | "Medium" | "High", string> = {
 
 // What each AI-drafted event rests on (event_proposals.basis, 0060) — always shown, so an
 // imagined event is never mistaken for evidence.
-const BASIS_BADGE: Record<EventBasis, string> = {
+export const BASIS_BADGE: Record<EventBasis, string> = {
   source: "bg-info-bg text-info",
   knowledge_base: "bg-success-bg text-success",
   story: "bg-brand-orangeLight text-brand-orange700",
@@ -202,8 +202,13 @@ export function ForceCard({ sig, events, proposals, busySide, onOpen, onAdd, onG
           )}
         </span>
       </div>
-      <div className="text-title-sm font-semibold leading-[1.3] tracking-[-0.01em]" title={sig.body || ""}>
-        {sig.title}
+      {/* The question, when it has one (0080), reads more easily than the title for people new
+          to the method; the title stays underneath, in small print. */}
+      <div className="flex flex-col gap-0.5">
+        <div className="text-title-sm font-semibold leading-[1.3] tracking-[-0.01em]" title={sig.body || ""}>
+          {sig.question ?? sig.title}
+        </div>
+        {sig.question && <div className="text-meta text-text-3">{sig.title}</div>}
       </div>
       {forceCheck && <ForceCheckBanner check={forceCheck} onUseWording={onUseReframe} onKeep={onKeepForce} />}
       {arePolesWeak(sig.title, [sig.poleA, sig.poleB]) ? <WeakPoleEditor sig={sig} onSave={onSavePoles} /> : <Spectrum sig={sig} a={sides.a} b={sides.b} onOpen={onOpen} />}

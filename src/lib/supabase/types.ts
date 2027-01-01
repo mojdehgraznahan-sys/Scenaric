@@ -206,6 +206,8 @@ export interface Database {
           origin: "ai" | "user" | "insight" | "external_pattern" | "external_research";
           status: string;
           created_at: string;
+          // 0080: the signal as a plain question whose two answers are its ends.
+          question: string | null;
         };
         Insert: {
           id?: string;
@@ -213,6 +215,7 @@ export interface Database {
           category: "Social" | "Technology" | "Economic" | "Ecological" | "Political";
           source: string;
           title: string;
+          question?: string | null;
           pole_a?: string | null;
           pole_b?: string | null;
           body?: string;
@@ -232,6 +235,7 @@ export interface Database {
           category?: "Social" | "Technology" | "Economic" | "Ecological" | "Political";
           source?: string;
           title?: string;
+          question?: string | null;
           pole_a?: string | null;
           pole_b?: string | null;
           body?: string;
@@ -358,6 +362,9 @@ export interface Database {
           // 0079: the research finding a research-based suggestion rests on.
           citation_title: string | null;
           citation_url: string | null;
+          // 0080: the suggestion worded as a question; when its events were drafted (even if none).
+          question: string | null;
+          events_drafted_at: string | null;
           created_at: string;
         };
         Insert: {
@@ -381,6 +388,8 @@ export interface Database {
           source?: "inbox" | "knowledge_base" | "story" | "wider_view" | "research" | null;
           citation_title?: string | null;
           citation_url?: string | null;
+          question?: string | null;
+          events_drafted_at?: string | null;
           created_at?: string;
         };
         Update: {
@@ -404,6 +413,8 @@ export interface Database {
           source?: "inbox" | "knowledge_base" | "story" | "wider_view" | "research" | null;
           citation_title?: string | null;
           citation_url?: string | null;
+          question?: string | null;
+          events_drafted_at?: string | null;
           created_at?: string;
         };
         Relationships: [];
@@ -412,7 +423,9 @@ export interface Database {
         Row: {
           id: string;
           project_id: string;
-          signal_id: string;
+          // 0080: null while the event belongs to a suggested signal (force_proposal_id) not yet kept.
+          signal_id: string | null;
+          force_proposal_id: string | null;
           side: "a" | "b";
           title: string;
           body: string | null;
@@ -436,7 +449,8 @@ export interface Database {
         Insert: {
           id?: string;
           project_id: string;
-          signal_id: string;
+          signal_id?: string | null;
+          force_proposal_id?: string | null;
           side: "a" | "b";
           title: string;
           body?: string | null;
@@ -459,7 +473,8 @@ export interface Database {
         Update: {
           id?: string;
           project_id?: string;
-          signal_id?: string;
+          signal_id?: string | null;
+          force_proposal_id?: string | null;
           side?: "a" | "b";
           title?: string;
           body?: string | null;

@@ -68,6 +68,9 @@ export interface Signal {
   category: SteepCategory;
   source: string;
   title: string;
+  // The signal as a plain question whose two answers are poleA and poleB ("Will customers pay
+  // more for speed, or less?"), shown in place of the title when set (0080). Null until worded.
+  question: string | null;
   // A force can go two ways over the horizon — poleA/poleB name the two ends of that
   // spectrum (e.g. "Tariffs soften" / "Tariffs bite harder"). Every event linked to this
   // signal pulls toward one side or the other (EventLink.side) — see pole.ts's slPole().
