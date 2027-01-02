@@ -242,6 +242,8 @@ function Onboarding() {
     setError(null);
     try {
       await finishSetup(projectId);
+      // Setup is finished: open the next steps now, so the page we go to isn't shown locked.
+      await store.refreshStepAccess(projectId);
       // Awaited so they're there when Signals opens; a failure still lets the user in — Signals'
       // own "✦ Suggest forces" can run it again.
       setDraftingForces(true);
@@ -265,6 +267,8 @@ function Onboarding() {
     setError(null);
     try {
       await finishSetup(projectId);
+      // Setup is finished: open the next steps now, so the page we go to isn't shown locked.
+      await store.refreshStepAccess(projectId);
       navigate("/knowledge");
     } catch (err) {
       setError(errorText(err, "Couldn't finish setting up. Try again."));

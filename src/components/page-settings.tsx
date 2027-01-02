@@ -227,6 +227,9 @@ export function PageSettings({ setup = false }: { setup?: boolean } = {}) {
   }, [tab]);
 
   if (setup) {
+    // Unfinished setup keeps the later steps locked (step-access.ts): say so, and how to finish.
+    const access = store.stepAccess;
+    const unfinished = access && !access.open.knowledge && !access.open.signals ? access.need.knowledge : null;
     return (
       <div className="scroll-y flex-1 overflow-y-auto p-5">
         <PageHeader
@@ -235,6 +238,20 @@ export function PageSettings({ setup = false }: { setup?: boolean } = {}) {
           title="Set up your project"
           subtitle="Your project's basics, the story behind it, and the focal question every later step answers."
         />
+        {unfinished && (
+          <div className="mb-4 flex max-w-[920px] flex-wrap items-center justify-between gap-2 rounded-[10px] border border-warning-border bg-warning-bg px-3.5 py-2.5 text-body leading-[1.5] text-warning">
+            <span>
+              {unfinished.route.startsWith("/onboarding")
+                ? "You haven't finished setting up this project, so the next steps are locked. Pick up where you left off."
+                : "Write your focal question below to open the next steps."}
+            </span>
+            {unfinished.route.startsWith("/onboarding") && (
+              <Button variant="primary" size="sm" onClick={() => window.location.assign(unfinished.route)}>
+                Continue setup
+              </Button>
+            )}
+          </div>
+        )}
         <div className="max-w-[920px] rounded-xl border border-border bg-card p-6 shadow-card">
           <div className="flex flex-col gap-[18px]">
             <SettingsProjectTab projectId={projectId} orgRole={store.user.orgRole} toast={toast} />

@@ -14,6 +14,8 @@ import { useNavigate } from "@/lib/use-navigate";
 import { useScenarioShortcuts } from "@/components/storyline/scenario-context-header";
 import { useStore } from "@/lib/store";
 import { exitViewAs } from "@/lib/view-as";
+import { isGatedPage } from "@/lib/step-access";
+import { StepNotReady } from "@/components/step-not-ready";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
@@ -25,6 +27,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Cmd/Ctrl + 1/2 → jump between Matrix / Storyline.
   useScenarioShortcuts(navigate);
+
+  // Later steps stay locked until what they need is there (beta feedback 2027-01-01; rules in
+  // step-access.ts). Re-checked on every page change; a locked step page, however it was reached
+  // (a link, a shortcut, the address bar), shows what has to happen first instead.
+  const { refreshStepAccess, activeProjectId } = store;
+  React.useEffect(() => {
+    if (activeProjectId) void refreshStepAccess(activeProjectId);
+  }, [page, activeProjectId, refreshStepAccess]);
+  const lockedNeed = isGatedPage(page) && store.stepAccess && !store.stepAccess.open[page] ? store.stepAccess.need[page] : null;
 
   return (
     <div
@@ -77,7 +88,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             showing the previous project's data in its own state while the new project loads
             (Signals showed another project's forces right after onboarding, 2026-12-26). */}
         <div style={{ flex: 1, overflow: "hidden", display: "flex" }}>
-          <React.Fragment key={store.activeProjectId ?? "no-project"}>{children}</React.Fragment>
+          <React.Fragment key={store.activeProjectId ?? "no-project"}>
+            {lockedNeed && isGatedPage(page) ? (
+              <div className="scroll-y flex-1 overflow-y-auto p-5">
+                <StepNotReady page={page} need={lockedNeed} />
+              </div>
+            ) : (
+              children
+            )}
+          </React.Fragment>
         </div>
       </div>
       <AskAI

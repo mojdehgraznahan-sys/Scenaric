@@ -10,14 +10,20 @@ import { Button } from "@/components/ui/button";
 import { useNavigate } from "@/lib/use-navigate";
 import type { HomeSummary } from "@/lib/actions/home";
 import { stepNumber, TOTAL_STEPS } from "@/lib/step-tracker";
+import { isGatedPage } from "@/lib/step-access";
+import { useStore } from "@/lib/store";
 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
 export function HomeSummaryStrip({ summary, error }: { summary: HomeSummary | null; error: boolean }) {
   const navigate = useNavigate();
+  const store = useStore();
   if (error) return <div className="mb-3.5 text-ui text-danger">Couldn&apos;t load your next step. Try reloading.</div>;
   if (!summary) return <div className="mb-3.5 h-[148px] animate-pulse rounded-xl bg-hairline" aria-label="Loading" />;
   const { next, since } = summary;
+  // If the next step isn't open yet (step-access.ts), point at what has to happen first instead.
+  const nextPage = next.route.replace(/^\//, "").split(/[?#]/)[0];
+  const blocked = store.stepAccess && isGatedPage(nextPage) && !store.stepAccess.open[nextPage] ? store.stepAccess.need[nextPage] : null;
   const label = "font-mono text-2xs font-medium uppercase tracking-[0.06em]";
 
   return (
@@ -49,9 +55,14 @@ export function HomeSummaryStrip({ summary, error }: { summary: HomeSummary | nu
           <span className="text-[16px] font-semibold leading-[1.35] text-brand-dark">{next.title}</span>
           {next.doneWhen && <span className="text-body leading-[1.5] text-text-1">{next.doneWhen}</span>}
           {next.soFar && <span className="text-ui text-muted-foreground">{next.soFar}</span>}
+          {blocked && (
+            <span className="text-ui leading-[1.5] text-text-1">
+              <b className="font-semibold">First:</b> {blocked.text}
+            </span>
+          )}
           <span className="mt-1.5 flex flex-wrap items-center gap-3">
-            <Button variant="primary" size="sm" onClick={() => navigate(next.route)}>
-              {next.button} <Icons.ArrowRight size={12} />
+            <Button variant="primary" size="sm" onClick={() => navigate(blocked ? blocked.route : next.route)}>
+              {blocked ? blocked.button : next.button} <Icons.ArrowRight size={12} />
             </Button>
             <OpenSampleLink>See a finished example →</OpenSampleLink>
           </span>

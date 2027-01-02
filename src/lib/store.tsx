@@ -40,6 +40,8 @@ import {
 } from "./actions/events";
 import { listIndicatorsForProject } from "./actions/indicators";
 import { getMatrixData, updateMatrixDotPosition as updateMatrixDotPositionAction, type MatrixDotData } from "./actions/matrix";
+import { getStepAccess } from "./actions/step-access";
+import type { StepAccess } from "./step-access";
 import { reclassifySignal } from "./actions/ai-matrix";
 import {
   getMatrixV2Data,
@@ -343,6 +345,10 @@ export interface Store {
   // The Matrix's force-qualification gate (0055). Keyed by signal id. A force only gets a
   // verdict once it's been selected, so this is sparse by design.
   forceChecks: Record<string, ForceCheck>;
+  /** Which steps are open yet (step-access.ts). Null while loading, and on the read-only sample,
+   *  where everything is open. */
+  stepAccess: StepAccess | null;
+  refreshStepAccess: (projectId?: string) => Promise<void>;
   /** Runs (or refreshes) the verdict for one force. Cheap on a cache hit — see qualifyForce. */
   qualifyForce: (projectId: string, signalId: string) => Promise<void>;
   dismissForceCheck: (projectId: string, signalId: string) => Promise<void>;
@@ -756,6 +762,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     void _v;
   }, []);
 
+  // ---- Which steps are open (beta feedback 2027-01-01; rules in step-access.ts) ----
+  // Declared before Signals and the Matrix so their refreshes can re-check it: adding a second
+  // signal with both ends, or choosing the axes, opens the next step without a page change.
+  const [stepAccess, setStepAccess] = useState<StepAccess | null>(null);
+  const refreshStepAccess = useCallback(async (projectId?: string) => {
+    const id = projectId ?? activeProjectIdRef.current;
+    if (!id) return;
+    try {
+      const access = await getStepAccess(id);
+      if (activeProjectIdRef.current !== id) return;
+      setStepAccess(access);
+    } catch (err) {
+      // Unknown means open: a failed check must never lock anyone out.
+      console.error("[store] couldn't check which steps are open", err);
+    }
+  }, []);
+  useEffect(() => {
+    setStepAccess(null);
+    if (activeProjectId) void refreshStepAccess(activeProjectId);
+  }, [activeProjectId, refreshStepAccess]);
+
   // ---- Matrix (real, Supabase) — Matrix backend build, Step 4 (§7) ----
   // Declared before Signals below so createSignal/updateSignal can call refreshMatrixData
   // (which classifies buckets) right after their scoring completes, mirroring the on-demand
@@ -776,7 +803,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setMatrixDots(result.dots.map(toMatrixDot));
     setPendingScoringCount(result.pendingScoringCount);
     setPendingScoringIds(result.pendingScoringIds);
-  }, []);
+    void refreshStepAccess(projectId);
+  }, [refreshStepAccess]);
 
   useEffect(() => {
     // Clear first, on every switch: never show the previous project's data while this one loads.
@@ -922,7 +950,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const rows = await listSignals(projectId);
     if (activeProjectIdRef.current !== projectId) return; // see activeProjectIdRef's comment above
     setSignalsState(rows.map(toSignal));
-  }, []);
+    void refreshStepAccess(projectId);
+  }, [refreshStepAccess]);
 
   useEffect(() => {
     // Clear first, on every switch: never show the previous project's data while this one loads.
@@ -1209,7 +1238,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const rows = await getScenarios(projectId);
     if (activeProjectIdRef.current !== projectId) return; // see activeProjectIdRef's comment above
     setScenarios(rows.map(toScenario));
-  }, []);
+    // Four futures open Storyline, Monitoring and Strategy.
+    void refreshStepAccess(projectId);
+  }, [refreshStepAccess]);
 
   useEffect(() => {
     // Clear first, on every switch: never show the previous project's data while this one loads.
@@ -1340,6 +1371,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     axisHeadlines,
     strategicChoices,
     forceChecks,
+    stepAccess: isSampleProject ? null : stepAccess,
+    refreshStepAccess,
     qualifyForce,
     dismissForceCheck,
     setMatrixPlacementDrag,

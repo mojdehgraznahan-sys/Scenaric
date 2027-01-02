@@ -22,6 +22,7 @@ import type { ProjectDashboard } from "@/lib/actions/dashboard";
 import type { NewsItemRow } from "@/lib/actions/news";
 import { STEPS, STEP_GROUP_LABELS, type StepGroup } from "@/lib/step-tracker";
 import { PageHeader } from "@/components/ui/page-header";
+import { isGatedPage } from "@/lib/step-access";
 
 const EMPTY_KPI = { value: 0, sub: "" };
 
@@ -74,7 +75,13 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
 
   // Same steps, names and order as the left nav. Until the dashboard loads, nothing is shown as
   // done (the project list only carries a count, not which steps it covers).
-  const tiles = STEPS.map((s, i) => ({ ...s, number: i + 1, done: !!dashboard?.steps[s.id] }));
+  // A step that isn't open yet (step-access.ts) is shown locked, with what it needs first.
+  const lockedNeed = (route: string) => {
+    const page = route.replace(/^\//, "");
+    const access = store.stepAccess;
+    return access && isGatedPage(page) && !access.open[page] ? access.need[page] : null;
+  };
+  const tiles = STEPS.map((s, i) => ({ ...s, number: i + 1, done: !!dashboard?.steps[s.id], locked: lockedNeed(s.route) }));
   const tileGroups = tiles.reduce<{ group: StepGroup; tiles: typeof tiles }[]>((acc, t) => {
     const last = acc[acc.length - 1];
     if (last && last.group === t.group) last.tiles.push(t);
@@ -166,11 +173,17 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
                   {groupTiles.map((step) => (
                     <button
                       key={step.id}
-                      onClick={() => navigate(step.route)}
-                      aria-label={`Step ${step.number}: ${step.label}${step.done ? ", done" : ""}`}
+                      onClick={() => !step.locked && navigate(step.route)}
+                      aria-disabled={!!step.locked || undefined}
+                      title={step.locked ? `First: ${step.locked.text}` : undefined}
+                      aria-label={`Step ${step.number}: ${step.label}${step.done ? ", done" : ""}${step.locked ? `. Locked. First: ${step.locked.text}` : ""}`}
                       className={cn(
                         "flex flex-1 flex-col items-center gap-1 rounded-md border px-1.5 py-2 transition-[border,background] duration-[120ms]",
-                        step.done ? "border-brand-orange100 bg-brand-orangeLight" : "border-border bg-white hover:border-border-strong"
+                        step.done
+                          ? "border-brand-orange100 bg-brand-orangeLight"
+                          : step.locked
+                            ? "cursor-not-allowed border-dashed border-border bg-subtle opacity-70"
+                            : "border-border bg-white hover:border-border-strong"
                       )}
                     >
                       <span
@@ -190,6 +203,7 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
                         )}
                       >
                         {step.done && <span aria-hidden>✓ </span>}
+                        {step.locked && <Icons.Lock size={9} className="mr-0.5 inline-block align-[-1px]" />}
                         {step.label}
                       </span>
                     </button>

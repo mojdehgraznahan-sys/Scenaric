@@ -12,6 +12,7 @@ import type { Navigate } from "@/lib/use-navigate";
 import { avatarFgFor } from "@/lib/user-display";
 import { ROLE_LABELS } from "@/lib/org-roles";
 import { STEP_GROUP_LABELS, stepLabel, stepNumber } from "@/lib/step-tracker";
+import { isGatedPage } from "@/lib/step-access";
 
 const { useState, useEffect } = React;
 
@@ -134,17 +135,23 @@ export function SideNav({ navigate, page }: { navigate: Navigate; page: string }
               <div className={cn(SEC_LABEL, gi === 0 && "mt-0")}>{g.label}</div>
             )}
             {!collapsed && g.bridge && <div className="h-3" />}
-            {g.items.map((item, ii) => (
-              <NavItem
-                key={item.id}
-                item={item}
-                active={page === item.id}
-                collapsed={collapsed}
-                onClick={() => navigate("/" + item.id)}
-                groupStart={collapsed && !!g.bridge && ii === 0}
-                disabled={page === "projects"}
-              />
-            ))}
+            {g.items.map((item, ii) => {
+              // A step that isn't open yet (step-access.ts) is greyed out with what it needs first.
+              const access = store.stepAccess;
+              const locked = page !== "projects" && access && isGatedPage(item.id) && !access.open[item.id] ? `First: ${access.need[item.id]?.text ?? "finish the step before."}` : undefined;
+              return (
+                <NavItem
+                  key={item.id}
+                  item={item}
+                  active={page === item.id}
+                  collapsed={collapsed}
+                  onClick={() => navigate("/" + item.id)}
+                  groupStart={collapsed && !!g.bridge && ii === 0}
+                  disabled={page === "projects"}
+                  locked={locked}
+                />
+              );
+            })}
           </React.Fragment>
         ))}
 
@@ -275,6 +282,7 @@ function NavItem({
   onClick,
   groupStart,
   disabled,
+  locked,
 }: {
   item: NavItemData;
   active: boolean;
@@ -282,6 +290,8 @@ function NavItem({
   onClick: () => void;
   groupStart?: boolean;
   disabled?: boolean;
+  /** Set when the step isn't open yet: what has to happen first. */
+  locked?: string;
 }) {
   const [hover, setHover] = useState(false);
   // Compute the modifier key after mount to avoid SSR/client hydration mismatch.
@@ -292,9 +302,10 @@ function NavItem({
   }, []);
 
   const shortcutHint = item.shortcut ? `${modKey}${item.shortcut}` : null;
-  const titleAttr = disabled ? "Select a project first" : !collapsed && shortcutHint ? `${item.label} · ${shortcutHint}` : undefined;
+  const titleAttr = disabled ? "Select a project first" : locked ? locked : !collapsed && shortcutHint ? `${item.label} · ${shortcutHint}` : undefined;
   // "Step 3: Signals" for screen readers; the number is shown, the word "Step" isn't.
-  const spokenLabel = item.step ? `Step ${item.step}: ${item.label}` : item.label;
+  const spokenLabel = (item.step ? `Step ${item.step}: ${item.label}` : item.label) + (locked ? `. Locked. ${locked}` : "");
+  const off = disabled || !!locked;
 
   return (
     <div
@@ -303,17 +314,18 @@ function NavItem({
       onMouseLeave={() => setHover(false)}
     >
       <button
-        onClick={disabled ? undefined : onClick}
+        onClick={off ? undefined : onClick}
         title={titleAttr}
         aria-label={spokenLabel}
-        aria-disabled={disabled || undefined}
+        aria-disabled={off || undefined}
         className={cn(
           "relative my-0.5 flex h-nav-item items-center gap-2.5 rounded-[7px] border-0 text-left text-body font-medium transition-[background,color] [transition-duration:120ms]",
           collapsed ? "mx-[7px] w-[38px] justify-center px-0" : cn("mx-[7px] w-[calc(100%-14px)]", item.sub ? "pl-[31px] pr-[9px]" : "px-[9px]"),
           active
             ? "bg-brand-orange text-white"
             : "bg-transparent text-muted-foreground hover:bg-hairline hover:text-foreground",
-          disabled && "cursor-not-allowed opacity-40 hover:bg-transparent hover:text-muted-foreground"
+          disabled && "cursor-not-allowed opacity-40 hover:bg-transparent hover:text-muted-foreground",
+          locked && !active && "cursor-not-allowed text-text-3 opacity-60 hover:bg-transparent hover:text-text-3"
         )}
       >
         {!collapsed && item.step != null && (
@@ -340,12 +352,14 @@ function NavItem({
           </span>
         )}
         {!collapsed && item.dot && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#F59E0B]" />}
+        {!collapsed && locked && <Icons.Lock size={12} className="ml-auto flex-shrink-0" />}
       </button>
 
       {/* Tooltip — collapsed state only, appears to the right */}
       {collapsed && hover && (
         <div className="pointer-events-none absolute left-[calc(100%+4px)] top-1/2 z-50 flex -translate-y-1/2 items-center gap-1.5 rounded-md bg-brand-dark px-2 py-1 text-xs font-medium text-white shadow-menu whitespace-nowrap">
           {disabled ? "Select a project first" : item.step ? `${item.step} · ${item.label}` : item.label}
+          {!disabled && locked && <span className="font-normal text-text-3">· locked</span>}
           {!disabled && shortcutHint && <span className="font-mono text-2xs text-text-3">{shortcutHint}</span>}
           {!disabled && item.badge && (
             <span className="rounded-[3px] bg-brand-orange/[0.22] px-[5px] font-mono text-[8.5px] font-semibold tracking-[0.06em] text-[#FDBA74]">
