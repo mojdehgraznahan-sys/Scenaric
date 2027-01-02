@@ -25,6 +25,7 @@ import {
   type StorylineData,
 } from "@/lib/actions/futures";
 import { generateFutures, generatePostcard, generateNarrative, generateChain, type ChainEventResult } from "@/lib/actions/ai-futures";
+import { chainStartYear } from "@/lib/scenarios/backcast";
 
 const EVENT_NAME = "fm:futures-updated";
 function dispatchUpdated(projectId: string) {
@@ -189,6 +190,8 @@ export interface UseEventChainResult {
   generating: boolean;
   regenerate: () => Promise<void>;
   save: (events: ChainEventResult[]) => Promise<void>;
+  /** Where this chain's timeline starts (chainStartYear): the year before its first column. */
+  timelineStart: number;
   // Debounced (400ms per event) — for likelihood/impact clicks only. Drag/insert/remove/
   // link/edit go through `save` directly and persist immediately, per the Storyline handoff.
   rate: (eventId: string, patch: { likelihood?: number; impact?: number }) => void;
@@ -264,7 +267,7 @@ export function useEventChain(
   const save = React.useCallback(
     async (next: ChainEventResult[]) => {
       if (!scenarioId) return;
-      setEvents(await saveChainEvents(scenarioId, startYear, targetYear, next));
+      setEvents(await saveChainEvents(scenarioId, chainStartYear(startYear, next), targetYear, next));
     },
     [scenarioId, startYear, targetYear]
   );
@@ -292,7 +295,7 @@ export function useEventChain(
           eventId,
           setTimeout(() => {
             rateTimers.current.delete(eventId);
-            saveChainEvents(scenarioId, startYear, targetYear, next)
+            saveChainEvents(scenarioId, chainStartYear(startYear, next), targetYear, next)
               .then(setEvents)
               .catch((err) => console.error("[use-futures] failed to save rating", err));
           }, 400)
@@ -303,5 +306,6 @@ export function useEventChain(
     [scenarioId, startYear, targetYear]
   );
 
-  return { events, loading, generating, regenerate, save, rate };
+  const timelineStart = React.useMemo(() => chainStartYear(startYear, events ?? []), [startYear, events]);
+  return { events, loading, generating, regenerate, save, rate, timelineStart };
 }

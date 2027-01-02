@@ -91,6 +91,7 @@ export function StoryChain({
   scenario,
   scenarios,
   startYear,
+  timelineStart = startYear,
   targetYear,
   events,
   onSave,
@@ -101,7 +102,11 @@ export function StoryChain({
 }: {
   scenario: { id: string; name: string; color: string | null; tagline: string | null };
   scenarios: { id: string; name: string; color: string | null; desirability: number | null }[];
+  /** This year: the "Today" label. */
   startYear: number;
+  /** Where the chain's columns start (chainStartYear): earlier than startYear when an older chain
+   *  has steps dated this year, so none of them is dropped. */
+  timelineStart?: number;
   targetYear: number;
   events: ChainEventResult[];
   onSave: (events: ChainEventResult[]) => Promise<void>;
@@ -111,10 +116,10 @@ export function StoryChain({
   busy: boolean;
 }) {
   const color = scenario.color ?? "#9CA3AF";
-  const yrs = Math.max(1, targetYear - startYear);
+  const yrs = Math.max(1, targetYear - timelineStart);
   const evs = sortSequence(events);
   const years: number[] = [];
-  for (let y = startYear + 1; y <= targetYear; y++) years.push(y);
+  for (let y = timelineStart + 1; y <= targetYear; y++) years.push(y);
   const byYear = new Map<number, ChainEventResult[]>(years.map((y) => [y, []]));
   evs.forEach((e) => byYear.get(e.year)?.push(e));
   const idx = new Map(evs.map((e, i) => [e.id, i]));
@@ -237,7 +242,7 @@ export function StoryChain({
   };
 
   const insertBetween = (a: string, b: string) => {
-    const ya = a === "now" ? startYear + 1 : evs[idx.get(a) ?? -1]?.year ?? startYear + 1;
+    const ya = a === "now" ? timelineStart + 1 : evs[idx.get(a) ?? -1]?.year ?? timelineStart + 1;
     const yb = b === "end" ? targetYear : evs[idx.get(b) ?? -1]?.year ?? targetYear;
     const cand = years.filter((y) => y >= ya && y <= yb && count(y) < MAX_PER_YEAR);
     if (!cand.length) return setNote(`No room between these two: every year in that stretch has ${MAX_PER_YEAR} events.`);

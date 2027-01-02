@@ -47,6 +47,17 @@ export function spread<T extends { year: number }>(events: T[], startYear: numbe
   return sorted.map((e, i) => ({ ...e, year: startYear + Math.max(1, Math.min(yrs, Math.ceil(((i + 1) * yrs) / m))) }));
 }
 
+/**
+ * Where a chain's timeline starts: this year, or earlier when the chain was written in an earlier
+ * year and has steps dated this year or before. Every step must fall after the start
+ * (chain_events' check: year > start_year), so the views show those steps instead of dropping
+ * them, and saving an older chain doesn't fail (found 2027-01-01: a chain written in 2026 had
+ * 2027 steps the Storyline hid, and edits to it were rejected).
+ */
+export function chainStartYear(currentYear: number, events: { year: number }[]): number {
+  return events.reduce((start, e) => Math.min(start, e.year - 1), currentYear);
+}
+
 export function yearCounts<T extends { year: number }>(events: T[]): Map<number, number> {
   const counts = new Map<number, number>();
   events.forEach((e) => counts.set(e.year, (counts.get(e.year) ?? 0) + 1));

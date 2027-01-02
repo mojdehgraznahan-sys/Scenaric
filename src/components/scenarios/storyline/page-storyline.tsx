@@ -28,7 +28,7 @@ export function PageStoryline() {
   const startYear = new Date().getFullYear();
   const targetYear = data?.targetYear ?? startYear;
 
-  const { events, loading, generating, regenerate, save, rate } = useEventChain(scenario?.id ?? null, startYear, targetYear, {
+  const { events, loading, generating, regenerate, save, rate, timelineStart } = useEventChain(scenario?.id ?? null, startYear, targetYear, {
     initial: futures.chain,
     // Read-only (viewers, the sample): never generate a missing chain on open.
     autoGenerate: store.user.orgRole !== "viewer",
@@ -73,6 +73,7 @@ export function PageStoryline() {
             scenario={{ id: scenario.id, name: scenario.name, color: scenario.color, tagline: scenario.tagline }}
             scenarios={scenarios.map((s) => ({ id: s.id, name: s.name, color: s.color, desirability: s.desirability }))}
             startYear={startYear}
+            timelineStart={timelineStart}
             targetYear={targetYear}
             events={events}
             onSave={save}

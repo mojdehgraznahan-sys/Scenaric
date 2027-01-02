@@ -31,14 +31,15 @@ export function ChainCardBack({
   onOpenStoryline: () => void;
 }) {
   const color = scenario.color ?? "#9CA3AF";
-  const { events, loading, generating, regenerate, save } = useEventChain(scenario.id, startYear, targetYear, { autoGenerate: false });
+  const { events, loading, generating, regenerate, save, timelineStart } = useEventChain(scenario.id, startYear, targetYear, { autoGenerate: false });
   const evs = React.useMemo(() => sortSequence(events ?? []), [events]);
   const idx = React.useMemo(() => new Map(evs.map((e, i) => [e.id, i])), [evs]);
   const years = React.useMemo(() => {
     const ys: number[] = [];
-    for (let y = startYear + 1; y <= targetYear; y++) ys.push(y);
+    // From the chain's own start (chainStartYear), the same columns as the Storyline.
+    for (let y = timelineStart + 1; y <= targetYear; y++) ys.push(y);
     return ys;
-  }, [startYear, targetYear]);
+  }, [timelineStart, targetYear]);
 
   const [sel, setSel] = React.useState<string | null>(null);
   const [form, setForm] = React.useState<{ mode: "add" | "edit"; init: StoryFormInit } | null>(null);
