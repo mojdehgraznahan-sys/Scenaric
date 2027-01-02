@@ -134,6 +134,7 @@ export function AutoText({
   big,
   hint,
   readOnly,
+  placeholder,
 }: {
   label: string;
   value: string;
@@ -142,6 +143,8 @@ export function AutoText({
   big?: boolean;
   hint?: React.ReactNode;
   readOnly?: boolean;
+  /** What to write here, shown while it's empty (e.g. when writing the story yourself). */
+  placeholder?: string;
 }) {
   const ref = React.useRef<HTMLTextAreaElement>(null);
   React.useLayoutEffect(() => {
@@ -159,10 +162,17 @@ export function AutoText({
         rows={rows}
         value={value}
         readOnly={readOnly}
+        placeholder={readOnly ? undefined : placeholder}
         onChange={(e) => onChange(e.target.value)}
         className={cn(
-          "resize-none overflow-hidden rounded-[10px] border leading-[1.6] text-brand-dark outline-none transition-colors focus:border-brand-orange focus:bg-white",
-          big ? "border-brand-orange100 bg-brand-orangeLight px-3 py-2.5 text-base font-semibold" : "-mx-2 border-transparent bg-transparent px-2 py-1.5 text-sm",
+          "resize-none overflow-hidden rounded-[10px] border leading-[1.6] text-brand-dark outline-none transition-colors placeholder:font-normal placeholder:text-text-3 focus:border-brand-orange focus:bg-white",
+          // Every section looks like a box you can type in (beta feedback 2027-01-01: the story
+          // read as fixed text). Read-only stays plain.
+          big
+            ? "border-brand-orange100 bg-brand-orangeLight px-3 py-2.5 text-base font-semibold"
+            : readOnly
+              ? "-mx-2 border-transparent bg-transparent px-2 py-1.5 text-sm"
+              : "border-border bg-white px-3 py-2 text-sm hover:border-border-strong",
           readOnly && "cursor-default focus:border-transparent"
         )}
       />

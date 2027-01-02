@@ -5,16 +5,31 @@
 // "Regenerate with AI" takes an optional instruction, asks before replacing the user's edits,
 // and "Undo regenerate" brings the previous version back. The focal question is highlighted,
 // with the other two framings (focalFramings) one click away.
+//
+// Writing it yourself (beta feedback 2027-01-01): every section is a visible box with a guiding
+// placeholder; "I'd rather write it myself" skips the AI draft in onboarding; "Start over in my own
+// words" clears everything but the focal question (startStoryInOwnWords), and Undo brings the
+// previous version back.
 import * as React from "react";
 import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { AutoText, Bubble, INPUT_CLASS } from "./basics";
 import { focalFramings, MIN_FOCAL_LENGTH, NARRATIVE_LABELS, type Answers, type Narrative, type NarrativeKey } from "@/lib/onboarding/config";
 import type { StoredNarrative } from "@/lib/onboarding/narrative-store";
-import { saveNarrative, undoRegenerate } from "@/lib/actions/narrative";
+import { saveNarrative, startStoryInOwnWords, undoRegenerate } from "@/lib/actions/narrative";
 import { generateNarrative } from "@/lib/actions/ai-narrative";
 
 const AUTOSAVE_MS = 700;
+
+// What to write in each section, shown while it's empty — the guide for writing it yourself.
+const PLACEHOLDERS: Record<NarrativeKey, string> = {
+  situation: "Where does the business stand today? Your position, your customers, what's working.",
+  worry: "What keeps you up at night about the next few years?",
+  uncertainties: "What can't you know yet? One per line, e.g. how fast customers move to ordering online",
+  motion: "What's already changing, whatever you decide?",
+  hope: "If things go well, where do you want to be by the end of your horizon?",
+  focal: "The one question about the future your strategy has to answer, e.g. How should we grow over the next five years?",
+};
 
 function timeOf(iso: string | null | undefined): string {
   return iso ? new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
@@ -64,7 +79,12 @@ export function NarrativeEditor({
   const [ask, setAsk] = React.useState("");
   const [confirm, setConfirm] = React.useState(false);
   const [canUndo, setCanUndo] = React.useState(false);
+  // What Undo reverses: an AI rewrite, or starting over in your own words.
+  const [undoKind, setUndoKind] = React.useState<"regenerate" | "startOver">("regenerate");
+  const [confirmStartOver, setConfirmStartOver] = React.useState(false);
   const dirty = React.useRef(false);
+  // Set once the user chooses to write it themselves: an AI draft still on its way is ignored.
+  const writingOwn = React.useRef(false);
 
   const generate = React.useCallback(
     async (instruction?: string) => {
@@ -74,11 +94,14 @@ export function NarrativeEditor({
       setConfirm(false);
       try {
         const hadOne = !!stored;
+        writingOwn.current = false;
         const { narrative, fromTemplate } = await generateNarrative(projectId, instruction || null);
+        if (writingOwn.current) return; // they chose to write it themselves meanwhile
         dirty.current = false;
         setStored(narrative);
         setDraft(narrative.sections);
         setCanUndo(hadOne);
+        setUndoKind("regenerate");
         onSaved?.(narrative);
         setNote(
           fromTemplate
@@ -89,9 +112,10 @@ export function NarrativeEditor({
         );
         setAsk("");
       } catch (err) {
-        setError(errorText(err, "Couldn't write the story. Try again."));
+        if (!writingOwn.current) setError(errorText(err, "Couldn't write the story. Try again."));
       } finally {
-        setBusy(false);
+        // If they switched to writing it themselves, that step ends the busy state.
+        if (!writingOwn.current) setBusy(false);
       }
     },
     [projectId, stored, onSaved]
@@ -129,6 +153,30 @@ export function NarrativeEditor({
     setDraft((d) => (d ? { ...d, [k]: v } : d));
   };
 
+  // Clear the sections (the focal question stays) to write them in your own words.
+  const writeItMyself = async () => {
+    writingOwn.current = true;
+    setBusy(true);
+    setError(null);
+    setNote("");
+    setConfirm(false);
+    setConfirmStartOver(false);
+    try {
+      const hadText = !!stored && Object.entries(stored.sections).some(([k, v]) => k !== "focal" && v.trim());
+      const blank = await startStoryInOwnWords(projectId);
+      dirty.current = false;
+      setStored(blank);
+      setDraft(blank.sections);
+      setCanUndo(hadText);
+      setUndoKind("startOver");
+      onSaved?.(blank);
+    } catch (err) {
+      setError(errorText(err, "Couldn't clear the story. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const undo = async () => {
     setBusy(true);
     setError(null);
@@ -149,8 +197,15 @@ export function NarrativeEditor({
   if (busy && !draft) {
     return (
       <Bubble from="ai">
-        <span role="status" className="animate-pulse font-mono text-body text-brand-orange700">
-          Writing your narrative from your answers{hasResearch ? " and the industry research" : ""}…
+        <span className="flex flex-col items-start gap-2">
+          <span role="status" className="animate-pulse font-mono text-body text-brand-orange700">
+            Writing your narrative from your answers{hasResearch ? " and the industry research" : ""}…
+          </span>
+          {!readOnly && (
+            <button type="button" onClick={() => void writeItMyself()} className="border-0 bg-transparent p-0 text-ui font-medium text-brand-orange700 underline-offset-2 hover:underline">
+              I&apos;d rather write it myself
+            </button>
+          )}
         </span>
       </Bubble>
     );
@@ -186,24 +241,28 @@ export function NarrativeEditor({
 
       <div className="flex flex-col gap-3.5 rounded-[14px] border border-border bg-white px-[18px] py-4">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <span className="text-title-sm font-semibold">Your situation, in a story</span>
+          <span className="flex flex-col gap-0.5">
+            <span className="text-title-sm font-semibold">Your situation, in a story</span>
+            {!readOnly && <span className="text-xs text-muted-foreground">Edit any part, or rewrite it completely in your own words. It saves as you type.</span>}
+          </span>
           {!readOnly && (
             <span role="status" className={saving ? "text-xs text-warning" : "text-xs text-success-strong"}>
               {saving ? "Saving…" : `✓ Saved${stored ? " · " + timeOf(stored.updatedAt) : ""}`}
             </span>
           )}
         </div>
-        <AutoText label={NARRATIVE_LABELS.situation} value={draft.situation} onChange={edit("situation")} readOnly={readOnly} />
-        <AutoText label={NARRATIVE_LABELS.worry} value={draft.worry} onChange={edit("worry")} readOnly={readOnly} />
-        <AutoText label={NARRATIVE_LABELS.uncertainties} value={draft.uncertainties} onChange={edit("uncertainties")} rows={4} readOnly={readOnly} />
-        <AutoText label={NARRATIVE_LABELS.motion} value={draft.motion} onChange={edit("motion")} readOnly={readOnly} />
-        <AutoText label={NARRATIVE_LABELS.hope} value={draft.hope} onChange={edit("hope")} readOnly={readOnly} />
+        <AutoText label={NARRATIVE_LABELS.situation} value={draft.situation} onChange={edit("situation")} readOnly={readOnly} placeholder={PLACEHOLDERS.situation} />
+        <AutoText label={NARRATIVE_LABELS.worry} value={draft.worry} onChange={edit("worry")} readOnly={readOnly} placeholder={PLACEHOLDERS.worry} />
+        <AutoText label={NARRATIVE_LABELS.uncertainties} value={draft.uncertainties} onChange={edit("uncertainties")} rows={4} readOnly={readOnly} placeholder={PLACEHOLDERS.uncertainties} />
+        <AutoText label={NARRATIVE_LABELS.motion} value={draft.motion} onChange={edit("motion")} readOnly={readOnly} placeholder={PLACEHOLDERS.motion} />
+        <AutoText label={NARRATIVE_LABELS.hope} value={draft.hope} onChange={edit("hope")} readOnly={readOnly} placeholder={PLACEHOLDERS.hope} />
         <AutoText
           big
           label={NARRATIVE_LABELS.focal}
           value={draft.focal}
           onChange={edit("focal")}
           readOnly={readOnly}
+          placeholder={PLACEHOLDERS.focal}
           hint={
             !readOnly && framings.length > 0 ? (
               <span className="flex flex-wrap items-center gap-1.5 text-meta text-muted-foreground">
@@ -226,7 +285,7 @@ export function NarrativeEditor({
 
       {!readOnly && (
         <div className="flex flex-col gap-2 rounded-[14px] border border-border bg-subtle p-3.5">
-          <span className="text-body font-semibold">Regenerate with AI</span>
+          <span className="text-body font-semibold">Rewrite it</span>
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             Optional: tell the AI what to change
             <input
@@ -252,9 +311,9 @@ export function NarrativeEditor({
                 </Button>
               </>
             )}
-            {canUndo && !confirm && (
+            {canUndo && !confirm && !confirmStartOver && (
               <Button variant="ghost" size="sm" disabled={busy} onClick={undo}>
-                Undo regenerate
+                {undoKind === "startOver" ? "Bring back the previous version" : "Undo regenerate"}
               </Button>
             )}
             {hasResearch && <span className="text-meta text-muted-foreground">Uses your answers and the industry research.</span>}
@@ -264,6 +323,28 @@ export function NarrativeEditor({
               {note}
             </span>
           )}
+          <span className="flex flex-wrap items-center gap-2 border-t border-border pt-2.5">
+            {!confirmStartOver ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy || confirm}
+                onClick={() => (Object.entries(draft).some(([k, v]) => k !== "focal" && v.trim()) ? setConfirmStartOver(true) : void writeItMyself())}
+              >
+                Start over in my own words
+              </Button>
+            ) : (
+              <>
+                <span className="text-ui text-warning">This clears everything except your focal question. You can undo it afterwards.</span>
+                <Button variant="primary" size="sm" disabled={busy} onClick={() => void writeItMyself()}>
+                  Clear and start over
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setConfirmStartOver(false)}>
+                  Cancel
+                </Button>
+              </>
+            )}
+          </span>
         </div>
       )}
 

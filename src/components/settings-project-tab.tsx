@@ -25,7 +25,7 @@ import { useNavigate } from "@/lib/use-navigate";
 import { countAnswered, fill, fillContext, isIndustry, MAX_FOCAL_LENGTH, MIN_FOCAL_LENGTH, QUESTION_SETS, TOTAL_QUESTIONS, type AnswerKey, type Answers, type Horizon } from "@/lib/onboarding/config";
 import { getSetupState, type SetupState } from "@/lib/actions/onboarding-v3";
 import { useAnswersAutosave, useBasicsAutosave } from "@/components/project-setup/autosave";
-import { applyFocalQuestion, getNarrative } from "@/lib/actions/narrative";
+import { applyFocalQuestion, getNarrative, startStoryInOwnWords } from "@/lib/actions/narrative";
 import type { IndustryResearch } from "@/lib/actions/ai-industry-research";
 import type { StoredNarrative } from "@/lib/onboarding/narrative-store";
 import type { OrgRole } from "@/lib/supabase/types";
@@ -62,6 +62,22 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
   const [research, setResearch] = React.useState<IndustryResearch | null>(null);
   const [savedAt, setSavedAt] = React.useState<number | null>(null);
   const [writeNow, setWriteNow] = React.useState(false);
+  // "Write it myself" (beta feedback 2027-01-01): an empty story, with guiding placeholders.
+  const [startingOwn, setStartingOwn] = React.useState(false);
+  const writeItMyself = async () => {
+    if (!projectId) return;
+    setStartingOwn(true);
+    try {
+      const blank = await startStoryInOwnWords(projectId);
+      setNarrative(blank);
+      setNarrativeRev((n) => n + 1);
+    } catch (err) {
+      console.error("[settings] couldn't start an empty story", err);
+      toast("Couldn't start your story. Try again.");
+    } finally {
+      setStartingOwn(false);
+    }
+  };
 
   const [open, setOpen] = React.useState<string | null>(QUESTION_SETS[0].id);
   const [answersError, setAnswersError] = React.useState<string | null>(null);
@@ -414,11 +430,18 @@ export function SettingsProjectTab({ projectId, orgRole, toast }: { projectId: s
           />
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border p-4">
-            <span className="text-body text-text-2">No story yet. The AI can write one from your answers{noIndustry ? " once you've chosen an industry" : ""}.</span>
+            <span className="text-body text-text-2">
+              No story yet. The AI can write one from your answers{noIndustry ? " once you've chosen an industry" : ""}, or you can write it yourself.
+            </span>
             {!readOnly && (
-              <Button variant="primary" size="sm" disabled={noIndustry || !(answers.decision ?? "").trim()} onClick={() => setWriteNow(true)}>
-                <Icons.Sparkle size={12} stroke="#fff" /> Write my story with AI
-              </Button>
+              <span className="flex flex-wrap gap-2">
+                <Button variant="ghost" size="sm" disabled={startingOwn} onClick={() => void writeItMyself()}>
+                  {startingOwn ? "Opening…" : "Write it myself"}
+                </Button>
+                <Button variant="primary" size="sm" disabled={noIndustry || !(answers.decision ?? "").trim() || startingOwn} onClick={() => setWriteNow(true)}>
+                  <Icons.Sparkle size={12} stroke="#fff" /> Write it with AI
+                </Button>
+              </span>
             )}
           </div>
         )}

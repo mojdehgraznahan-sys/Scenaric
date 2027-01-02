@@ -63,6 +63,35 @@ export async function undoRegenerate(projectId: string): Promise<StoredNarrative
 }
 
 /**
+ * "Write it myself" / "Start over in my own words" (beta feedback 2027-01-01): the story's sections
+ * are cleared for the team to write in their own words, keeping the focal question, which the
+ * whole project depends on. The story as it was is kept as a version first, and the cleared one is
+ * recorded as a "regenerated" version, so undoRegenerate above brings the old one back, exactly
+ * as it does after an AI rewrite. With no story yet, it starts an empty one (with the project's
+ * focal question, if it has one) that the editor then fills in.
+ */
+export async function startStoryInOwnWords(projectId: string): Promise<StoredNarrative> {
+  const supabase = createClient();
+  const current = await readNarrative(supabase, projectId);
+  let focal = current?.sections.focal ?? "";
+  if (!current) {
+    const { data: project, error } = await supabase.from("projects").select("focal_question, refined_focal_question").eq("id", projectId).single();
+    if (error) throw error;
+    focal = project.refined_focal_question || project.focal_question || "";
+  }
+  const blank = pickSections({ focal });
+
+  if (current) {
+    // Keep what was there as the version Undo goes back to.
+    await writeNarrative(supabase, projectId, current.sections, { edited: current.edited, source: current.source, reason: "autosave" });
+  }
+  const written = await writeNarrative(supabase, projectId, blank, { edited: true, source: current?.source ?? "template", reason: current ? "regenerated" : "generated" });
+  revalidatePath("/settings");
+  revalidatePath("/setup");
+  return written;
+}
+
+/**
  * Ask AI's "Use this" on a sharpened focal question (Settings): it becomes the project's focal
  * question, in the story when there is one (see replaceFocalQuestion), not a separate "refined"
  * question the story never showed and the next story edit silently dropped.
