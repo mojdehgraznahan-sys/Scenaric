@@ -287,7 +287,7 @@ export function ChainCardBack({
           <div className="eyebrow mt-[3px]">Event chain to {targetYear}</div>
         </div>
         <Button variant="ghost" size="sm" onClick={onFlipBack}>
-          ↺ Postcard
+          ↺ View postcard
         </Button>
       </div>
 

@@ -150,7 +150,7 @@ function PostcardCard({
             {busy ? "Rewriting…" : "Regenerate"}
           </Button>
           <Button variant="ghost" size="sm" className="ml-auto" onClick={onFlip} title="Turn the card over to see this future's event chain">
-            ↻ Event chain
+            ↻ View event chain
           </Button>
         </div>
       </div>
