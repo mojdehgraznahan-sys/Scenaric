@@ -9,6 +9,7 @@ import { Icons } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "@/lib/use-navigate";
 import type { HomeSummary } from "@/lib/actions/home";
+import { stepNumber, TOTAL_STEPS } from "@/lib/step-tracker";
 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
@@ -34,7 +35,7 @@ export function HomeSummaryStrip({ summary, error }: { summary: HomeSummary | nu
         ) : (
           <span className="min-w-0 flex-1 text-[14px] text-muted-foreground">No focal question yet.</span>
         )}
-        <button onClick={() => navigate("/settings#focal-question")} className="text-ui font-semibold text-brand-orange700 hover:underline">
+        <button onClick={() => navigate("/setup#focal-question")} className="text-ui font-semibold text-brand-orange700 hover:underline">
           {summary.focalQuestion ? "Edit" : "Add one"}
         </button>
       </div>
@@ -42,7 +43,9 @@ export function HomeSummaryStrip({ summary, error }: { summary: HomeSummary | nu
       <div className={summary.isSample ? "grid grid-cols-1 gap-3" : "grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"}>
         {/* One main action */}
         <div className="flex flex-col items-start gap-1.5 rounded-xl border border-brand-orange100 bg-brand-orangeLight p-4">
-          <span className={`${label} text-brand-orange700`}>{next.kind === "step" ? "Your next step" : "Next"}</span>
+          <span className={`${label} text-brand-orange700`}>
+            {next.kind === "step" ? (next.step ? `Your next step · Step ${stepNumber(next.step)} of ${TOTAL_STEPS}` : "Your next step") : "Next"}
+          </span>
           <span className="text-[16px] font-semibold leading-[1.35] text-brand-dark">{next.title}</span>
           {next.doneWhen && <span className="text-body leading-[1.5] text-text-1">{next.doneWhen}</span>}
           {next.soFar && <span className="text-ui text-muted-foreground">{next.soFar}</span>}

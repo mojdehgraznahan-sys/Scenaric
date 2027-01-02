@@ -57,7 +57,7 @@ export interface GlossaryEntry {
 const at = (label: string, route: string) => ({ label, route });
 
 const META: Record<TermId, Omit<GlossaryEntry, "id">> = {
-  focal_question: { name: "Focal question", group: "Setup", where: at("Settings › Project", "/settings#focal-question") },
+  focal_question: { name: "Focal question", group: "Setup", where: at("Setup", "/setup#focal-question") },
   force: { name: "Signal (also called a driving force)", group: "Signals", where: at("Signals", "/signals") },
   steep: { name: "STEEP", group: "Signals", where: at("Signals", "/signals") },
   poles: { name: "The two ends of a signal", group: "Signals", where: at("Signals", "/signals") },

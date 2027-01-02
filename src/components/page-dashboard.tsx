@@ -167,6 +167,7 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
                     <button
                       key={step.id}
                       onClick={() => navigate(step.route)}
+                      aria-label={`Step ${step.number}: ${step.label}${step.done ? ", done" : ""}`}
                       className={cn(
                         "flex flex-1 flex-col items-center gap-1 rounded-md border px-1.5 py-2 transition-[border,background] duration-[120ms]",
                         step.done ? "border-brand-orange100 bg-brand-orangeLight" : "border-border bg-white hover:border-border-strong"
@@ -178,7 +179,9 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
                           step.done ? "bg-brand-orange text-white" : "bg-hairline text-text-3"
                         )}
                       >
-                        {step.done ? "✓" : step.number}
+                        {/* The number stays once a step is done (beta feedback 2027-01-01): a check
+                            replacing it made "step 3" impossible to find on a finished tracker. */}
+                        {step.number}
                       </span>
                       <span
                         className={cn(
@@ -186,6 +189,7 @@ export function PageDashboard({ top }: { top?: React.ReactNode }) {
                           step.done ? "text-brand-orange700" : "text-muted-foreground"
                         )}
                       >
+                        {step.done && <span aria-hidden>✓ </span>}
                         {step.label}
                       </span>
                     </button>

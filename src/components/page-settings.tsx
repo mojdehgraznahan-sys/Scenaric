@@ -21,6 +21,7 @@ import { ScheduledJobsPanel } from "@/components/settings-scheduled-jobs";
 import { getScheduledJobsOverview, updateScheduledJobsLimit, type ScheduledJobsOverview } from "@/lib/actions/scheduled-jobs-settings";
 import { toast as showToast } from "@/lib/toast";
 import { PageHeader } from "@/components/ui/page-header";
+import { stepHeading } from "@/lib/step-tracker";
 
 const TABS = ["Project", "Team", "AI Analyst", "Integrations", "Billing"];
 
@@ -55,7 +56,8 @@ const CONNECTABLE: Record<string, { routeName: string; placeholder: string }> = 
   "RSS Feeds": { routeName: "rss", placeholder: "https://example.com/feed.xml" },
 };
 
-export function PageSettings() {
+/** `setup`: the /setup page (step 1) — only the Project content, under a step heading. */
+export function PageSettings({ setup = false }: { setup?: boolean } = {}) {
   const store = useStore();
   const [tab, setTab] = React.useState("Project");
   const projectId = store.activeProjectId;
@@ -223,6 +225,24 @@ export function PageSettings() {
       cancelled = true;
     };
   }, [tab]);
+
+  if (setup) {
+    return (
+      <div className="scroll-y flex-1 overflow-y-auto p-5">
+        <PageHeader
+          className="mb-4"
+          eyebrow={stepHeading("focal_question")}
+          title="Set up your project"
+          subtitle="Your project's basics, the story behind it, and the focal question every later step answers."
+        />
+        <div className="max-w-[920px] rounded-xl border border-border bg-card p-6 shadow-card">
+          <div className="flex flex-col gap-[18px]">
+            <SettingsProjectTab projectId={projectId} orgRole={store.user.orgRole} toast={toast} />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="scroll-y flex-1 overflow-y-auto p-5">

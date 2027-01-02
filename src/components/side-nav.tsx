@@ -1,7 +1,9 @@
 "use client";
 
 // SideNav + NavItem — Tailwind/token-driven.
-// Sections: (top) → INPUTS → Matrix bridge → SCENARIOS → DECISIONS → ACCOUNT.
+// Sections: (top) → SETUP → INPUTS → Matrix bridge → SCENARIOS → DECISIONS → ACCOUNT.
+// Every method step carries its number (beta feedback 2027-01-01), from step-tracker.ts's
+// stepNumber, so the nav, Home and the top bar always agree. Storyline is part of step 5.
 import * as React from "react";
 import { useStore } from "@/lib/store";
 import { Icons } from "@/lib/icons";
@@ -9,7 +11,7 @@ import { cn } from "@/lib/utils";
 import type { Navigate } from "@/lib/use-navigate";
 import { avatarFgFor } from "@/lib/user-display";
 import { ROLE_LABELS } from "@/lib/org-roles";
-import { STEP_GROUP_LABELS, stepLabel } from "@/lib/step-tracker";
+import { STEP_GROUP_LABELS, stepLabel, stepNumber } from "@/lib/step-tracker";
 
 const { useState, useEffect } = React;
 
@@ -20,6 +22,10 @@ interface NavItemData {
   dot?: boolean;
   badge?: string;
   shortcut?: string;
+  /** The method step's number (1–7). */
+  step?: number;
+  /** A page that belongs to the step above it (Storyline, under Futures): indented, no number. */
+  sub?: boolean;
 }
 interface NavGroup {
   label: string | null;
@@ -38,19 +44,23 @@ export function SideNav({ navigate, page }: { navigate: Navigate; page: string }
       label: null,
       items: [{ id: "home", label: "Home", icon: <Icons.Layers size={14} /> }],
     },
-    // Step names come from step-tracker.ts so the nav and the Home tracker always match.
+    // Step names and numbers come from step-tracker.ts so the nav and the Home tracker always match.
+    {
+      label: STEP_GROUP_LABELS.setup,
+      items: [{ id: "setup", label: stepLabel("focal_question"), icon: <Icons.Settings size={14} />, step: stepNumber("focal_question") }],
+    },
     {
       label: STEP_GROUP_LABELS.inputs,
       items: [
-        { id: "knowledge", label: stepLabel("knowledge"), icon: <Icons.Database size={14} /> },
-        { id: "signals", label: stepLabel("signals"), icon: <Icons.Radio size={14} /> },
+        { id: "knowledge", label: stepLabel("knowledge"), icon: <Icons.Database size={14} />, step: stepNumber("knowledge") },
+        { id: "signals", label: stepLabel("signals"), icon: <Icons.Radio size={14} />, step: stepNumber("signals") },
       ],
     },
     {
       // Matrix is the diagnostic step between inputs and scenarios.
       label: null,
       bridge: true,
-      items: [{ id: "matrix", label: stepLabel("matrix"), icon: <Icons.Grid size={14} /> }],
+      items: [{ id: "matrix", label: stepLabel("matrix"), icon: <Icons.Grid size={14} />, step: stepNumber("matrix") }],
     },
     {
       // Futures + Storyline (design/storyline_handoff/) replace Canvas, the old Storyline,
@@ -58,15 +68,15 @@ export function SideNav({ navigate, page }: { navigate: Navigate; page: string }
       // Storyline is a page but not a methodology step.
       label: STEP_GROUP_LABELS.scenarios,
       items: [
-        { id: "futures", label: stepLabel("futures"), icon: <Icons.Map size={14} /> },
-        { id: "storyline", label: "Storyline", icon: <Icons.Trending size={14} />, shortcut: "2" },
+        { id: "futures", label: stepLabel("futures"), icon: <Icons.Map size={14} />, step: stepNumber("futures") },
+        { id: "storyline", label: "Storyline", icon: <Icons.Trending size={14} />, shortcut: "2", sub: true },
       ],
     },
     {
       label: STEP_GROUP_LABELS.decisions,
       items: [
-        { id: "monitoring", label: stepLabel("monitoring"), icon: <Icons.Activity size={14} /> },
-        { id: "strategy", label: stepLabel("strategy"), icon: <Icons.Target size={14} /> },
+        { id: "monitoring", label: stepLabel("monitoring"), icon: <Icons.Activity size={14} />, step: stepNumber("monitoring") },
+        { id: "strategy", label: stepLabel("strategy"), icon: <Icons.Target size={14} />, step: stepNumber("strategy") },
       ],
     },
   ];
@@ -283,6 +293,8 @@ function NavItem({
 
   const shortcutHint = item.shortcut ? `${modKey}${item.shortcut}` : null;
   const titleAttr = disabled ? "Select a project first" : !collapsed && shortcutHint ? `${item.label} · ${shortcutHint}` : undefined;
+  // "Step 3: Signals" for screen readers; the number is shown, the word "Step" isn't.
+  const spokenLabel = item.step ? `Step ${item.step}: ${item.label}` : item.label;
 
   return (
     <div
@@ -293,18 +305,35 @@ function NavItem({
       <button
         onClick={disabled ? undefined : onClick}
         title={titleAttr}
+        aria-label={spokenLabel}
         aria-disabled={disabled || undefined}
         className={cn(
-          "my-0.5 flex h-nav-item items-center gap-2.5 rounded-[7px] border-0 text-left text-body font-medium transition-[background,color] [transition-duration:120ms]",
-          collapsed ? "mx-[7px] w-[38px] justify-center px-0" : "mx-[7px] w-[calc(100%-14px)] px-[9px]",
+          "relative my-0.5 flex h-nav-item items-center gap-2.5 rounded-[7px] border-0 text-left text-body font-medium transition-[background,color] [transition-duration:120ms]",
+          collapsed ? "mx-[7px] w-[38px] justify-center px-0" : cn("mx-[7px] w-[calc(100%-14px)]", item.sub ? "pl-[31px] pr-[9px]" : "px-[9px]"),
           active
             ? "bg-brand-orange text-white"
             : "bg-transparent text-muted-foreground hover:bg-hairline hover:text-foreground",
           disabled && "cursor-not-allowed opacity-40 hover:bg-transparent hover:text-muted-foreground"
         )}
       >
+        {!collapsed && item.step != null && (
+          <span aria-hidden className={cn("w-3 flex-shrink-0 text-center font-mono text-meta font-semibold", active ? "text-white" : "text-text-3")}>
+            {item.step}
+          </span>
+        )}
         {item.icon}
         {!collapsed && <span>{item.label}</span>}
+        {collapsed && item.step != null && (
+          <span
+            aria-hidden
+            className={cn(
+              "absolute right-0.5 top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full px-[3px] font-mono text-[9px] font-semibold leading-none",
+              active ? "bg-white text-brand-orange700" : "bg-hairline text-text-2"
+            )}
+          >
+            {item.step}
+          </span>
+        )}
         {!collapsed && item.badge && (
           <span className="ml-auto rounded border border-brand-orange100 bg-brand-orangeLight px-1.5 py-px font-mono text-[9px] font-semibold tracking-[0.06em] text-brand-orange700">
             {item.badge}
@@ -316,7 +345,7 @@ function NavItem({
       {/* Tooltip — collapsed state only, appears to the right */}
       {collapsed && hover && (
         <div className="pointer-events-none absolute left-[calc(100%+4px)] top-1/2 z-50 flex -translate-y-1/2 items-center gap-1.5 rounded-md bg-brand-dark px-2 py-1 text-xs font-medium text-white shadow-menu whitespace-nowrap">
-          {disabled ? "Select a project first" : item.label}
+          {disabled ? "Select a project first" : item.step ? `${item.step} · ${item.label}` : item.label}
           {!disabled && shortcutHint && <span className="font-mono text-2xs text-text-3">{shortcutHint}</span>}
           {!disabled && item.badge && (
             <span className="rounded-[3px] bg-brand-orange/[0.22] px-[5px] font-mono text-[8.5px] font-semibold tracking-[0.06em] text-[#FDBA74]">

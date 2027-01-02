@@ -20,6 +20,8 @@ export interface NextAction {
   soFar: string | null; // what the project has toward it
   route: string;
   button: string;
+  /** Which step this is, when kind is "step", so it can be shown with its number. */
+  step?: StepId;
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -39,7 +41,7 @@ export function nextAction(status: StepStatus, progress: StepProgress | null, to
       button: "Go to Monitoring",
     };
   }
-  return stepAction(open.id, progress && progress.step === open.id ? progress : null);
+  return { ...stepAction(open.id, progress && progress.step === open.id ? progress : null), step: open.id };
 }
 
 function stepAction(step: StepId, p: StepProgress | null): NextAction {
@@ -47,7 +49,7 @@ function stepAction(step: StepId, p: StepProgress | null): NextAction {
   const have = p && "have" in p ? p.have : null;
   switch (step) {
     case "focal_question":
-      return { kind: "step", title: "Write your focal question", doneWhen: "Done when your project has a focal question.", soFar: null, route, button: "Go to Settings" };
+      return { kind: "step", title: "Write your focal question", doneWhen: "Done when your project has a focal question.", soFar: null, route, button: "Go to Setup" };
     case "knowledge":
       return {
         kind: "step",

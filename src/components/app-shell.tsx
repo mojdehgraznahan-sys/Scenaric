@@ -101,7 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   : page === "home" || page === "futures" || page === "storyline"
                     ? // Futures and Storyline use the project-wide analyst (Home's grounded chat).
                       "home"
-                    : page === "settings"
+                    : page === "settings" || page === "setup"
                       ? "settings"
                       : undefined
         }

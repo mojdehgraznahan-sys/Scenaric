@@ -6,7 +6,10 @@
 // The mockup's search box and notification bell were removed (2026-12-27): neither did anything,
 // and the bell always showed an unread dot. Bring them back only once they're wired up.
 import { useStore } from "@/lib/store";
-import { stepLabel } from "@/lib/step-tracker";
+import { stepLabel, stepNumber, type StepId } from "@/lib/step-tracker";
+
+// "3 · Signals": the step's number, as in the left nav and on Home (beta feedback 2027-01-01).
+const numbered = (id: StepId) => `${stepNumber(id)} · ${stepLabel(id)}`;
 
 // Breadcrumb labels for the TopBar's left segment (short trail, not the page's own
 // large title). Each page still renders its own big heading below the TopBar.
@@ -15,13 +18,15 @@ const TITLES: Record<string, string> = {
   home: "Home",
   dashboard: "Home",
   // Same names as the left nav and the Home tracker (step-tracker.ts).
-  knowledge: stepLabel("knowledge"),
-  signals: stepLabel("signals"),
-  matrix: stepLabel("matrix"),
-  futures: stepLabel("futures"),
-  storyline: "Storyline",
-  strategy: stepLabel("strategy"),
-  monitoring: stepLabel("monitoring"),
+  setup: numbered("focal_question"),
+  knowledge: numbered("knowledge"),
+  signals: numbered("signals"),
+  matrix: numbered("matrix"),
+  futures: numbered("futures"),
+  // Part of step 5: a view of the four futures.
+  storyline: `${numbered("futures")} · Storyline`,
+  strategy: numbered("strategy"),
+  monitoring: numbered("monitoring"),
   settings: "Settings",
   glossary: "Glossary",
   admin: "Admin · All workspaces",

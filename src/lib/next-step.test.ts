@@ -61,3 +61,15 @@ describe("visitWindow", () => {
     expect(w.store.previous_seen_at).toBe("2026-12-26T09:00:00Z");
   });
 });
+
+describe("numbered steps", () => {
+  it("says which step the next one is, so Home can show its number", () => {
+    expect(nextAction(through("focal_question", "knowledge"), null, null).step).toBe("signals");
+    expect(nextAction(through(), null, null)).toMatchObject({ step: "focal_question", route: "/setup", button: "Go to Setup" });
+  });
+  it("names a step with its number the same way everywhere", async () => {
+    const { stepHeading, stepNumber } = await import("./step-tracker");
+    expect(stepNumber("focal_question")).toBe(1);
+    expect(stepHeading("signals")).toBe("Step 3 of 7 · Signals");
+  });
+});

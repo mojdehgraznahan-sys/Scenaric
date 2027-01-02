@@ -11,7 +11,8 @@
 
 export type StepId = "focal_question" | "knowledge" | "signals" | "matrix" | "futures" | "monitoring" | "strategy";
 
-/** The left nav's groups. "setup" has no nav heading: its one step lives in Settings › Project. */
+/** The left nav's groups. Step 1, Setup, is its own page (/setup: the project's basics, story and
+ *  focal question, the same content as Settings › Project). */
 export type StepGroup = "setup" | "inputs" | "bridge" | "scenarios" | "decisions";
 
 export interface Step {
@@ -22,7 +23,8 @@ export interface Step {
 }
 
 export const STEPS: readonly Step[] = [
-  { id: "focal_question", label: "Focal question", route: "/settings", group: "setup" },
+  // Still keyed focal_question (compute_step_status): the step is done once the project has one.
+  { id: "focal_question", label: "Setup", route: "/setup", group: "setup" },
   { id: "knowledge", label: "Knowledge Base", route: "/knowledge", group: "inputs" },
   { id: "signals", label: "Signals", route: "/signals", group: "inputs" },
   { id: "matrix", label: "Matrix", route: "/matrix", group: "bridge" },
@@ -36,6 +38,11 @@ export const TOTAL_STEPS = STEPS.length;
 /** A step's place in the list, from 1. Every "step N of 7" in the app comes from here. */
 export function stepNumber(id: StepId): number {
   return STEPS.findIndex((s) => s.id === id) + 1;
+}
+
+/** "Step 3 of 7 · Signals": the one way a step is named with its number (beta feedback 2027-01-01). */
+export function stepHeading(id: StepId): string {
+  return `Step ${stepNumber(id)} of ${TOTAL_STEPS} · ${stepLabel(id)}`;
 }
 
 /** Headings, as the left nav shows them. */
